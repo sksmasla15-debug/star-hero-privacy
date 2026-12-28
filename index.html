@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>개인정보처리방침 · 별빛 용사 키우기 — 바싹 게임즈</title>
+<meta name="description" content="바싹 게임즈의 모바일 게임 '별빛 용사 키우기' 개인정보처리방침 (시행일 2026-12-28)">
+<style>
+  :root{
+    --navy:#0b0e2c;
+    --navy-2:#161b4a;
+    --ink:#1c2033;
+    --sub:#555b75;
+    --line:#e3e6f2;
+    --gold:#b8860b;
+    --gold-bg:#fff8e6;
+    --bg:#f6f7fc;
+    --card:#ffffff;
+    --accent:#3b4bd8;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","맑은 고딕",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:16px;
+    line-height:1.75;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+  }
+  .hero{
+    background:radial-gradient(1200px 400px at 70% -10%, #3a2a6a 0%, transparent 60%),
+               linear-gradient(160deg, var(--navy) 0%, var(--navy-2) 100%);
+    color:#fff;
+    padding:44px 20px 38px;
+    text-align:center;
+  }
+  .hero .star{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:56px;height:56px;border-radius:50%;
+    border:1.5px solid rgba(255,220,130,.75);
+    background:rgba(255,220,130,.10);
+    color:#ffe08a;font-size:26px;line-height:1;
+    margin-bottom:14px;
+  }
+  .hero .kicker{
+    font-size:13px;letter-spacing:.14em;color:#ffd98a;font-weight:700;
+    text-transform:uppercase;margin:0 0 6px;
+  }
+  .hero h1{
+    margin:0;font-size:clamp(22px,5vw,30px);font-weight:800;letter-spacing:-.01em;line-height:1.35;
+  }
+  .hero .game{
+    margin:8px 0 0;font-size:15px;color:#c9d0f5;
+  }
+  .hero .meta{
+    display:inline-flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px;
+  }
+  .hero .chip{
+    font-size:13px;color:#fff;background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:5px 12px;white-space:nowrap;
+  }
+  main{
+    max-width:860px;margin:0 auto;padding:26px 16px 60px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:24px 22px;margin:0 0 16px;
+    box-shadow:0 1px 2px rgba(17,24,60,.04);
+  }
+  h2{
+    display:flex;align-items:center;gap:10px;
+    font-size:19px;font-weight:800;letter-spacing:-.01em;
+    margin:0 0 12px;color:var(--navy);
+    scroll-margin-top:16px;
+  }
+  h2 .num{
+    flex:0 0 auto;
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:28px;height:28px;border-radius:8px;
+    background:var(--navy);color:#ffe08a;font-size:13px;font-weight:800;
+    padding:0 6px;
+  }
+  h3{
+    font-size:16px;font-weight:700;margin:20px 0 8px;color:var(--ink);
+  }
+  p{margin:0 0 12px}
+  ul,ol{margin:0 0 12px;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+  strong{font-weight:700}
+  .toc ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+  .toc li{break-inside:avoid}
+  @media (max-width:560px){.toc ol{columns:1}}
+  .note{
+    background:var(--gold-bg);border:1px solid #f2e2b0;border-left:4px solid var(--gold);
+    border-radius:10px;padding:14px 16px;margin:12px 0;
+    font-size:15px;
+  }
+  .note .t{display:block;font-weight:800;color:#7a5a00;margin-bottom:4px}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0 14px}
+  table{
+    border-collapse:collapse;width:100%;min-width:560px;font-size:14.5px;line-height:1.6;
+  }
+  caption{
+    caption-side:top;text-align:left;font-size:13.5px;color:var(--sub);padding:0 0 8px;
+  }
+  th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+  thead th{background:#f1f3fb;color:var(--navy);font-weight:700;white-space:nowrap}
+  tbody th{background:#fafbff;font-weight:700;white-space:nowrap;color:var(--navy)}
+  .badge{
+    display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;
+    border:1px solid #cdd3ee;background:#eef1fc;color:#3a4380;white-space:nowrap;
+  }
+  .badge.now{background:#e6f7ed;border-color:#bfe6cd;color:#1d6b3c}
+  .badge.later{background:#fff3e0;border-color:#f3d4a6;color:#8a5a0a}
+  .contact{
+    display:flex;flex-wrap:wrap;gap:8px 28px;
+    background:#f7f8fe;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:6px;
+  }
+  .contact div{min-width:180px}
+  .contact dt{font-size:13px;color:var(--sub);margin:0}
+  .contact dd{margin:0;font-weight:700}
+  footer{
+    max-width:860px;margin:0 auto;padding:0 16px 50px;
+    color:var(--sub);font-size:13.5px;text-align:center;line-height:1.8;
+  }
+  footer .line{
+    display:block;width:44px;height:2px;background:#d9dcec;border-radius:2px;margin:0 auto 14px;
+  }
+  @media (max-width:600px){
+    body{font-size:15.5px}
+    .card{padding:20px 16px;border-radius:14px}
+    .hero{padding:34px 16px 28px}
+  }
+  @media print{
+    body{background:#fff;font-size:11pt}
+    .hero{background:#fff;color:#000;border-bottom:2px solid #000;padding:12px 0}
+    .hero .star,.hero .meta{display:none}
+    .hero .kicker,.hero .game{color:#333}
+    .card{box-shadow:none;border:1px solid #bbb;break-inside:avoid}
+    a{color:#000}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="star" aria-hidden="true">✦</div>
+  <p class="kicker">PRIVACY POLICY</p>
+  <h1>개인정보처리방침</h1>
+  <p class="game"><strong>별빛 용사 키우기</strong> · 바싹 게임즈</p>
+  <div class="meta">
+    <span class="chip">시행일 2026-12-28</span>
+    <span class="chip">개발자 바싹 게임즈</span>
+    <span class="chip">Google Play 정책 · 개인정보보호법 기준</span>
+  </div>
+</header>
+
+<main>
+  <nav class="card toc" aria-label="목차">
+    <h2><span class="num" aria-hidden="true">目</span>목차</h2>
+    <ol>
+      <li><a href="#sec-1">총칙 및 적용 범위</a></li>
+      <li><a href="#sec-2">현재 수집·이용하는 정보</a></li>
+      <li><a href="#sec-3">광고(Google AdMob) 연동 시 수집 가능 항목</a></li>
+      <li><a href="#sec-4">인앱 결제(Google Play) 연동 시 처리 항목</a></li>
+      <li><a href="#sec-5">개인정보의 이용 목적</a></li>
+      <li><a href="#sec-6">보유 기간 및 파기</a></li>
+      <li><a href="#sec-7">제3자 제공 및 처리 위탁·국외 이전</a></li>
+      <li><a href="#sec-8">이용자의 권리와 행사 방법</a></li>
+      <li><a href="#sec-9">아동의 개인정보 보호</a></li>
+      <li><a href="#sec-10">안전성 확보 조치</a></li>
+      <li><a href="#sec-11">개인정보처리방침의 변경</a></li>
+      <li><a href="#sec-12">문의처</a></li>
+    </ol>
+  </nav>
+
+  <section class="card" id="sec-1">
+    <h2><span class="num" aria-hidden="true">1</span>총칙 및 적용 범위</h2>
+    <p>본 개인정보처리방침은 <strong>바싹 게임즈</strong>(이하 “개발자”)가 제공하는 모바일 게임 <strong>별빛 용사 키우기</strong>(이하 “게임”) 및 관련 서비스(이하 “서비스”)에 적용됩니다.</p>
+    <p>개발자는 대한민국 「개인정보 보호법」 및 Google Play Developer Program Policies 등 관련 법령·정책을 준수하며, 이용자의 개인정보를 안전하게 처리하기 위해 본 방침을 수립·공개합니다.</p>
+    <p>본 방침은 <strong>2026년 12월 28일</strong>부터 시행됩니다.</p>
+    <div class="note">
+      <span class="t">한눈에 보기</span>
+      현재 게임은 이용자의 이름·전화번호·이메일·위치 등 계정 정보를 <strong>수집하지 않으며</strong>, 게임 진행 데이터와 설정값을 <strong>이용자 기기 내부에만 저장</strong>합니다. 향후 <strong>Google AdMob 광고</strong>와 <strong>Google Play 인앱 결제</strong>가 연동되면 아래 제3항·제4항의 항목이 처리될 수 있으며, 그 전에 본 방침을 갱신합니다.
+    </div>
+  </section>
+
+  <section class="card" id="sec-2">
+    <h2><span class="num" aria-hidden="true">2</span>현재 수집·이용하는 정보</h2>
+    <p>현재 버전의 게임은 별도의 회원가입이나 로그인 없이 이용할 수 있으며, 개발자의 서버로 개인정보를 전송하지 않습니다.</p>
+
+    <h3>2-1. 기기 내부에만 저장되는 정보 <span class="badge now">현재 · 로컬 저장</span></h3>
+    <div class="table-wrap">
+      <table>
+        <caption>아래 정보는 이용자 기기의 앱 저장 공간(기기 로컬 저장소)에만 보관되며 외부로 전송되지 않습니다.</caption>
+        <thead>
+          <tr><th scope="col">항목</th><th scope="col">내용</th><th scope="col">이용 목적</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">닉네임</th>
+            <td>이용자가 게임 안에서 직접 입력한 닉네임(최대 12자, 입력은 선택)</td>
+            <td>게임 내 프로필 표시</td>
+          </tr>
+          <tr>
+            <th scope="row">게임 진행 데이터</th>
+            <td>스테이지, 레벨, 경험치, 골드·별빛 다이아 등 재화, 스킬·장비 보유 및 강화 현황, 전직(승급) 티어, 일일 던전 기록, 출석·업적·우편·미션 수령 기록, 마지막 접속 시각 등</td>
+            <td>게임 진행 저장 및 이어하기, 오프라인 방치 보상 계산</td>
+          </tr>
+          <tr>
+            <th scope="row">게임 설정값</th>
+            <td>배경음(BGM)·효과음(SFX) 볼륨 및 음소거, 남/여 용사 선택, 자동 스킬·배속 토글, 프롤로그 시청 여부</td>
+            <td>이용자 설정 유지</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>위 정보는 기기 로컬 저장소에 저장되므로, 이용자가 앱 데이터를 삭제하거나 앱을 삭제하면 즉시 함께 삭제되며 개발자는 이를 열람하거나 보관하지 않습니다.</p>
+
+    <h3>2-2. 수집하지 않는 정보</h3>
+    <ul>
+      <li>성명, 주민등록번호, 전화번호, 이메일 주소, 주소 등 이용자를 식별할 수 있는 정보</li>
+      <li>정확한 위치 정보(GPS), 연락처, 사진·동영상, 마이크·카메라 접근 권한</li>
+      <li>결제 수단(카드번호 등) 정보 — 결제는 Google Play가 처리하며 게임은 저장하지 않습니다.</li>
+    </ul>
+    <p>게임은 위 권한을 요청하지 않습니다.</p>
+  </section>
+
+  <section class="card" id="sec-3">
+    <h2><span class="num" aria-hidden="true">3</span>광고(Google AdMob) 연동 시 수집 가능 항목 <span class="badge later">향후 연동 예정</span></h2>
+    <p>개발자는 게임 내 무료 보상(광고 보상, 무료 소환, 광고 버프 스크롤 등) 제공을 위해 향후 <strong>Google AdMob</strong> 광고를 연동할 예정입니다. 연동 이후에는 Google LLC의 광고 SDK를 통해 아래 정보가 자동으로 수집·처리될 수 있습니다.</p>
+    <div class="table-wrap">
+      <table>
+        <caption>광고 연동 후 처리될 수 있는 항목 (Google AdMob SDK 기준)</caption>
+        <thead>
+          <tr><th scope="col">구분</th><th scope="col">항목</th><th scope="col">목적</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">기기·광고 식별자</th>
+            <td>광고 ID(Android Advertising ID), 앱 세트 ID 등</td>
+            <td>맞춤형 광고 제공, 광고 성과 측정, 빈도 제한</td>
+          </tr>
+          <tr>
+            <th scope="row">기기 및 앱 정보</th>
+            <td>기기 모델, 운영체제 버전, 언어, 화면 크기, 앱 버전, IP 주소(대략적인 지역 추정에 사용)</td>
+            <td>광고 형식 최적화, 부정 트래픽 방지, 대략적 지역 기반 광고</td>
+          </tr>
+          <tr>
+            <th scope="row">광고 상호작용 정보</th>
+            <td>광고 노출·클릭·시청 완료 기록, 세션 정보, 진단·성능 데이터</td>
+            <td>광고 보상 지급 확인, 광고 성과 측정, 서비스 품질 개선</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>광고는 Google LLC의 개인정보처리방침 및 광고 정책에 따라 처리됩니다. 자세한 내용은 <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a> 및 <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer">Google 광고 기술 안내</a>에서 확인할 수 있습니다.</li>
+      <li>이용자는 기기 설정의 <strong>광고 개인정보 보호 설정</strong>(설정 &gt; Google &gt; 광고)에서 광고 ID를 재설정하거나 맞춤 광고를 해제할 수 있습니다.</li>
+      <li>광고 시청은 <strong>이용자의 선택</strong>에 따라 진행되며, 광고를 보지 않아도 기본 게임 플레이에는 제한이 없습니다.</li>
+      <li>광고 SDK 연동 시 Google Play의 <strong>데이터 보안(Data Safety)</strong> 항목과 본 방침을 함께 갱신합니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-4">
+    <h2><span class="num" aria-hidden="true">4</span>인앱 결제(Google Play) 연동 시 처리 항목 <span class="badge later">향후 연동 예정</span></h2>
+    <p>게임 내 별빛 다이아 패키지 등 유료 상품은 정식 출시 후 <strong>Google Play 인앱 결제(Google Play Billing)</strong>로 제공될 예정입니다.</p>
+    <ul>
+      <li><strong>결제 처리는 Google LLC</strong>가 담당하며, 개발자는 신용카드 번호·계좌 정보 등 결제 수단 정보를 수집하거나 저장하지 않습니다.</li>
+      <li>개발자가 확인할 수 있는 정보: 구매한 상품의 종류, 주문 ID·구매 토큰, 구매 시각, 환불·취소 여부, 구매 복원에 필요한 영수증 정보</li>
+      <li>이용 목적: 구매한 재화의 지급, 중복 지급 방지, 환불·문의 응대, 부정 결제 방지</li>
+      <li>구매 내역은 Google Play 계정의 <a href="https://myaccount.google.com/purchases" target="_blank" rel="noopener noreferrer">주문 내역</a>에서 확인·관리할 수 있습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-5">
+    <h2><span class="num" aria-hidden="true">5</span>개인정보의 이용 목적</h2>
+    <ol>
+      <li>게임 진행 상황의 저장·복원 및 오프라인 방치 보상 계산</li>
+      <li>게임 내 프로필(닉네임·성별·티어) 표시 및 이용자 설정 유지</li>
+      <li>광고 보상·무료 소환 등 보상의 정상 지급 확인</li>
+      <li>인앱 결제 재화 지급, 환불·문의 응대 및 부정 이용 방지</li>
+      <li>서비스 품질 개선, 오류 분석 및 안내·공지 전달</li>
+      <li>관련 법령 및 Google Play 정책상의 의무 이행</li>
+    </ol>
+    <p>개발자는 위 목적 외의 용도로 개인정보를 이용하지 않으며, 목적이 변경되는 경우 「개인정보 보호법」 제18조에 따라 필요한 조치를 취합니다.</p>
+  </section>
+
+  <section class="card" id="sec-6">
+    <h2><span class="num" aria-hidden="true">6</span>보유 기간 및 파기</h2>
+    <ul>
+      <li><strong>기기 로컬 저장 데이터</strong>: 이용자가 게임을 이용하는 동안 기기에 보관됩니다. 이용자가 앱 내 데이터 초기화 또는 기기의 앱 데이터 삭제·앱 삭제를 하면 즉시 삭제됩니다.</li>
+      <li><strong>문의 응대를 위해 이용자가 이메일로 보낸 정보</strong>: 문의 처리 완료 후 지체 없이(최대 3개월 이내) 파기합니다. 단, 관계 법령에 따라 보존이 필요한 경우 해당 기간 동안 보관합니다.</li>
+      <li><strong>광고·결제 관련 정보</strong>: Google LLC가 자체 정책에 따라 보관·처리하며, 개발자는 필요한 최소한의 정보만 확인합니다.</li>
+      <li><strong>법령상 보존</strong>: 전자상거래 등에서의 소비자 보호에 관한 법률 등 관련 법령이 정한 기간(예: 계약 또는 청약철회 등에 관한 기록 5년, 대금결제 및 재화 등의 공급에 관한 기록 5년) 동안 보관 후 파기합니다.</li>
+    </ul>
+    <p>파기 방법: 전자적 파일 형태의 정보는 복구할 수 없는 방법으로 삭제하며, 종이 문서는 분쇄하거나 소각합니다.</p>
+  </section>
+
+  <section class="card" id="sec-7">
+    <h2><span class="num" aria-hidden="true">7</span>제3자 제공 및 처리 위탁·국외 이전</h2>
+    <p>개발자는 원칙적으로 이용자의 개인정보를 제3자에게 제공하지 않습니다. 다만 서비스 제공을 위해 아래와 같이 외부 서비스(Google)의 처리에 의존하며, 이용자는 해당 서비스 이용 과정에서 정보가 처리될 수 있습니다.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th scope="col">제공·처리 받는 자</th><th scope="col">항목</th><th scope="col">목적</th><th scope="col">보유 기간</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Google LLC<br>(Google Play, Google Play Billing, Google AdMob)</th>
+            <td>광고 ID, 기기·OS 정보, IP 주소, 광고 상호작용 기록, 구매 내역·영수증 정보 (연동 시)</td>
+            <td>앱 배포, 인앱 결제 처리, 광고 게재 및 성과 측정</td>
+            <td>Google 개인정보처리방침에 따름</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li>위 서비스는 <strong>미국 등 국외</strong>에 서버를 두고 있어, 관련 정보가 국외로 이전·처리될 수 있습니다.</li>
+      <li>이전 일시·방법: 서비스 이용 시점에 네트워크를 통해 전송</li>
+      <li>이전되는 항목: 위 표의 항목</li>
+      <li>이용자는 국외 이전을 거부할 수 있으나, 이 경우 광고 보상·인앱 결제 등 해당 기능 이용이 제한될 수 있습니다.</li>
+      <li>법령에 따라 수사기관의 적법한 요청이 있는 경우에는 관련 절차에 따라 제공될 수 있습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-8">
+    <h2><span class="num" aria-hidden="true">8</span>이용자의 권리와 행사 방법</h2>
+    <p>이용자(또는 법정대리인)는 언제든지 자신의 개인정보에 대해 열람, 정정, 삭제, 처리 정지, 동의 철회를 요청할 수 있습니다.</p>
+    <h3>8-1. 직접 하는 방법</h3>
+    <ul>
+      <li><strong>저장 데이터 삭제</strong>: 기기 설정 &gt; 애플리케이션 &gt; 별빛 용사 키우기 &gt; 저장 공간 &gt; <strong>데이터 삭제</strong>(또는 앱 삭제) 시 기기에 저장된 닉네임·게임 진행 데이터·설정값이 즉시 삭제됩니다.</li>
+      <li><strong>광고 개인정보 보호</strong>: 기기 설정 &gt; Google &gt; 광고에서 광고 ID 재설정 또는 맞춤 광고 해제 (AdMob 연동 시)</li>
+      <li><strong>구매 관리</strong>: Google Play 계정의 주문 내역에서 환불·구독 해지 등 관리</li>
+    </ul>
+    <h3>8-2. 개발자에게 요청하는 방법</h3>
+    <ol>
+      <li>아래 <a href="#sec-12">문의처</a> 이메일로 요청 사항을 보내주세요.</li>
+      <li>개발자는 본인 확인 절차를 거친 뒤 지체 없이(늦어도 10일 이내) 조치하고 결과를 알려드립니다.</li>
+      <li>이미 삭제된 로컬 데이터처럼 개발자가 보관하지 않는 정보는 복구·삭제가 불가능할 수 있으며, 이 경우 안내해 드립니다.</li>
+    </ol>
+    <p>동의 철회·처리 정지 요청 시 광고 보상 등 일부 기능 이용이 제한될 수 있으나, 기본 게임 플레이에는 영향이 없습니다.</p>
+  </section>
+
+  <section class="card" id="sec-9">
+    <h2><span class="num" aria-hidden="true">9</span>아동의 개인정보 보호</h2>
+    <ul>
+      <li>게임은 <strong>만 14세 미만 아동</strong>의 개인정보를 법정대리인의 동의 없이 수집하지 않습니다.</li>
+      <li>현재 게임은 계정 가입이나 개인정보 입력 없이 기기 로컬 저장만으로 동작하며, 이름·연락처·위치 등 아동을 식별할 수 있는 정보를 요구하지 않습니다.</li>
+      <li>향후 광고·결제 기능이 연동되더라도 아동 대상으로 수집을 확대하지 않으며, 아동이 이용하는 경우 법정대리인의 동의가 필요한 기능은 해당 가족 정책(Google Play Families 정책 등)에 따라 제한합니다.</li>
+      <li>아동의 개인정보가 부모의 동의 없이 수집된 사실을 확인한 경우 지체 없이 삭제합니다. 보호자께서는 문의처 이메일로 삭제를 요청할 수 있습니다.</li>
+      <li>게임 내에는 이용자 간 대화(채팅), 위치 공유, 개인정보 공유 기능이 없습니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-10">
+    <h2><span class="num" aria-hidden="true">10</span>안전성 확보 조치</h2>
+    <ul>
+      <li><strong>최소 수집</strong>: 게임 진행에 필요한 정보만 기기 내부에 저장합니다.</li>
+      <li><strong>전송 구간 암호화</strong>: 향후 외부 서비스(광고·결제) 연동 시 HTTPS 등 암호화된 통신을 사용합니다.</li>
+      <li><strong>접근 제한</strong>: 개발자 서버를 운영하는 경우 접근 권한을 최소화하고, 개인정보 취급 인원을 제한합니다.</li>
+      <li><strong>로컬 데이터 보호</strong>: 기기 분실·초기화 시 데이터가 삭제되며, 기기 운영체제의 앱 격리 보호를 따릅니다.</li>
+      <li>유출·침해 사고가 발생한 경우 「개인정보 보호법」이 정한 절차와 기한에 따라 이용자에게 알리고 조치합니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-11">
+    <h2><span class="num" aria-hidden="true">11</span>개인정보처리방침의 변경</h2>
+    <ul>
+      <li>법령·정책 변경, 서비스 기능 추가(광고·결제·클라우드 저장 등)에 따라 본 방침이 변경될 수 있습니다.</li>
+      <li>변경 시 본 페이지에 변경 내용과 시행일을 게시하며, 중요한 변경(수집 항목 추가, 이용 목적·제3자 제공 변경 등)은 시행 <strong>최소 7일 전</strong>(이용자 권리에 중대한 변경은 30일 전)부터 게임 내 공지사항과 본 페이지로 안내합니다.</li>
+      <li>이전 버전의 방침은 요청 시 제공합니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="sec-12">
+    <h2><span class="num" aria-hidden="true">12</span>문의처</h2>
+    <p>개인정보 처리에 관한 문의, 불만 처리, 권리 행사 요청은 아래로 연락해 주세요. 개발자는 접수 후 지체 없이 답변드립니다.</p>
+    <dl class="contact">
+      <div>
+        <dt>개인정보 처리자 (개발자)</dt>
+        <dd>바싹 게임즈</dd>
+      </div>
+      <div>
+        <dt>게임명</dt>
+        <dd>별빛 용사 키우기</dd>
+      </div>
+      <div>
+        <dt>이메일</dt>
+        <dd><a href="mailto:sksmasla15@gmail.com">sksmasla15@gmail.com</a></dd>
+      </div>
+    </dl>
+    <p style="margin-top:12px;font-size:14px;color:#555b75">개인정보 침해에 관한 상담이 필요하신 경우 개인정보침해신고센터(privacy.kisa.or.kr, 국번 없이 118), 개인정보분쟁조정위원회(www.kopico.go.kr, 1833-6972), 대검찰청·경찰청 사이버수사국(국번 없이 1301) 등에 문의하실 수 있습니다.</p>
+  </section>
+</main>
+
+<footer>
+  <span class="line" aria-hidden="true"></span>
+  본 개인정보처리방침은 2026년 12월 28일부터 적용됩니다.<br>
+  © 2026 바싹 게임즈 · 별빛 용사 키우기. All rights reserved.
+</footer>
+
+</body>
+</html>
