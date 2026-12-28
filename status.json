@@ -1,0 +1,13 @@
+{
+  "updatedAt": "2026-12-28T11:30:00+09:00",
+  "maintenance": {
+    "enabled": false,
+    "title": "서버 점검 안내",
+    "message": "더 나은 서비스를 위해 점검 중입니다.\n잠시 후 다시 접속해 주세요.",
+    "endTime": ""
+  },
+  "minVersionCode": 1,
+  "storeUrl": "https://play.google.com/store/apps/details?id=com.bassakgames.starhero",
+  "notices": [],
+  "mails": []
+}
