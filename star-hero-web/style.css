@@ -7210,3 +7210,25 @@ body[data-tab="skill"] .sk-body, body[data-tab="skill"] #skBody { overflow-y: au
 #hud .pill { font-size: 13px; }
 #hud #goldNum, #hud #gemNum { font-size: 15px; }
 #hud .mp-top b { font-size: 13px; }
+
+/* ═══ v3.2 — 일괄·자동 레벨업 + EXP 현재/필요 수치 라벨 · 보스 실패 힌트(자동 소멸·× 닫기) ═══ */
+.lv-btns { flex: none; display: flex; align-items: center; gap: 3px; }
+.lv-strip .lv-up { height: 26px; padding: 0 7px; font-size: 10px; }
+.lv-max, .lv-auto { flex: none; height: 26px; padding: 0 6px; border-radius: 8px; border: 1px solid rgba(120,190,170,.55); background: rgba(20,52,48,.92); color: #9fdccd; font-family: 'Galmuri11', 'Jua', monospace; font-size: 9.5px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 0 rgba(0,0,0,.35); }
+.lv-max.ready { border-color: #99f6e4; color: #fff; background: linear-gradient(180deg, #2dd4bf, #14b8a6 55%, #0f9488); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 0 10px rgba(45,212,191,.55), 0 2px 0 rgba(0,0,0,.35); }
+.lv-max:active, .lv-auto:active { transform: translateY(1px); }
+.lv-max.pop, .lv-auto.pop { animation: cardPop 0.2s ease-out; }
+.lv-max.deny { animation: cardDeny 0.22s ease-in-out; }
+.lv-auto.on { border-color: #fde68a; color: #2a1600; background: linear-gradient(180deg, #fde047, #f59e0b); box-shadow: 0 0 10px rgba(250,204,21,.55), inset 0 1px 0 rgba(255,255,255,.5); }
+.lv-exp-num { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); font-family: 'Galmuri11', 'Jua', monospace; font-size: 8.5px; font-weight: 700; color: #e0f2fe; text-shadow: 0 1px 0 rgba(0,0,0,.95), 1px 0 0 rgba(0,0,0,.95), -1px 0 0 rgba(0,0,0,.95); letter-spacing: .2px; pointer-events: none; white-space: nowrap; }
+@media (max-width: 380px), (max-height: 700px) {
+  .lv-strip .lv-up { height: 22px; font-size: 9px; padding: 0 5px; }
+  .lv-max, .lv-auto { height: 22px; font-size: 8.5px; padding: 0 4px; }
+  .lv-exp-num { font-size: 8px; }
+}
+/* 보스 실패 힌트 — 자동 소멸(4.5초) + × 닫기 · 전장 위 빈 하늘 밴드(top 132) · 모달/패널보다 낮은 z-index(40) */
+.boss-fail-hint { top: 132px; z-index: 40; display: flex; align-items: center; gap: 8px; max-width: min(88vw, 330px); padding: 7px 8px 7px 12px; pointer-events: none; text-align: left; }
+.boss-fail-hint.on { pointer-events: auto; }
+.boss-fail-hint .bfh-txt { flex: 1 1 auto; }
+.boss-fail-hint .bfh-x { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255,220,140,.6); background: rgba(40,28,66,.95); color: #ffe9b8; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
+.boss-fail-hint .bfh-x:active { transform: translateY(1px); }

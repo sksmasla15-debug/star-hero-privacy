@@ -38,10 +38,11 @@
 <script src="data/pack_galaxy.js"></script>
 <!-- 🧹 v2.6 용량 다이어트: data/pack_skill.js(구 3계열 8F FX 24장 + 미사용 아이콘 3장 — fx16 전환 후 미참조) · data/pack_skill4x6.js(미로드 skills24.js 전용 아이콘) 삭제 -->
 <script src="data/pack_skill10.js"></script>
+<script src="data/pack_fxmaster.js"></script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v2</title>
+<title>별빛 용사 키우기 v3.2</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -289,9 +290,13 @@
     <canvas id="lvPortrait" class="lv-portrait" width="40" height="40" aria-hidden="true"></canvas>
     <div class="lv-main">
       <div class="lv-top"><b id="lvNum">Lv.1</b><span id="lvPct">0.0%</span><i class="sp-badge" id="spBadge" hidden aria-label="보유 SP">SP 0</i></div>
-      <div class="lv-bar" role="progressbar" aria-label="경험치"><i id="lvFill"></i></div>
+      <div class="lv-bar" role="progressbar" aria-label="경험치 EXP" aria-valuemin="0" aria-valuemax="100"><i id="lvFill"></i><span class="lv-exp-num" id="lvExpNum" aria-label="현재 경험치 / 필요 경험치">EXP 0 / 40</span></div>
     </div>
-    <button class="lv-up" id="lvUpBtn" type="button" aria-label="레벨 업">LEVEL UP!</button>
+    <div class="lv-btns">
+      <button class="lv-up" id="lvUpBtn" type="button" aria-label="레벨 업">LEVEL UP!</button>
+      <button class="lv-max" id="lvMaxBtn" type="button" aria-label="일괄 레벨업 · 가능한 만큼 한 번에">일괄</button>
+      <button class="lv-auto" id="lvAutoBtn" type="button" aria-pressed="false" aria-label="자동 레벨업">자동</button>
+    </div>
   </div>
   <div class="up-list" id="upList">
     <button class="up-row" type="button" data-key="atk" aria-label="공격력 강화">
@@ -922,7 +927,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v2</span>
+          <span class="set-sub">별빛 용사 키우기 v3.2</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1014,7 +1019,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.1</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>

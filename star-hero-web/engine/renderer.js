@@ -52,7 +52,7 @@
   const FX16_CELL = 192;
   const FX16_META = {
     constellation_tenacity: 4, golden_harvest: 4,
-    battle_momentum: 6, crescent: 6, holy_dash: 6, meteor: 6, moon_weaken: 6, star_lifesteal: 6,
+    battle_momentum: 6, crescent: 6, holy_dash: 6, meteor: 5, moon_weaken: 6, star_lifesteal: 6,
     starlight_acceleration: 6, sun_shield: 6, sun_spear: 6, time_distortion: 6,
     eclipse_slash: 7, explosion: 8, galaxy_rush: 8, judgement: 8,
   };
@@ -63,12 +63,18 @@
     let W = 390, H = 844, DPR = 2;
     let groundY = 456, groundLift = 0, fieldLeft = 0, fieldW = 390;
 
-    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
+    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, fxMaster: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
+    // 🎞️ v3.2 — hero-motion idle 4F 호흡 마지막으로 그린 프레임 (검증용)
+    const heroIdleDrawn = { frame: null, active: false };
+    // 🎞️ v3.2 — 은하 쇄도 '마수 사냥' 난무 상태 (히어로 잔상 위치·암전 강도)
+    const galaxyRushDrawn = { style: 'beast-hunt', dim: 0, ghosts: 0, slashes: 0, finish: 0, hits: 0 };
     // 현재 장착 무기(6등급) — render 마다 갱신 · swordFor(S) 가 data/weapons.js geo/img 를 고른다
     let activeSword = { geo: window.V2.SWORD || null, im: null, id: null };
     const whiteMon = {};   // 몬스터별 흰색 실루엣 (피격 번쩍임용) — data/monsters.js 16종
     const whiteHero = { male: {}, female: {} };   // 🐉✨ 영웅 피격 플래시용 흰 실루엣 (남·여 × 프레임)
     const whiteHeroHurt = { male: {}, female: {} };   // 🤕 ZIP(26) 강한 피격 2F 흰 실루엣 (피격 번쩍 유지)
+    const redHero = { male: {}, female: {} };     // 🛠️ v3.2 — 피격 붉은 플래시 실루엣 (평타 공격 흰 플래시와 분리)
+    const redHeroHurt = { male: {}, female: {} };
     // ── Step 1f: 손 감싸기(hand-wrap) 패치 ──
     //  프레임마다 오른손 주먹(그립) 중심의 둥근 마스크로 잘라낸 '실제 주먹·건틀릿 픽셀'만 담은
     //  스프라이트 크기(210×195) 오프스크린 캔버스. 검을 그린 뒤 같은 사각형(fx, fy, dw, dh)으로
@@ -216,8 +222,9 @@
           const frA = Math.min(5, Math.floor(triA * 5.999));
           const brA = 1 + 0.05 * Math.sin(time * 6.2);
           const flA = 0.86 + 0.14 * Math.sin(time * 11.3) * Math.sin(time * 5.1 + 0.7);
-          const gw = (94 + gA * 4.6) * brA;
-          fx16Blit('battle_momentum', frA, cx, gy - 28, gw, Math.min(1, 0.94 * ia * flA), 0, 'lighter');
+          const gw = (90 + gA * 4.2) * brA;
+          // 🛠️ v3.2 skills-fix2 — 전장의 기세는 캐릭터 '뒤·발밑' 주황 불꽃만 반투명(α 0.6) (그리기 순서: 불꽃 → 캐릭터)
+          fx16Blit('battle_momentum', frA, cx, gy - 24, gw, Math.min(1, 0.60 * ia * flA), 0, 'lighter');
         }
         if (ib > 0.002) {
           const qB = (time / 0.95) % 2, triB = qB < 1 ? qB : 2 - qB;
@@ -226,34 +233,22 @@
           const ww = (92 + gB * 4.4) * plB;
           fx16Blit('starlight_acceleration', frB, cx, gy - 31, ww, Math.min(1, 0.94 * ib * (0.84 + 0.16 * Math.sin(time * 5.4))), Math.sin(time * 1.4) * 0.12, 'lighter');
         }
-        // ── ⚔️ 황금 · ⚡ 청록 듀얼 실루엣 헤일로 — 영웅 실루엣을 금빛/청록으로 번지게 (뒤 레이어) ──
-        if ((ia > 0.002 || ib > 0.002) && img.hero && img.hero[gG]) {
+        // ── ⚡ 청록 실루엣 헤일로 — 별빛 가속만 (전장의 기세 황금 실루엣은 v3.2 부터 제거 → 영웅 얼굴·실루엣을 가리지 않는다) ──
+        if (ib > 0.002 && img.hero && img.hero[gG]) {
           const HM = window.V2.HERO, HS = HM.scale;
           const dwF = Math.round(HM.w * HS), dhF = Math.round(HM.h * HS);
           const fx0 = Math.round(hx - anchorFor(gG, h.frame) * HS) + (h.lungeX || 0);
           const fy0 = Math.round(gy - HM.footY * HS) + Math.round(headDyFor(gG, h.frame) * (dhF / HM.h));
           ctx.imageSmoothingEnabled = false;
-          if (ia > 0.002) {
-            const slA = silhouette(gG, h.frame, '#ffd35c');
-            if (slA) { const pA2 = 0.95 + 0.13 * (gA - 1); for (let k = 0; k < 3; k++) { ctx.globalAlpha = Math.min(1, (k === 0 ? 0.34 : (k === 1 ? 0.16 : 0.08)) * ia * pA2); ctx.drawImage(slA, fx0 - (2 + k * 4), fy0 - (1 + k * 3), dwF + k * 2, dhF + k * 2); } }
-          }
           if (ib > 0.002) {
             const slB = silhouette(gG, h.frame, '#8ff4ff');
             if (slB) { const pB2 = 0.95 + 0.13 * (gB - 1); for (let k = 0; k < 3; k++) { ctx.globalAlpha = Math.min(1, (k === 0 ? 0.30 : (k === 1 ? 0.14 : 0.07)) * ib * pB2); ctx.drawImage(slB, fx0 + (2 + k * 4), fy0 - (1 + k * 3), dwF + k * 2, dhF + k * 2); } }
           }
           ctx.globalAlpha = 1;
         }
-        // ── ⚔️ 황금 오라 (전장의 기세 · ATK UP) ──
+        // ── ⚔️ 황금 발밑 링 + 옆 불티 (전장의 기세 · 영웅 몸을 덮는 황금 광채·실루엣은 제거) ──
         if (ia > 0.002) {
           const pA = 0.95 + 0.13 * (gA - 1);
-          const R = 40 + gA * 5.2;
-          const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, R);
-          gr.addColorStop(0, 'rgba(255,240,180,' + (0.52 * ia * pA).toFixed(3) + ')');
-          gr.addColorStop(0.45, 'rgba(255,196,72,' + (0.34 * ia * pA).toFixed(3) + ')');
-          gr.addColorStop(0.80, 'rgba(255,150,30,' + (0.14 * ia * pA).toFixed(3) + ')');
-          gr.addColorStop(1, 'rgba(255,120,0,0)');
-          ctx.fillStyle = gr;
-          ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
           // 발밑 금빛 링 (숨 쉬듯 살짝 오르내린다)
           const pulse = 1 + 0.06 * Math.sin(time * 6.2);
           ctx.strokeStyle = 'rgba(255,222,120,' + (0.55 * ia * pA).toFixed(3) + ')';
@@ -272,8 +267,8 @@
             pstar(ex, ey, es, Math.max(0, ea), ecol, ctx, 0.42);
           }
           ctx.globalAlpha = 1;
-          // 4등급+ 떠도는 황금 성검 조각 (2~3자루)
-          if (gA >= 4) {
+          // 4등급+ 떠도는 황금 성검 조각 (2~3자루) — v3.2 skills-fix2: 실루엣 유지를 위해 미표시
+          if (false && gA >= 4) {
             const nM = gA - 3;
             for (let i = 0; i < nM; i++) {
               const ang = time * 0.85 + i * 2.1;
@@ -301,8 +296,8 @@
             }
             ctx.globalAlpha = 1;
           }
-          // 6등급 성좌 — 위로 솟는 금빛 불기둥 두 줄
-          if (gA >= 6) {
+          // 6등급 성좌 — 위로 솟는 금빛 불기둥 두 줄 — v3.2 skills-fix2: 미표시
+          if (false && gA >= 6) {
             for (let k = -1; k <= 1; k += 2) {
               const px = Math.round(cx + k * 17);
               const hh = 46 + 8 * Math.sin(time * 7 + k);
@@ -543,6 +538,7 @@
         dot: { outline: '#4a1200', top: '#fff0c0', bot: '#ff8a3c' },    // ⑪ 화상 도트 (작게)
         heal: { outline: '#0c3a1c', top: '#ffffff', bot: '#7dffa8' },   // ⑯ 별빛 흡혈 회복
         shield: { outline: '#0b2a6a', top: '#ffffff', bot: '#67e8f9' }, // ⑭ 보호막 흡수
+        heroDmg: { outline: '#3a0a0a', top: '#ffdada', bot: '#ff4d4d' }, // 🛠️ v3.2 피격 숫자 (영웅이 맞은 피해 — 붉은색)
       }[kind] || { outline: '#191642', top: '#fffdf4', bot: '#ffe7a6' };
       numSprite.colsMap = numSprite.colsMap || {}; numSprite.colsMap[kind] = cols;
       g.fillStyle = cols.outline;
@@ -2092,6 +2088,35 @@
           whiteHero[g][f] = cv;
         }
       }
+      // 🛠️ v3.2 — 피격 붉은 플래시 실루엣 (피격 시에만 붉게 번쩍 — 평타 흰 플래시와 분리)
+      for (const g of ['male', 'female']) {
+        const frameList = (H_.framesByG && H_.framesByG[g]) || H_.frames;
+        for (const f of frameList) {
+          const cv = document.createElement('canvas'); cv.width = H_.w; cv.height = H_.h;
+          const cc = cv.getContext('2d'); cc.imageSmoothingEnabled = false;
+          cc.drawImage(img.hero[g][f], 0, 0);
+          cc.globalCompositeOperation = 'source-in'; cc.fillStyle = '#ff4b4b'; cc.fillRect(0, 0, H_.w, H_.h);
+          redHero[g][f] = cv;
+        }
+      }
+      for (const g of ['male', 'female']) {
+        const a = img.heroHurt[g] || [];
+        for (let i = 0; i < a.length; i++) {
+          const cv = document.createElement('canvas'); cv.width = H_.w; cv.height = H_.h;
+          const cc = cv.getContext('2d'); cc.imageSmoothingEnabled = false;
+          cc.drawImage(a[i], 0, 0);
+          cc.globalCompositeOperation = 'source-in'; cc.fillStyle = '#ff4b4b'; cc.fillRect(0, 0, H_.w, H_.h);
+          redHeroHurt[g][i] = cv;
+        }
+      }
+      // 🎞️ v3.2 — ZIP(8) 등급별 마스터 스프라이트 5종 × 6등급 (assets/fx_master/*.webp · pack_fxmaster.js 인라인)
+      img.fxMaster = {};
+      for (const _mk of ['judgement_sword', 'sun_spear', 'meteor_shower', 'galaxy_rush', 'eclipse_slash']) {
+        img.fxMaster[_mk] = [];
+        for (let _mg = 0; _mg < 6; _mg++) {
+          try { img.fxMaster[_mk][_mg] = await loadImage('assets/fx_master/' + _mk + '_g' + _mg + '.webp'); } catch (e) { img.fxMaster[_mk][_mg] = null; }
+        }
+      }
       // 🤕 ZIP(26) 강한 피격 2F 흰 실루엣 — 같은 하얀 번쩍(0.24s)을 hurt 프레임에도 유지
       for (const g of ['male', 'female']) {
         const a = img.heroHurt[g] || [];
@@ -2299,6 +2324,10 @@
             nums.push({ x: hx + 4, y: groundY - 96, vx: -2, rise: 14, age: 0, life: 0.58, text: fmtBigR(e.absorbed), kind: 'shield' });
             jRingSpawn(hx, groundY - 42, 34, 22, 0.24, 2.6, '#a5f3fc', '#0ea5e9');
           }
+          if (e.type === 'enemyStrike' && e.heroHit && e.dmg > 0) {
+            // 🛠️ v3.2 피격 숫자 — 영웅이 맞은 피해를 붉은 숫자로 (머리 위 오른쪽)
+            nums.push({ x: hx + 16, y: groundY - 94, vx: 7, rise: 15, age: 0, life: 0.56, text: '-' + fmtBigR(e.dmg), kind: 'heroDmg' });
+          }
           if (e.type === 'enemyStep') {
             jDebrisSpawn(mx0 - 14 * k, groundY - 2, 2, 24, 1.8, skin, 16, 520);
             jDebrisSpawn(mx0 + 14 * k, groundY - 2, 2, 20, 1.6, skin + 3, 14, 520);
@@ -2427,7 +2456,7 @@
           const isCrit = (kind === 3) || !!e.crit || isNeb;
           if (isNeb) nebulaBurst(a.bx, a.by);
           nums.push({
-            x: a.mx + 20, y: (isThrust ? py - 8 : a.by) - 43.64 - (isCrit ? 2 : 0), vx: 5, rise: isNeb ? 21 : (isCrit ? 17 : 14),
+            x: a.mx + 16, y: (isThrust ? py - 8 : a.by) - 2 - (isCrit ? 4 : 0), vx: 5, rise: isNeb ? 18 : (isCrit ? 12 : 10),
             age: 0, life: isNeb ? 0.82 : (isCrit ? 0.62 : 0.52), text: fmtBigR(e.dmg), kind: isNeb ? 'nebula' : (isCrit ? 'crit' : 'hit'),
           });
           // 7) 묵직한 대검 — 발밑 픽셀 먼지 퍼프 (앞으로 런지 & 3타 발도 찌르기에서 크게)
@@ -2459,8 +2488,8 @@
               rot: rnd() * TAU, vr: 7 + rnd() * 7, age: 0, life: 0.55 + rnd() * 0.12,
             });
           }
-          // +골드 텍스트 — 다듬기: 크리티컬 데미지 숫자(by-43.6)와 겹치지 않게 ~10px 더 위로 (by-64.6 → by-74.6)
-          nums.push({ x: a.mx + 10, y: a.by - (e.skill ? 104 : 74.64), vx: 4, rise: 12, age: 0, life: 0.6, text: '+' + fmtBigR(e.gold), kind: 'gold' });
+          // +골드 텍스트 — v3.2: 데미지 숫자와 다른 높이·오른쪽 오프셋(약간 위/우측)으로 분리해 혼동 방지
+          nums.push({ x: a.mx + 30, y: a.by - (e.skill ? 112 : 88), vx: 8, rise: 8, age: 0, life: 0.62, text: '+' + fmtBigR(e.gold), kind: 'gold' });
         } else if (e.type === 'dustPhase') {
           // ✨ 별빛 가루 성소 — 구간 돌파(×2, ×3 …) 순간 거대 골렘 둘레로 촕백/금붏 오라 폭발
           onDustPhaseBurst(e, mon, S);
@@ -3161,73 +3190,106 @@
       }
     }
 
-    // 사용자 8프레임 픽셀 아트 플립북 — 유성 일섬 빔 (fx_meteor_beam_1..8, 320×192)
-    //  1 점화 → 2 불씨 → 3 가는 빔 → 4 완성 화살 빔(명중) → 5-6 폭발 → 7-8 잔해
-    const METEOR_FX_T = [0.00, 0.06, 0.12, 0.17, 0.27, 0.34, 0.42, 0.50, 0.58];
-    // ① 유성 일섬 — v2.4 ✨ 새 6F 스트립(meteor · 혜성 불덩이)이 영웅 앞에서 화면 오른끝까지 일직선 관통
-    //   · 파동 i: tFx = age - i*step (전투 히트 startT=0.17 그대로) · 0~0.17s 비행(1→3F) → 0.17~0.58s 끝점 폭발·소멸(4→6F)
-    const M16_METEOR_T = [0.00, 0.06, 0.12, 0.20, 0.32, 0.44, 0.58];
+    // ① 유성 일섬 — v3.2 skills-fix2: 따뜻한 금색 코어 혜성(5F 스트립 · 2번 프레임 초승달 잔상 제거본) + 발사점→머리 끊김 없는 테이퍼 꼬리/불티
+    //   + 착탄 폭발·충격 링 2겹·파편·지면 균열 (좌→우 → · 비행 0.17s → 착탄)
+    const M16_METEOR_T = [0.00, 0.055, 0.115, 0.30, 0.56];
     function drawMeteorFx(sk, S) {
       if (!fx16('meteor')) return;
-      const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
+      const cfg = sk.cfg, g = sk.grade | 0;
       const wt = waveTimes(cfg);
       const gs = z3gs(g);
-      const hy = groundY - 46;
-      // 🛠️ v3.1 ZIP3 meteor — 영웅 기준 (−20,−150) 에서 출발해 오른쪽 아래로 사선 낙하 (p = easeIn(t*1.25))
-      //   · 비균일 스케일 sx 1.55·gs · sy .62·gs (날렵한 혜성) · 긴 불티 꼬리 length 180+g*45 · rot = 하강 각도
-      const sx0 = sk.castX - 20, sy0 = hy - 150;
-      const ex1 = Math.min(fieldLeft + fieldW - 26, sk.castX - 20 + 520), ey1 = Math.min(groundY - 18, hy + 175);
+      const FLY = 0.17;
+      const sx0 = sk.castX + 10, sy0 = groundY - 84;
+      let endX = sk.castX + 420;
+      if (sk.xs && sk.xs.length) endX = Math.max(endX, sk.xs[sk.xs.length - 1] + 26);
+      endX = Math.min(fieldLeft + fieldW - 14, endX);
+      const ex1 = endX, ey1 = groundY - 30;
       const rot = Math.atan2(ey1 - sy0, ex1 - sx0);
-      const base = 118;
+      const base = 104;
       let latest = -1;
-      for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - (wt[i] - 0.17); if (tf0 >= 0 && tf0 < M16_METEOR_T[6]) latest = i; }
+      for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - (wt[i] - FLY); if (tf0 >= 0 && tf0 < 0.62) latest = i; }
       for (let i = 0; i < wt.length; i++) {
-        const tFx = sk.age - (wt[i] - 0.17);
-        const fr = fx16FrameAt(M16_METEOR_T, tFx);
-        if (fr < 0) continue;
+        const tFx = sk.age - (wt[i] - FLY);
+        if (tFx < 0 || tFx > 0.62) continue;
         const isOld = i < latest;
-        const tau = z3cl(tFx / 0.17);
-        const p = z3ei(z3cl(tau * 1.25));
-        const px = sx0 + (ex1 - sx0) * p, py = sy0 + (ey1 - sy0) * p;
-        const aIn = z3cl(tFx / 0.025);
-        const aOut = fr === 5 ? z3cl(1 - (tFx - M16_METEOR_T[5]) / (M16_METEOR_T[6] - M16_METEOR_T[5])) : 1;
-        const a = sk.fade * (isOld ? 0.22 : 1) * aIn * aOut;
+        const tau = clamp(tFx / FLY, 0, 1);
+        const p = Math.pow(tau, 1.25);
+        const hx = sx0 + (ex1 - sx0) * p, hy = sy0 + (ey1 - sy0) * p;
+        const a = sk.fade * (isOld ? 0.22 : 1) * clamp(tFx / 0.02, 0, 1);
         if (a <= 0.012) continue;
-        const w = base * 1.55 * gs, h = base * 0.62 * gs;       // ZIP3 비균일 스케일
-        const isFly = tFx < 0.17;
-        // 긴 불티 꼬리 — ZIP3 tail {dx:−.94, dy:−.34 · length:180+g*45} (비행 중 1~4F)
-        if (!isOld && fr >= 1 && fr <= 4) {
-          const TL = (180 + g * 45) * 0.9;
-          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-          const tx1 = px - Math.cos(rot) * TL, ty1 = py - Math.sin(rot) * TL;
-          const gr = ctx.createLinearGradient(tx1, ty1, px, py);
-          gr.addColorStop(0, 'rgba(' + hexRgb(pal.edge) + ',0)');
-          gr.addColorStop(0.55, 'rgba(' + hexRgb(pal.main) + ',' + (0.30 * a).toFixed(3) + ')');
-          gr.addColorStop(1, 'rgba(255,246,220,' + (0.55 * a).toFixed(3) + ')');
-          ctx.strokeStyle = gr;
-          ctx.globalAlpha = 0.6; ctx.lineWidth = 9 + g * 1.8;
-          ctx.beginPath(); ctx.moveTo(tx1, ty1); ctx.lineTo(px, py); ctx.stroke();
-          ctx.globalAlpha = 1; ctx.lineWidth = 2.6 + g * 0.45;
-          ctx.beginPath(); ctx.moveTo(tx1, ty1); ctx.lineTo(px, py); ctx.stroke();
-          // 꼬리 불티 (ZIP3 sparks 14+g*6) — 꼬리 위를 흘러 사라지는 불씨
-          for (let k = 0; k < 14 + g * 6; k++) {
-            const ph = (sk.age * (1.6 + 0.3 * (k % 3)) + hash(k, 2.7)) % 1;
-            const along = ph * TL * 0.92;
+        const isFly = tFx < FLY;
+        const fr = tFx < 0.035 ? 0 : (tFx < 0.095 ? 1 : (tFx < 0.215 ? 2 : (tFx < 0.44 ? 3 : 4)));
+        const aOut = fr === 4 ? clamp(1 - (tFx - 0.44) / 0.20, 0, 1) : 1;
+        const aa = a * aOut;
+        const w = base * (1.25 + 0.08 * g) * gs, h = base * (0.62 + 0.02 * g) * gs;
+        if (isFly) {
+          // ── 테이퍼 꼬리: 발사점(sx0,sy0) → 머리(hx,hy)까지 끊김 없이 가늘어지는 금빛 꼬리 ──
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const n = 26;
+          for (let k = 0; k < n; k++) {
+            const q = k / (n - 1);
+            const tx = sx0 + (hx - sx0) * q, ty = sy0 + (hy - sy0) * q;
+            ctx.strokeStyle = 'rgba(255,' + Math.round(150 + 70 * q) + ',60,' + ((0.10 + 0.52 * q) * aa).toFixed(3) + ')';
+            ctx.lineWidth = 1.6 + 11 * q * gs + g * 0.8 * q; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(tx - Math.cos(rot) * (9 + 12 * q), ty - Math.sin(rot) * (9 + 12 * q)); ctx.lineTo(tx, ty); ctx.stroke();
+          }
+          // 따뜻한 금색 코어 (가는 밝은 선 — 흰색이 아닌 금빛)
+          const cg = ctx.createLinearGradient(sx0, sy0, hx, hy);
+          cg.addColorStop(0, 'rgba(255,190,90,0)');
+          cg.addColorStop(0.5, 'rgba(255,214,120,' + (0.5 * aa).toFixed(3) + ')');
+          cg.addColorStop(1, 'rgba(255,238,180,' + (0.95 * aa).toFixed(3) + ')');
+          ctx.strokeStyle = cg; ctx.lineWidth = 2.4 + g * 0.35; ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(hx, hy); ctx.stroke();
+          // 불티 — 꼬리를 따라 흔들리며 흩날린다
+          const nS = 12 + g * 5;
+          for (let k = 0; k < nS; k++) {
+            const ph = (sk.age * (1.5 + 0.28 * (k % 3)) + hash(k, 2.7)) % 1;
+            const alongQ = Math.max(0, 1 - ph) * p;
             const ox = -Math.sin(rot), oy = Math.cos(rot);
-            const spread = (hash(k, 5.3) - 0.5) * h * 0.9 * (0.4 + ph);
-            pstar(px - Math.cos(rot) * along + ox * spread, py - Math.sin(rot) * along + oy * spread, 1.8 + hash(k, 3.1) * 2.0, (1 - ph) * 0.85 * a, k % 3 === 0 ? '#ffffff' : (k % 3 === 1 ? '#ffd76a' : pal.main));
+            const spread = (hash(k, 5.3) - 0.5) * h * 0.75 * (0.35 + ph);
+            pstar(sx0 + (hx - sx0) * alongQ + ox * spread, sy0 + (hy - sy0) * alongQ + oy * spread, 1.5 + hash(k, 3.1) * 1.8 * gs, (1 - ph) * 0.8 * aa, k % 3 === 0 ? '#fff6d8' : (k % 3 === 1 ? '#ffd76a' : '#ff9a3c'));
+          }
+          // 머리 글로우 — 따뜻한 금색 코어
+          skGlow(hx + Math.cos(rot) * w * 0.30, hy + Math.sin(rot) * w * 0.30, 16 + g * 3.4, 'rgba(255,205,96,0.85)', 0.34 * aa);
+          if (g >= 3) pstar(hx + Math.cos(rot) * w * 0.30, hy + Math.sin(rot) * w * 0.30, 5 + g * 1.8, 0.85 * aa, '#fff3c8');
+          ctx.restore();
+        } else {
+          // ── 착탄: 폭발 플래시 + 충격 링 2겹 + 파편 + 지면 균열 ──
+          const ti = tFx - FLY;
+          const kI = clamp(ti / 0.42, 0, 1);
+          const fa = Math.pow(1 - kI, 1.5) * a;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          if (kI < 0.34) { const kf = kI / 0.34; skGlow(ex1, ey1 - 18, (34 + 12 * g) * (0.6 + 0.9 * kf), 'rgba(255,190,80,0.9)', 0.62 * (1 - kf) * a); skGlow(ex1, ey1 - 18, 14 + 6 * g, '#fff6d8', 0.72 * (1 - kf) * a); }
+          const rr1 = 16 + (62 + 10 * g) * easeOutCubic(kI), rr2 = 10 + (36 + 6 * g) * easeOutCubic(kI);
+          skRing(ex1, groundY - 1, rr1, rr1 * 0.34, '#ffb84a', 0.85 * fa, 2.4 + g * 0.3);
+          if (kI < 0.8) skRing(ex1, groundY - 1, rr2, rr2 * 0.34, '#fff3c8', 0.7 * fa, 1.6 + g * 0.2);
+          const nP = 16 + g * 2;
+          for (let s = 0; s < nP; s++) {
+            const ang = (s / nP) * TAU + hash(s, 3.3) * 0.4, sp = (50 + 30 * g) * (0.38 + 0.7 * hash(s, 4.1));
+            const dxp = Math.cos(ang) * sp * ti, dyp = Math.sin(ang) * sp * ti * 0.72 - 34 * ti + 150 * ti * ti;
+            const lf = clamp(1 - ti / (0.30 + 0.2 * hash(s, 9.1)), 0, 1);
+            if (lf <= 0.01) continue;
+            skSeg(ctx, ex1 + dxp, ey1 - 8 + dyp, ex1 + dxp - Math.cos(ang) * 12, ey1 - 8 + dyp - Math.sin(ang) * 8, 2.2, s % 3 === 0 ? '#ffffff' : (s % 3 === 1 ? '#ffd76a' : '#ff9a3c'), 0.9 * lf * a);
+          }
+          if (ti < 0.5) {
+            const kc = clamp(ti / 0.16, 0, 1), ca = clamp(1 - (ti - 0.16) / 0.34, 0, 1) * a;
+            if (ca > 0.01) {
+              for (let c2 = 0; c2 < 4; c2++) {
+                const dir = c2 % 2 ? 1 : -1, len = (30 + 16 * g) * kc * (0.7 + 0.3 * hash(c2, 1.7));
+                let px = ex1, py = groundY;
+                for (let s2 = 0; s2 < 5; s2++) {
+                  const nx = px + dir * len / 5 * (0.8 + 0.4 * hash(c2 * 7 + s2, 2.3)), ny = py + (hash(c2 * 5 + s2, 4.7) - 0.5) * 5;
+                  skSeg(ctx, px, py, nx, ny, 2.0, c2 % 2 ? '#ffb347' : '#ffe9a8', 0.8 * ca);
+                  px = nx; py = ny;
+                }
+              }
+            }
           }
           ctx.restore();
         }
-        // 혜성 본체 — 실제 fx16 'meteor' 스트립을 비균일 스케일로 (낙하 0~17s → 착탄 4~6F)
-        fx16BlitWH('meteor', fr, px, py, w * (isFly ? 1 : 1.06), h * (isFly ? 1 : 1.06), a, rot, 'lighter');
-        if (!isOld && (fr === 2 || fr === 3)) {
-          ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skGlow(px + Math.cos(rot) * w * 0.36, py + Math.sin(rot) * w * 0.36, 18 + g * 4.2, pal.glow, 0.30 * a);
-          if (g >= 3) pstar(px + Math.cos(rot) * w * 0.36, py + Math.sin(rot) * w * 0.36, 6 + g * 2.0, 0.8 * a, pal.hot);
-          ctx.restore();
-        }
-        z3Note({ skill: 'meteor', i: i, fr: fr, x: Math.round(px), y: Math.round(py), w: Math.round(w), h: Math.round(h), rot: +(rot * 180 / Math.PI).toFixed(1), p: +p.toFixed(3) });
+        // 혜성 본체 — 금색 5F 스트립을 진행 방향(rot)으로
+        if (isFly || fr <= 2) fx16BlitWH('meteor', fr, hx, hy, w, h, aa, rot, 'lighter');
+        else fx16BlitWH('meteor', fr, ex1, ey1 - 22, w * 1.1, h * 1.1, aa, rot, 'lighter');
+        z3Note({ skill: 'meteor', i: i, fr: fr, x: Math.round(hx), y: Math.round(hy), w: Math.round(w), h: Math.round(h), rot: +(rot * 180 / Math.PI).toFixed(1), p: +p.toFixed(3) });
       }
     }
 
@@ -5273,17 +5335,17 @@
       if (shieldFx.active) {
         const t = shieldFx.onAge;
         if (t < 0.27) { idx = Math.min(2, Math.floor(t / 0.09)); a = 0.80 + 0.20 * Math.min(1, t / 0.14); sc = 0.74 + 0.26 * easeOutCubic(clamp(t / 0.22, 0, 1)); }
-        else { idx = [3, 4, 3, 2][Math.floor(time * 3.4) % 4]; a = 0.74 + 0.10 * Math.sin(time * 5.2); sc = 1 + 0.02 * Math.sin(time * 5.2); }
+        else { idx = [2, 3, 4, 3][Math.floor(time * 3.4) % 4]; a = 0.86 + 0.10 * Math.sin(time * 5.2); sc = 1 + 0.02 * Math.sin(time * 5.2); }
       } else {
         const t = shieldFx.offAge;
-        if (t < 0.12) { idx = 4; a = 1; }
-        else if (t < 0.42) { idx = 5; a = clamp(1 - (t - 0.12) / 0.30, 0, 1) * 0.88; sc = 1 + 0.10 * clamp((t - 0.12) / 0.30, 0, 1); }
+        if (t < 0.14) { idx = 4; a = 1; }
+        else if (t < 0.46) { idx = 5; a = clamp(1 - (t - 0.14) / 0.32, 0, 1) * 0.9; sc = 1 + 0.08 * clamp((t - 0.14) / 0.32, 0, 1); }
         else idx = -1;
       }
       if (idx >= 0) {
-        // ① 둥근 황금 돔 — 새 6F 스트립 (lighter 가산) + 옅은 돔 빛무리
+        // ① 금색 림만 남은 6F 스트립 (중앙 비움 · 캐릭터 뒤 → 영웅 얼굴·실루엣 100% 보임) · v3.2 skills-fix2
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        skGlow(cx, cy, (44 + 22 * (shieldFx.active ? 1 : clamp(1 - shieldFx.offAge / 0.4, 0, 1))) * sc, shieldFx.active ? '#ffd35c' : '#ff9ac7', 0.18 * a);
+        skGlow(cx, cy, (40 + 14 * (shieldFx.active ? 1 : clamp(1 - shieldFx.offAge / 0.4, 0, 1))) * sc, shieldFx.active ? '#ffd35c' : '#ff9ac7', 0.10 * a);
         ctx.restore();
         fx16Blit('sun_shield', idx, cx, cy, base * sc, a, 0, 'lighter');
       }
@@ -5432,8 +5494,346 @@
       }
     }
 
+    // ══════════════════ 🎞️ v3.2 ZIP(8) 등급별 마스터 스프라이트 5종 (skills-dynamic) ══════════════════
+    const FXM_SIZE = [0.72, 0.85, 1.00, 1.18, 1.36, 1.55];   // 등급별 크기 (일반 → 성좌) — 태양의 창 등 점진 성장
+    function fxMaster(id, gIdx) { const a = img.fxMaster && img.fxMaster[id]; const im = a && a[Math.max(0, Math.min(5, gIdx | 0))]; return (im && im.naturalWidth) ? im : null; }
+    function masterBlit(im, cx, cy, w, alpha, rotDeg, mode, flipX) {
+      if (!im || !(alpha > 0.004) || !(w > 0.5)) return false;
+      const h = w * (im.naturalHeight / im.naturalWidth);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      if (mode) ctx.globalCompositeOperation = mode;
+      ctx.translate(Math.round(cx), Math.round(cy));
+      if (rotDeg) ctx.rotate(rotDeg * RAD);
+      if (flipX) ctx.scale(-1, 1);
+      ctx.drawImage(im, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return true;
+    }
+
+    // ③ 별빛 심판 — 등급별 룬 대검 마스터 스프라이트(205→340px) ↘ 직격 (소환 예고 → 가속 잔상 낙하 → 착탄 섬광·빛기둥·균열·충격 링·파편)
+    function drawMasterJudgement(sk, S, time) {
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), sword = fxMaster('judgement_sword', gI);
+      const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 110];
+      const wt = waveTimes(cfg); const F = cfg.swordFall || 0.16;
+      const col = gI >= 5 ? '#bfe9ff' : (gI >= 4 ? '#e2d0ff' : '#ffe9a8');
+      const L = 205 + gI * 27;                  // 검 길이 (CSS px) — 일반 205 → 성좌 340
+      const B = JDIR;                           // { bx:-0.50, by:-0.866 } 왼쪽 위 → 오른쪽 아래 ↘
+      const sw = sword.naturalWidth / sword.naturalHeight;
+      let latest = -1;
+      for (let i = 0; i < wt.length; i++) { const t0 = sk.age - wt[i]; if (t0 >= 0 && t0 < F + 0.5) latest = i; }
+      for (let i = 0; i < wt.length; i++) {
+        const tf = sk.age - wt[i];
+        if (tf < 0 || tf > F + 0.5) continue;
+        const ax = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
+        const tx = ax, ty = Math.round(groundY - 12);
+        const isOld = i < latest;
+        const base = sk.fade * (isOld ? 0.38 : 1);
+        // ① 소환 예고 — 착탄 지점 범위원·룬 링 수축 (낙하 전 0.16s)
+        if (tf < F) {
+          const p = clamp(tf / F, 0, 1);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          skRing(tx, groundY - 1, 58 - 34 * p, (58 - 34 * p) * 0.34, col, 0.75 * base, 2.0 + 0.25 * g);
+          skRing(tx, groundY - 1, 26 - 12 * p, (26 - 12 * p) * 0.34, '#bfe9ff', 0.7 * base, 1.6);
+          for (let r = 0; r < 6; r++) {
+            const a0 = r * Math.PI / 3 + p * 1.2, rr = 38 - 16 * p;
+            pstar(tx + Math.cos(a0) * rr, groundY - 4 + Math.sin(a0) * rr * 0.32, 2.6, 0.85 * base, '#ffe9a8');
+          }
+          ctx.restore();
+        }
+        // ② 가속 직격 (0..F) → ③ 착탄 유지
+        const p = clamp(tf / F, 0, 1);
+        const pe = p * p * (0.35 + 0.65 * p);
+        const off = (1 - pe) * 330;
+        const cx = tx + B.bx * (L / 2 + off), cy = ty + B.by * (L / 2 + off);
+        const aIn = clamp(tf / 0.04, 0, 1);
+        const q = tf > F ? clamp((tf - F) / 0.44, 0, 1) : 0;
+        const aS = tf <= F ? base * aIn : base * (q < 0.55 ? 1 : Math.max(0, 1 - (q - 0.55) / 0.45));
+        if (aS > 0.01) {
+          if (tf < F) {
+            const nGh = 2 + gI;
+            for (let k = nGh; k >= 1; k--) masterBlit(sword, cx + B.bx * k * 26, cy + B.by * k * 26, L * sw, 0.30 * aS / k, -30, 'lighter');
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            for (let k = 0; k < 6 + gI * 3; k++) {
+              const back = 26 + k * 14, px = cx + B.bx * back + (hash(k, 1.3) - 0.5) * 20, py = cy + B.by * back + (hash(k, 2.7) - 0.5) * 16;
+              skSeg(ctx, px, py, px - B.bx * 26, py - B.by * 26, 2.2, k % 2 ? '#ffe1a0' : col, 0.55 * aS);
+            }
+            ctx.restore();
+          }
+          masterBlit(sword, cx, cy, L * sw, aS, -30, 'lighter');
+          z3Note({ skill: 'judgement', master: true, i: i, tf: +tf.toFixed(3), bx: B.bx, by: B.by, tipX: Math.round(cx - B.bx * L / 2), tipY: Math.round(cy - B.by * L / 2), tx: Math.round(tx), ty: Math.round(ty), dir: 'se' });
+        }
+        // ④ 착탄 — 섬광·충격 링·지면 균열·파편
+        if (tf >= F) {
+          const qq = clamp((tf - F) / 0.44, 0, 1), fa = Math.pow(1 - qq, 1.5) * base;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          if (qq < 0.35) { const kf = qq / 0.35; skGlow(tx, ty, (40 + 14 * gI) * (0.6 + 0.8 * kf), 'rgba(255,225,150,0.9)', 0.66 * (1 - kf) * base); skGlow(tx, ty, 16 + 6 * gI, '#ffffff', 0.7 * (1 - kf) * base); }
+          const nr = 2 + Math.floor(gI / 2);
+          for (let r2 = 0; r2 < nr; r2++) {
+            const rr = 20 + easeOutCubic(qq) * (44 + r2 * 24 + gI * 6);
+            skRing(tx, groundY - 1, rr, rr * 0.32, r2 === 0 ? '#ffffff' : col, Math.max(0.1, 0.8 - r2 * 0.2) * fa, Math.max(1.2, 2.4 - r2 * 0.35));
+          }
+          for (let c = 0; c < 5 + gI * 2; c++) {
+            const ang = (150 + c * (240 / (4 + gI * 2)) + (hash(c, 7.7) - 0.5) * 16) * RAD;
+            const ln = (26 + qq * (30 + hash(c, 3.1) * 26)) * (0.72 + gI * 0.07);
+            const ex = tx + Math.cos(ang) * ln, ey = groundY + Math.abs(Math.sin(ang)) * ln * 0.26;
+            const mx = (tx + ex) / 2, my = groundY + (ey - groundY) * 0.4 + (hash(c, 5.5) - 0.5) * 5;
+            skSeg(ctx, tx, groundY, mx, my, 2.2, '#ffd78c', 0.78 * fa);
+            skSeg(ctx, mx, my, ex, ey, 1.6, '#ffd78c', 0.6 * fa);
+          }
+          if (tf - F < 0.6) {
+            const nP = 10 + 4 * gI;
+            for (let s2 = 0; s2 < nP; s2++) {
+              const ang = -Math.PI * (0.08 + 0.84 * hash(s2, 2.7 + gI)), sp = (62 + 24 * gI) * (0.42 + 0.7 * hash(s2, 4.1));
+              const dx = Math.cos(ang) * sp * (tf - F), dy = Math.sin(ang) * sp * (tf - F) + 170 * (tf - F) * (tf - F);
+              const lf = clamp(1 - (tf - F) / (0.34 + 0.22 * hash(s2, 9.1)), 0, 1);
+              if (lf <= 0.01) continue;
+              pstar(tx + dx, ty - 12 + dy, 2.0 + 2.6 * hash(s2, 6.6) * lf + gI * 0.25, 0.9 * lf * base, s2 % 3 === 0 ? '#ffffff' : (s2 % 3 === 1 ? '#ffe9a8' : col));
+            }
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // ⑪ 태양의 창 — 등급별 마스터 스프라이트(점진 성장 0.72→1.55×) 고속 관통 1발 + 직선 화염 궤적
+    function drawMasterSunSpear(sk, S, time) {
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), spear = fxMaster('sun_spear', gI);
+      if (!spear) return;
+      const wt = waveTimes(cfg);
+      const gs = FXM_SIZE[gI] || 1;
+      const xs = (sk.xs && sk.xs.length) ? sk.xs : null;
+      let endX = sk.castX + 210 + gI * 22;
+      if (xs) endX = Math.max(endX, xs[xs.length - 1] + 42);
+      endX = Math.min(fieldLeft + fieldW + 30, Math.max(endX, sk.castX + 150));
+      const y0 = groundY - 46;
+      const x0 = sk.castX + 8;
+      const W0 = (186 + gI * 14) * gs;           // 화면 폭 — 일반 0.72× ≈ 134px → 성좌 1.55× ≈ 430px
+      const DUR = 0.30;
+      for (let i = 0; i < wt.length; i++) {
+        const tf = sk.age - wt[i];
+        if (tf < 0 || tf > DUR + 0.26) continue;
+        const p = clamp(tf / DUR, 0, 1);
+        const pe = p * p * (0.5 + 0.5 * p);
+        const hx = x0 + (endX - x0) * pe;
+        const aIn = clamp(tf / 0.04, 0, 1);
+        const aOut = tf > DUR ? clamp(1 - (tf - DUR) / 0.26, 0, 1) : 1;
+        const a = sk.fade * aIn * aOut;
+        if (a <= 0.012) continue;
+        // 잔상 꼬리 — 등급 ↑ 개수·농도 ↑
+        const nGh = 1 + gI;
+        for (let k = nGh; k >= 1; k--) {
+          const aa = 0.26 * a / k * (0.45 + 0.1 * gI);
+          if (aa < 0.015) continue;
+          masterBlit(spear, hx - k * W0 * 0.20, y0, W0, Math.min(1, aa), 0, 'lighter');
+        }
+        // 직선 화염 궤적 불티 — 희귀(1) 이상, 등급 ↑ 길이·개수 ↑
+        if (gI >= 1) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const nS = 5 + gI * 4;
+          const tl = (0.40 + 0.12 * gI) * W0;
+          for (let k = 0; k < nS; k++) {
+            const bp = hx - W0 * 0.30 - k * (tl / nS);
+            if (bp < x0 - 20) continue;
+            const yy = y0 + (hash(k, 1.9 + i) - 0.5) * (W0 * 0.16);
+            skSeg(ctx, bp, yy, bp - (14 + gI * 5), yy, 1.4 + gI * 0.25, k % 2 ? '#ffb347' : '#ffe9a8', Math.min(0.85, 0.26 + 0.08 * gI) * a);
+          }
+          ctx.restore();
+        }
+        // 황금빛 글로우 — 전설(3) 이상 강하게
+        if (gI >= 3) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(hx + W0 * 0.10, y0, W0 * (0.16 + 0.03 * gI), 'rgba(255,190,70,0.9)', (0.14 + 0.06 * (gI - 3)) * a); ctx.restore(); }
+        masterBlit(spear, hx, y0, W0, a * (gI === 0 ? 0.88 : 1), 0, gI === 0 ? 'source-over' : 'lighter');
+        // 신화(4)+ 착탄 충격파 링 · 성좌(5) 화면 가로 황금 섬광
+        if (gI >= 4 && tf >= DUR * 0.55 && tf <= DUR + 0.2) {
+          const kq = clamp((tf - DUR * 0.55) / 0.3, 0, 1), qa = Math.pow(1 - kq, 1.5) * a;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const nx = xs ? xs.length : 1;
+          for (let k = 0; k < nx; k++) {
+            const tx = xs ? xs[k] : hx;
+            if (tx > hx + 12) continue;
+            const rr = 14 + easeOutCubic(kq) * (44 + gI * 6);
+            skRing(tx, groundY - 1, rr, rr * 0.32, gI >= 5 ? '#fff3c8' : '#ffcf6a', 0.8 * qa, 2.6);
+          }
+          if (gI >= 5 && tf <= DUR + 0.10) skGlow((x0 + hx) / 2, y0, (hx - x0) * 0.5 + 30, 'rgba(255,220,120,0.55)', 0.22 * a);
+          ctx.restore();
+        }
+        z3Note({ skill: 'sun_spear', master: true, i: i, g: gI, x: Math.round(hx), w: Math.round(W0) });
+      }
+    }
+
+    // ⑬ 유성우 — ZIP(8) 분홍·청록 크리스탈 유성 마스터(↘ 대각 낙하 다발) · 등급↑ 개수·크기↑
+    function drawMasterMeteorShower(sk, S, time) {
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), met = fxMaster('meteor_shower', gI);
+      if (!met) return;
+      const wt = waveTimes(cfg);
+      const gs = FXM_SIZE[gI] || 1;
+      const W = 78 * gs * (1.06 + 0.04 * gI);
+      const FALL = 0.30;
+      const waveXs = sk.waveXs || {};
+      let nMeteor = 0;
+      for (let i = 0; i < wt.length; i++) {
+        const xs = (waveXs[i] && waveXs[i].length) ? waveXs[i] : ((sk.anchors && sk.anchors.length) ? sk.anchors : null);
+        const tgt = xs && xs.length ? xs : [sk.castX + 120];
+        const jn = Math.min(8, tgt.length);
+        for (let j = 0; j < jn; j++) {
+          const tx = tgt[j];
+          const arrT = wt[i] + j * (cfg.stagger || 0.03);
+          const tf = sk.age - (arrT - FALL);
+          if (tf < 0 || tf > FALL + 0.16) continue;
+          if (tf <= FALL) {
+            const p = clamp(tf / FALL, 0, 1);
+            const pp = p * p;
+            const cx = tx - 6 - (1 - pp) * 86, cy = groundY - 30 - (1 - pp) * 172;
+            const a = sk.fade * clamp(tf / 0.04, 0, 1);
+            if (gI >= 2) masterBlit(met, cx - 14, cy - 18, W * 0.94, a * 0.26, 0, 'lighter');
+            masterBlit(met, cx, cy, W, a, 0, 'lighter');
+            if (gI >= 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(cx + 12, cy + 14, W * 0.4, 'rgba(210,150,255,0.8)', 0.20 * a); ctx.restore(); }
+            nMeteor++;
+          } else {
+            const kq = clamp((tf - FALL) / 0.16, 0, 1);
+            const qa = Math.pow(1 - kq, 1.4) * sk.fade;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            const rr = 10 + easeOutCubic(kq) * (30 + gI * 5);
+            skRing(tx, groundY - 1, rr, rr * 0.32, gI >= 5 ? '#7cf5ff' : '#ff9ae0', 0.8 * qa, 2.2);
+            ctx.restore();
+          }
+        }
+      }
+      z3Note({ skill: 'meteor_shower', master: true, meteors: nMeteor });
+    }
+
+    // ⑫ 월식 참격 — 어두운 월식 구체(마스터) + 분홍 궤도 링 + X자 교차 베기(은하 마스터 재사용)
+    function drawMasterEclipse(sk, S, time) {
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), ecl = fxMaster('eclipse_slash', gI), slash = fxMaster('galaxy_rush', gI);
+      if (!ecl) return;
+      const wt = waveTimes(cfg);
+      const gs = 0.82 + gI * 0.07;
+      const xs = (sk.xs && sk.xs.length) ? sk.xs : [(sk.anchors && sk.anchors.length ? sk.anchors[0] : sk.castX + 100)];
+      const cxT = Math.round((xs[0] + xs[xs.length - 1]) / 2 + 8);
+      const cyT = Math.round(groundY - 58);
+      const tf = sk.age - wt[0];
+      if (tf < 0 || tf > 0.52) return;
+      const W0 = (150 + gI * 20) * gs;
+      const grow = 0.55 + 0.45 * clamp(tf / 0.09, 0, 1);
+      const orbA = tf <= 0.30 ? sk.fade : Math.max(0, 1 - (tf - 0.30) / 0.16) * sk.fade;
+      // ① 어두운 월식 구체 + 분홍 궤도 링
+      masterBlit(ecl, cxT, cyT, W0 * grow, orbA, Math.sin(tf * 12) * 4, 'source-over');
+      // ② X자 교차 베기 — 은하 마스터를 -38° / 128° 로
+      if (slash) {
+        const Ws = (128 + gI * 14) * gs;
+        if (tf > 0.00) { const p = clamp(tf / 0.14, 0, 1); masterBlit(slash, cxT - (1 - p) * 64, cyT - (1 - p) * 42, Ws, p * 0.74 * sk.fade, -38, 'lighter'); }
+        if (tf > 0.07) { const p = clamp((tf - 0.07) / 0.14, 0, 1); masterBlit(slash, cxT + (1 - p) * 64, cyT - (1 - p) * 42, Ws, p * 0.74 * sk.fade, 128, 'lighter'); }
+      }
+      // ③ 마무리 분홍 충격파 링
+      if (tf > 0.14) {
+        const kq = clamp((tf - 0.14) / 0.24, 0, 1), qa = Math.pow(1 - kq, 1.5) * sk.fade;
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        skRing(cxT, groundY - 1, 20 + easeOutCubic(kq) * (70 + gI * 12), (20 + easeOutCubic(kq) * (70 + gI * 12)) * 0.30, '#ff6fd0', 0.85 * qa, 2.6);
+        skRing(cxT, groundY - 1, 12 + easeOutCubic(kq) * (42 + gI * 6), (12 + easeOutCubic(kq) * (42 + gI * 6)) * 0.30, '#ffffff', 0.6 * qa, 1.6);
+        ctx.restore();
+      }
+      z3Note({ skill: 'eclipse_slash', master: true, g: gI, cx: cxT, cy: cyT, tf: +tf.toFixed(3) });
+    }
+
+    // ⑦ 은하 쇄도 — v3.2 '마수 사냥'(슬레이어 키우기) 스타일: 짧은 암전 → 영웅 초고속 잔상 난무 → 피니시 일제 발도 섬광
+    function drawBeastHuntGalaxy(sk, S, time) {
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), slash = fxMaster('galaxy_rush', gI);
+      const gs = 0.72 + gI * 0.13;
+      const hits = cfg.hits;
+      const tgt = (S.monsters && S.monsters[0]) || null;
+      const tx = tgt ? tgt.x + (tgt.kx || 0) : sk.castX + 90;
+      const ty = groundY - 44;
+      const T0 = cfg.startT, STEP = cfg.step || 0.03;
+      const tEndHit = T0 + (hits - 1) * STEP;
+      const age = sk.age;
+      // ① 짧은 암전/비네트 (전장만 어둡게 · HUD 는 DOM 이라 그대로) α 0.35~0.50
+      let dimA = 0;
+      if (age >= T0 - 0.10 && age <= tEndHit + 0.22) {
+        const kIn = clamp((age - (T0 - 0.10)) / 0.08, 0, 1), kOut = clamp((tEndHit + 0.22 - age) / 0.18, 0, 1);
+        dimA = (0.36 + 0.02 * gI) * Math.min(kIn, kOut);
+        if (gI >= 4) dimA = Math.min(0.48, dimA + 0.05);
+      }
+      if (dimA > 0.01) {
+        ctx.save();
+        const dg = ctx.createRadialGradient(tx, groundY - 50, 36, tx, groundY - 50, 270);
+        dg.addColorStop(0, 'rgba(8,6,28,' + (dimA * 0.55).toFixed(3) + ')');
+        dg.addColorStop(0.55, 'rgba(6,5,24,' + (dimA * 0.9).toFixed(3) + ')');
+        dg.addColorStop(1, 'rgba(3,2,14,' + Math.min(0.62, dimA * 1.25).toFixed(3) + ')');
+        ctx.fillStyle = dg; ctx.fillRect(fieldLeft - 4, -10, fieldW + 8, groundY + 12);
+        ctx.restore();
+      }
+      galaxyRushDrawn.dim = +dimA.toFixed(3);
+      // ② 영웅 초고속 잔상 난무 — 매 타격 순간 적 주변 지그재그 지점에 남색/보라 잔상 + 대각 참격
+      const HM = window.V2.HERO, HS = HM.scale;
+      const dwH = Math.round(HM.w * HS), dhH = Math.round(HM.h * HS);
+      const frmSeq = ['attack2_4', 'attack3_4', 'atk_5', 'attack1_3'];
+      const posOff = [[-38, -8], [28, -2], [-12, -16], [38, -10], [-28, 2], [14, -20]];
+      const SL_LIFE = 0.15;
+      let nGhost = 0, nSlash = 0;
+      for (let i = 0; i < hits; i++) {
+        const tI = T0 + i * STEP;
+        const ageI = age - tI;
+        if (ageI < 0 || ageI > 0.18) continue;
+        if (ageI <= SL_LIFE) {
+          const ph = clamp(ageI / SL_LIFE, 0, 1);
+          const po = posOff[i % posOff.length];
+          const gx2 = tx + po[0];
+          const fkey = frmSeq[i % frmSeq.length];
+          // ②-a 잔상 (남색/보라) — 지그재그로 적 주위를 스쳐 지나감
+          const sil = silhouette(sk.gender, fkey, i % 2 ? '#8b6cff' : '#4c7dff');
+          if (sil) {
+            const ax0 = Math.round(gx2 - anchorFor(sk.gender, fkey) * HS);
+            const fy0 = Math.round(groundY - HM.footY * HS) + (po[1] || 0);
+            ctx.save(); ctx.imageSmoothingEnabled = false;
+            ctx.globalAlpha = (0.58 * (1 - ph * 0.75)) * sk.fade;
+            ctx.drawImage(sil, ax0, fy0, dwH, dhH);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = (0.16 * (1 - ph * 0.6)) * sk.fade;
+            ctx.drawImage(sil, ax0 - 8, fy0 + 1, dwH, dhH);
+            ctx.restore();
+            nGhost++;
+          }
+          // ②-b 대각 참격 — galaxy_rush 마스터를 타격마다 다른 각도로 번쩍
+          if (slash) {
+            const rots = [0, 72, -38, 115, -75, 30];
+            const baseW = (92 + gI * 10) * gs * 1.05;
+            const Ws = baseW * (1.08 - 0.26 * ph);
+            const cx2 = tx + (hash(i, 3.7 + gI) - 0.5) * 54, cy2 = ty + (hash(i, 5.1) - 0.5) * 52;
+            masterBlit(slash, cx2, cy2, Ws, (1 - ph * 0.8) * (0.30 + gI * 0.075) * Math.min(1.4, sk.fade), rots[i % 6], 'lighter');
+            nSlash++;
+          }
+        }
+      }
+      // ③ 피니시 — 마지막 타 직후 모든 베기 선 일제 발도 섬광
+      const tf = age - tEndHit;
+      let finA = 0;
+      if (tf >= -0.02 && tf <= 0.30) {
+        const kf = clamp(tf / 0.30, 0, 1);
+        finA = Math.pow(1 - kf, 1.5) * sk.fade;
+        if (slash) {
+          const Wf = (128 + gI * 14) * gs * (0.9 + 0.30 * easeOutCubic(kf));
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (let k = 0; k < 3; k++) masterBlit(slash, tx + (k - 1) * 14, ty + (k - 1) * 8, Wf, 0.62 * finA, [18, -30, 104][k], 'lighter');
+          skGlow(tx, ty, 46 + 12 * gI + 22 * kf, 'rgba(170,140,255,0.85)', 0.26 * finA);
+          skGlow(tx, ty, 16 + 5 * gI, '#f2ecff', 0.34 * finA);
+          const nR = 10 + gI * 2;
+          for (let r = 0; r < nR; r++) {
+            const ang = (r / nR) * TAU + 0.2, len = (46 + 14 * gI + 26 * kf) * (0.55 + 0.6 * hash(r, 2.9));
+            skSeg(ctx, tx, ty, tx + Math.cos(ang) * len, ty + Math.sin(ang) * len * 0.72, 1.8 + gI * 0.16, r % 3 === 0 ? '#ffffff' : (r % 3 === 1 ? '#a78bfa' : '#67e8f9'), 0.55 * finA);
+          }
+          ctx.restore();
+        }
+      }
+      galaxyRushDrawn.finish = +finA.toFixed(3);
+      galaxyRushDrawn.ghosts = nGhost; galaxyRushDrawn.slashes = nSlash; galaxyRushDrawn.hits = hits;
+      z3Note({ skill: 'galaxy', master: true, style: 'beast-hunt', hits: hits, ghosts: nGhost, slashes: nSlash, dim: +dimA.toFixed(3), fin: +finA.toFixed(3) });
+    }
+
+    // 🎞️ v3.2 — 등급별 마스터 스프라이트 프리뷰용 오버라이드 (검증/시트 캡처 — 전투에는 쓰이지 않는다)
+    let skOverride = null;
     function drawSkillWorld(txDev, tyDev, S, time) {
-      const sk = skFx;
+      const sk = skOverride || skFx;
       ctx.save();
       applyWorld(false);
       ctx.imageSmoothingEnabled = false;
@@ -5441,20 +5841,21 @@
       if (sk) {
         drawGradeTierFx(sk, time);
         drawConstellationSky(sk);
-        if (sk.family === 'judgement') drawJudgementFx(sk, S);
+        // 🎞️ v3.2 ZIP(8) 마스터 스프라이트 5종 — 있으면 마스터 연출, 없으면 기존 폴백
+        const gM = Math.max(0, Math.min(5, (sk.grade | 0) - 1));
+        if (sk.family === 'judgement') (fxMaster('judgement_sword', gM) ? drawMasterJudgement(sk, S, time) : drawJudgementFx(sk, S));
         else if (sk.family === 'meteor') drawMeteorFx(sk, S);
         else if (sk.family === 'crescent') drawCrescentFx(sk, S, time);
         else if (sk.family === 'explosion') drawExplosionFx(sk, S, time);
-        else if (sk.family === 'galaxy') drawGalaxyRushFx(sk, S, time);
+        else if (sk.family === 'galaxy') (fxMaster('galaxy_rush', gM) ? drawBeastHuntGalaxy(sk, S, time) : drawGalaxyRushFx(sk, S, time));
         else if (sk.family === 'time') drawTimeDistortionFx(sk, S, time);
-        else if (sk.family === 'sun_spear') drawSunSpearFx(sk, S, time);
-        else if (sk.family === 'eclipse_slash') drawEclipseSlashFx(sk, S, time);
-        else if (sk.family === 'meteor_shower') drawMeteorShowerFx(sk, S, time);
+        else if (sk.family === 'sun_spear') (fxMaster('sun_spear', gM) ? drawMasterSunSpear(sk, S, time) : drawSunSpearFx(sk, S, time));
+        else if (sk.family === 'eclipse_slash') (fxMaster('eclipse_slash', gM) ? drawMasterEclipse(sk, S, time) : drawEclipseSlashFx(sk, S, time));
+        else if (sk.family === 'meteor_shower') (fxMaster('meteor_shower', gM) ? drawMasterMeteorShower(sk, S, time) : drawMeteorShowerFx(sk, S, time));
         else if (sk.family === 'holy_dash') drawHolyDashFx(sk, S, time);
         else if (sk.family === 'moon_weaken') drawMoonWeakenFx(sk, S, time);
       }
       drawStatusMarks(S, time);
-      drawSunShieldFx(S, time);
       drawLeechFx(S, time);
 
       // 스킬 명중 타격감 — 컬러 실루엣 섬광 + 대각 슬래시 (아트 위 · 링/별 아래)
@@ -5826,6 +6227,14 @@
     function drawHero(S, time) {
       const g = S.gender, h = S.hero, HM = window.V2.HERO, swObj = swordFor(S), SW = swObj.geo, sImg = swObj.im;
       heroSwordDrawn = false;
+      // 🎞️ v3.2 hero-motion — idle 4F 호흡 (260ms/프레임, 4F = 1.04s 한 호흡) · 프레임 이름이 'idle' 일 때만
+      let hfIdle = null;
+      if (h.frame === 'idle' && HM.motion && HM.motion.idle && img.hero[g].idle_2) {
+        const iA = HM.motion.idle.frames, iFd = HM.motion.idle.frameDur || 0.26;
+        hfIdle = iA[Math.floor(time / iFd) % iA.length];
+      }
+      heroIdleDrawn.frame = hfIdle; heroIdleDrawn.active = !!hfIdle;
+      const hf = hfIdle || h.frame;
       const HS = HM.scale;                     // 0.3 — 소스 210×195 → 화면 63×59 px
       const dw = Math.round(HM.w * HS), dh = Math.round(HM.h * HS);
       const kx = dw / HM.w, ky = dh / HM.h;
@@ -5842,11 +6251,12 @@
         const fxD = Math.round(h.x + (S.heroHkx || 0) - axD);
         const fyD = Math.round(groundY - feetY * (dh / HM.h));
         const fallK = clamp(S.dead.t / 0.85, 0, 1);
+        const fadeK = clamp((S.dead.dur - S.dead.t) / 0.35, 0, 1);   // 🛠️ v3.2 — 쓰러진 포즈 유지 뒤 짧은 페이드 아웃 후 부활
         heroHoldDbg = 0; heroDrawnDbg = Math.round(h.x + (S.heroHkx || 0));
-        ellipse(Math.round(h.x + (S.heroHkx || 0)) + 2 + 8 * fallK, groundY + 2, 11 + 12 * fallK, 3, 0.42);
+        ellipse(Math.round(h.x + (S.heroHkx || 0)) + 2 + 8 * fallK, groundY + 2, 11 + 12 * fallK, 3, 0.42 * fadeK);
         ctx.imageSmoothingEnabled = false;
-        if (dim) ctx.drawImage(dim, fxD, fyD, dw, dh);
-        heroDeathDrawn.active = true; heroDeathDrawn.frame = fi; heroDeathDrawn.frames = frames.length;
+        if (dim) { ctx.save(); ctx.globalAlpha = fadeK; ctx.drawImage(dim, fxD, fyD, dw, dh); ctx.restore(); }
+        heroDeathDrawn.active = true; heroDeathDrawn.frame = fi; heroDeathDrawn.frames = frames.length; heroDeathDrawn.fade = +fadeK.toFixed(3);
         heroDeathDrawn.loaded = frames.filter(function (im) { return !!(im && im.naturalWidth > 0); }).length;
         heroDeathDrawn.age = +S.dead.t.toFixed(3); heroDeathDrawn.dur = S.dead.dur || 0; heroDeathDrawn.feetY = feetY;
         heroDeathDrawn.w = dim ? dim.naturalWidth : 0; heroDeathDrawn.h = dim ? dim.naturalHeight : 0;
@@ -5871,11 +6281,11 @@
         ellipse(Math.round(h.x + hkxH) + 2, groundY + 2, 11, 3, 0.42);
         ctx.imageSmoothingEnabled = false;
         if (himH) ctx.drawImage(himH, fxH, fyH, dw, dh);
-        // 하얀 번쩍 — 기존 피격 플래시(0.24s) 와 같은 강도·같은 시간 (hurt 프레임 실루엣으로)
+        // 🛠️ v3.2 — 피격 플래시는 붉은색 (영웅 전체 흰 번쩍 → 실루엣이 붉게 살짝 물드는 정도)
         const hurtKH = clamp((S.heroHurtT || 0) / 0.24, 0, 1);
         if (hurtKH > 0.02) {
-          const whH = whiteHeroHurt[g][hfi] || whiteHeroHurt[g][0];
-          if (whH) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.88 * hurtKH); ctx.drawImage(whH, fxH, fyH, dw, dh); ctx.restore(); }
+          const rhH = redHeroHurt[g][hfi] || redHeroHurt[g][0];
+          if (rhH) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.85 * hurtKH); ctx.drawImage(rhH, fxH, fyH, dw, dh); ctx.restore(); }
         }
         heroHurtDrawn.active = true; heroHurtDrawn.frame = hfi; heroHurtDrawn.frames = hf.length;
         heroHurtDrawn.loaded = hf.filter(function (im) { return !!(im && im.naturalWidth > 0); }).length;
@@ -5918,9 +6328,9 @@
       const hdHold = holyDashHeroHold(S);      // ⑰ 성광 돌진 임팩트 스탑 고정 오프셋 (평소 0)
       heroHoldDbg = hdHold; heroDrawnDbg = Math.round(h.x + (S.heroHkx || 0) + hdHold);
       const hkx = (S.heroHkx || 0) + hdHold;   // 🐉✨ 영웅 피격 미세 넉백 + 성광 돌진 임팩트 스탑 고정
-      const fx = Math.round(h.x + hkx - anchorFor(g, h.frame) * HS);
+      const fx = Math.round(h.x + hkx - anchorFor(g, hf) * HS);
       // v4-headlock: 고개 고정 세로 오프셋을 같은 fx·fy 원점에 얹는다 — 검 그립·손 감싸기 패치도 같은 원점을 쓰므로 0.0px 유지
-      const fy = Math.round(groundY - HM.footY * HS) + Math.round(headDyFor(g, h.frame) * ky);
+      const fy = Math.round(groundY - HM.footY * HS) + Math.round(headDyFor(g, hf) * ky);
 
       // 접지 그림자 (표시 배율에 비례: 0.3 → rx 11 · ry 3)
       //  v4-headlock: 고개를 고정한 공격 프레임은 몸이 좌우로 밀리므로 그림자가 그 프레임 '발 중심'(HERO.footCxByFrame)을 따라간다.
@@ -5930,14 +6340,14 @@
       const hlx = h.lungeX || 0, hln = h.lean || 0;
       const hsx = h.sx == null ? 1 : h.sx, hsy = h.sy == null ? 1 : h.sy;
       heroXfNow = { lx: hlx, ln: hln, sx: hsx, sy: hsy };
-      const fcx = HM.footCxByFrame && HM.footCxByFrame[g] && HM.footCxByFrame[g][h.frame];
+      const fcx = HM.footCxByFrame && HM.footCxByFrame[g] && HM.footCxByFrame[g][hf];
       const shx = (fcx != null) ? (fx + fcx * kx) : (h.x + hkx);
       const pivX = shx + hlx;
       ellipse(pivX, groundY + 2, 11 + Math.abs(hlx) * 0.30, 3, 0.42);
 
       // 몸통 스프라이트 (픽셀아트 → imageSmoothingEnabled=false 로 또렷하게)
       ctx.imageSmoothingEnabled = false;
-      const him = img.hero[g][h.frame] || img.hero[g].idle;
+      const him = img.hero[g][hf] || img.hero[g].idle;
       const bx = fx + hlx;                      // 앞으로 런지(+)/뒤로 당김(−) — 수평 이동만 좌표에 더한다
       ctx.save();
       if (hln || hsx !== 1 || hsy !== 1) {
@@ -5947,11 +6357,11 @@
         ctx.translate(-pivX, -groundY);
       }
       if (him) { ctx.imageSmoothingEnabled = false; ctx.drawImage(him, bx, fy, dw, dh); }
-      // 🐉✨ 영웅 피격 플래시 — 보스·일반몹 타격 순간 0.24s 흰 실루엣 (HP 는 heroHp — 좌상단 바로 표시)
+      // 🛠️ v3.2 영웅 피격 플래시 — 붉은 실루엣 (0.24s) · 공격 흰 플래시는 없음
       const hurtK = clamp((S.heroHurtT || 0) / 0.24, 0, 1);
       if (hurtK > 0.02) {
-        const wh = whiteHero[g][h.frame] || whiteHero[g].idle;
-        if (wh) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.88 * hurtK); ctx.drawImage(wh, bx, fy, dw, dh); ctx.restore(); }
+        const rh = redHero[g][hf] || redHero[g].idle;
+        if (rh) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.85 * hurtK); ctx.drawImage(rh, bx, fy, dw, dh); ctx.restore(); }
       }
 
       // 내려치기 궤적 — 지금 칼을 쥔 오른손 그립을 중심으로 머리 위 → 풀밭까지 (검보다 뒤에 그려 칼날은 또렷하게)
@@ -5964,7 +6374,7 @@
       // 화면 좌표 = 스프라이트 좌상단 + (그립 픽셀 + 0.5) × 실제 표시 배율 — 프레임이 바뀌어도 같은 오른손.
       //  (가로 63/210=0.300 · 세로 59/195=0.3026 — dh 반올림 때문에 가로/세로 배율이 아주 조금 다르므로
       //   각각의 실제 배율로 매핑해야 그려진 주먹 픽셀과 힐트 중심이 수학적으로 정확히 0.0px 일치한다)
-      const gp = HM.grip[g][h.frame] || HM.grip[g].idle;
+      const gp = HM.grip[g][hf] || HM.grip[g].idle;
       const gx = bx + (gp[0] + 0.5) * kx, gy = fy + (gp[1] + 0.5) * ky;
       ctx.save();
       ctx.translate(gx, gy);
@@ -5976,7 +6386,7 @@
       //  히어로를 그린 것과 정확히 같은 사각형 (bx, fy, dw, dh) · 같은 imageSmoothingEnabled=false
       //  매핑이라, 패치 픽셀은 몸통 스프라이트의 주먹 픽셀과 화면에서 1:1 로 겹친다(0.0px 오차).
       //  결과: 자루는 주먹 뒤로 지나가고, 손가락·건틀릿이 힐트를 감싸 쥔 것처럼 읽힌다.
-      const hp = handPatch[g][h.frame] || handPatch[g].idle;
+      const hp = handPatch[g][hf] || handPatch[g].idle;
       if (hp) {
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(hp, bx, fy, dw, dh);
@@ -5992,10 +6402,15 @@
       const hp = clamp(S.heroHp == null ? mx : S.heroHp, 0, mx);
       const ratio = clamp(hp / mx, 0, 1);
       const hx = Math.round(S.hero.x + (S.heroHkx || 0) + holyDashHeroHold(S));
-      const w = 46, h = 7, x = Math.round(hx - w / 2), y = groundY - 78;
+      const w = 46, h = 7, x = Math.round(hx - w / 2), y = groundY - 86;   // 🛠️ v3.2: 적 HP바(이름표 위)와 분리되도록 84→86 · 'HP' 라벨 추가
       const hurtK = clamp((S.heroHurtT || 0) / 0.24, 0, 1);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
+      // 🛠️ v3.2 — "HP" 라벨 (노란 EXP 바·적 HP바와 구분) — 바 위 왼쪽에 작게
+      ctx.font = '700 8px "Galmuri11","Jua","Pretendard",sans-serif';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(8,9,28,0.92)'; ctx.strokeText('HP', x - 1, y - 6.5);
+      ctx.fillStyle = '#c9ffd8'; ctx.fillText('HP', x - 1, y - 6.5);
       ctx.fillStyle = 'rgba(8,9,28,0.86)';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
       ctx.fillStyle = '#2a2f5a';
@@ -6196,10 +6611,10 @@
     function labelLayout(m, topY, cw, ch, x) {
       const mx = (x != null ? x : m.x);
       const fs = Math.max(10, Math.min(13, Math.round(ch * 0.3)));
-      const nx = Math.round(mx), ny = Math.round(topY - 8 - fs * 0.55);          // 이름표 중심 y
+      const nx = Math.round(mx), ny = Math.round(topY - 18 - fs * 0.55);          // 이름표 중심 y — v3.2: 데미지 숫자와 겹침 최소화 위해 높임
       const bw = Math.max(24, Math.min(64, Math.round(cw * 0.95)));
       const bh = Math.max(3, Math.round(bw * 0.12));
-      const by = Math.round(ny - fs * 0.55 - 4 - bh);                            // 체력 바 위쪽 y
+      const by = Math.round(ny - fs * 0.55 - 5 - bh);                            // 체력 바 위쪽 y
       return { fs: fs, nx: nx, ny: ny, bw: bw, bh: bh, bx: Math.round(mx - bw / 2), by: by };
     }
 
@@ -6903,9 +7318,9 @@
       for (let i = 0; i < nums.length; i++) {
         const n = nums[i];
         const k = n.age / n.life;
-        const popK = ({ gold: 0.15, ult: 0.26, nebula: 0.34, g1: 0.14, g2: 0.17, g3: 0.21, g4: 0.26, g5: 0.31, g6: 0.38, skill: 0.20, crit: 0.22, weak: 0.30, dot: 0.14, heal: 0.24, shield: 0.24 })[n.kind] || 0.20;
+        const popK = ({ gold: 0.15, ult: 0.26, nebula: 0.34, g1: 0.14, g2: 0.17, g3: 0.21, g4: 0.26, g5: 0.31, g6: 0.38, skill: 0.20, crit: 0.22, weak: 0.30, dot: 0.14, heal: 0.24, shield: 0.24, heroDmg: 0.26 })[n.kind] || 0.20;
         const pop = 1 + popK * Math.max(0, 1 - n.age / 0.07);
-        const base = ({ hit: 3, crit: 4.2, gold: 3, skill: 3.6, ult: 4.0, nebula: 4.8, g1: 2.6, g2: 3.0, g3: 3.4, g4: 3.9, g5: 4.3, g6: 4.8, weak: 2.1, dot: 3.0, heal: 3.4, shield: 3.4 })[n.kind] || 3;   // device px / font px
+        const base = ({ hit: 3, crit: 4.2, gold: 3, skill: 3.6, ult: 4.0, nebula: 4.8, g1: 2.6, g2: 3.0, g3: 3.4, g4: 3.9, g5: 4.3, g6: 4.8, weak: 2.1, dot: 3.0, heal: 3.4, shield: 3.4, heroDmg: 3.6 })[n.kind] || 3;   // device px / font px
         const scale = base * pop;
         const sp = numSprite(n.text, n.kind);
         const x = n.x + n.vx * easeOutCubic(k);
@@ -6933,6 +7348,10 @@
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'heal') {
           ctx.shadowColor = '#6dff8f'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
+          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+        } else if (n.kind === 'heroDmg') {
+          // 🛠️ v3.2 피격 숫자 — 붉은 글로우
+          ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'shield') {
           ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
@@ -7160,6 +7579,7 @@
       drawSkillBack(S, time);     // 스킬 1탄 백패스 — 유성 일섬 잔상·대시 속도선 (영웅·몬스터 뒤 · 은하 쇄도 포커스 비네트)
       drawMonsters(S, time);
       drawPassiveAura('back', S, time);   // 버프 오라(황금·청록·듀얼) — 영웅 몸 뒤
+      drawSunShieldFx(S, time);           // 🛠️ v3.2 — 금색 림 보호막을 영웅 '뒤'에 (보호막 → 캐릭터 순서 · 얼굴/실루엣 100% 보임)
       drawHeroSlashArcs(S);       // 🛠️ v3.1 — 평타 검기 아크를 영웅 뒤에 (공격 시 흰 플래시가 실루엣을 덮지 않게)
       drawHero(S, time);
       drawPassiveAura('front', S, time);  // 앞면 입자 + 별빛 가속 청록 잔상
@@ -7235,6 +7655,22 @@
       // 검증용 — 마지막으로 그린 보스(생존 중) 불투명 픽셀 bbox(잘림·상단 UI 가림 실측)
       monContentInfo: function () { return JSON.parse(JSON.stringify(monDrawn)); },
       heroHpInfo: function () { return JSON.parse(JSON.stringify(heroHpDrawn)); },
+      // 검증용 — 🎞️ v3.2 idle 4F 호흡 프레임 · 은하 셰도 '마수 사냥' 상태 · 숫자 목록 · 마스터 스프라이트 적재
+      heroIdleInfo: function () { return { frame: heroIdleDrawn.frame, active: heroIdleDrawn.active, motion: (window.V2 && window.V2.HERO && window.V2.HERO.motion) || null }; },
+      // 🎞️ v3.2 — 등급별 마스터 스프라이트 단독 프리뷰 (다음 render 호출에서 가짜 sk 를 1회 그린다)
+      masterPreview: function (family, grade, t, opts) {
+        opts = opts || {};
+        const S = window.__V2.combat.S;
+        const cx = opts.castX != null ? opts.castX : (S.hero.x - 6);
+        const tg = opts.targetX != null ? opts.targetX : Math.min(fieldLeft + fieldW - 46, S.hero.x + 180);
+        const cfg = { hits: opts.hits || 1, step: opts.step || 0, stagger: opts.stagger != null ? opts.stagger : 0.03, swordFall: 0.16, startT: opts.startT != null ? opts.startT : 0.12, dur: 1, family: family, grade: grade };
+        skOverride = { id: family + '_' + grade, family: family, grade: grade, age: t, fade: 1, castX: cx, anchors: opts.anchors || [tg, tg + 30], xs: opts.xs || [tg], waveXs: opts.waveXs || null, gender: S.gender, cfg: cfg, ended: false };
+        return { cx: cx, tg: tg };
+      },
+      masterPreviewClear: function () { skOverride = null; },
+      galaxyRushInfo: function () { return JSON.parse(JSON.stringify(galaxyRushDrawn)); },
+      numsInfo: function () { return nums.map(function (n) { return { kind: n.kind, text: n.text, x: Math.round(n.x), y: Math.round(n.y), age: +n.age.toFixed(2) }; }); },
+      fxMasterInfo: function () { const o = {}; for (const k of Object.keys(img.fxMaster || {})) o[k] = (img.fxMaster[k] || []).map(function (im) { return im ? [im.naturalWidth, im.naturalHeight] : null; }); return o; },
       // 검증용 — 🎰 필드 드랍 연출 상태 · 💀 ZIP(23) 사망 6프레임 적재/그린 상태
       dropInfo: function () {
         return { active: drops.length, total: dropDrawn.total, byGrade: dropDrawn.byGrade.slice(), last: dropDrawn.last,

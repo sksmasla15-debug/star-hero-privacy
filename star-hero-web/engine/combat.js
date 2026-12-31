@@ -105,11 +105,11 @@
     A_IDLE_BY_G: { male: 185.2, female: 185.7 },   // idle 프레임 팔뚝 축 (u ≥ SETTLE 복귀 자세)
     A_WALK_BY_G: {                                  // 걷기 팔뚝 축 — 남 8프레임(walk_1~8) · 여 3프레임(walk_1~3)
       male:   { walk_1: 211.4, walk_2: 208.0, walk_3: 204.2, walk_4: 206.0, walk_5: 209.1, walk_6: 206.5, walk_7: 204.2, walk_8: 206.0 },
-      female: { walk_1: 200.6, walk_2: 218.7, walk_3: 225.0 },
+      female: { walk_1: 200.6, walk_2: 218.7, walk_3: 225.0, walk_4: 206.0, walk_5: 209.1, walk_6: 206.5, walk_7: 204.2, walk_8: 206.0 },
     },
-    A_RUN_BY_G: {                                   // 질주 팔뚝 축 — 남 8프레임(run_1~8) · 여 3프레임(run_1~3)
+    A_RUN_BY_G: {                                   // 질주 팔뚝 축 — 남 8프레임(run_1~8) · 여 8프레임(run_1~8 · v3.2 hero-motion 8F)
       male:   { run_1: 231.3, run_2: 228.0, run_3: 225.0, run_4: 222.5, run_5: 220.4, run_6: 223.0, run_7: 225.0, run_8: 228.0 },
-      female: { run_1: 231.0, run_2: 229.9, run_3: 213.7 },
+      female: { run_1: 231.0, run_2: 229.9, run_3: 213.7, run_4: 222.5, run_5: 220.4, run_6: 223.0, run_7: 225.0, run_8: 228.0 },
     },
     A_IMPACT: 92,      // ③ 명중: 칼이 몸 앞을 가로질러 몬스터에 닿는 각도 (가속 구간 끝 — 스윕 중간값, 포즈 각 아님)
     // 공격 팔뚝 각도 — 성별마다 스프라이트 팔 높이가 달라 따로 잰다.
@@ -279,12 +279,11 @@
         //          → [끝점 정지: 무게가 실린 검을 0.13s 버팀] → [스프링 복귀 0.08s].
         //   role = coil(예비 코일) · pre(스냅 중간 1프레임) · hit(명중) · follow(끝점 정지) · recover(복귀) · ease = 꼬리 보간 지수(2.2 = 가속 채찍)
         male: [
-          [ // ① ＼ 대각 내려찍기 attack1 — 0.382s · 코일 0.08s → 스냅 1~2프레임 → 명중 118°·52ms → 끝점 132° 0.13s → 복귀 0.08s
-            { seq: 'attack1', f: 2, tx: 5, hold: 4, role: 'coil', ease: 2.2 },
-            { seq: 'attack1', f: 3, tx: 1, hit: true, role: 'hit' },
-            { seq: 'attack1', f: 4, tx: 6.5, hold: 6.5, role: 'follow' },
-            // 2026-12-24 2타 중복 제거: 복귀에서 칼을 위(attack1_8 16°)로 되돌리지 않고 132° 그대로 낮게 끌고 간다 → 2타 코일 150° 로 18° 만 이어져 '내려찍기 한 번 더'가 사라진다
-            { seq: 'attack1', f: 6, tx: 4, hold: 3, role: 'recover', ease: 2.0 },
+          [ // ① ＼ 대각 내려찍기 — v3.2 hero-motion attack 8F(atk) HIP: 코일 atk_2(22°) → 명중 atk_5(104°) → 끝점 atk_6(132°) → 복귀 atk_8(165°)
+            { seq: 'atk', f: 2, tx: 5, hold: 4, role: 'coil', ease: 2.2 },
+            { seq: 'atk', f: 5, tx: 1, hit: true, role: 'hit' },
+            { seq: 'atk', f: 6, tx: 6.5, hold: 6.5, role: 'follow' },
+            { seq: 'atk', f: 8, tx: 4, hold: 3, role: 'recover', ease: 2.0 },
           ],
           [ // ② J자 아래베기 attack3 — 0.382s · 한 번의 연속 상승 스윕: 코일 150° 0.08s → 98° 채찍 1프레임 → 명중 52°★·52ms → 그 자리(사용자 스케치 자세) 0.13s → 90°(3타 수평 코일)로 0.08s
             //   (2026-12-24) 중간 정지 뒤 8° 로 한 번 더 올라가던 끝점 비트 삭제 · 코일 5→4틱 · 복귀는 52° 유지 후 꼬리에서 90° 로만 내려온다
@@ -302,12 +301,11 @@
           ],
         ],
         female: [
-          [ // ① ＼ 내려찍기 — 여캐 a1_4·a1_6 은 헤드록 ±15 클램프 잔차가 있어 제외 → a1_7(잔차 0.2px) 사용
-            { seq: 'attack1', f: 2, tx: 5, hold: 4, role: 'coil', ease: 2.2 },
-            { seq: 'attack1', f: 3, tx: 1, hit: true, role: 'hit' },
-            { seq: 'attack1', f: 7, tx: 6.5, hold: 6.5, role: 'follow' },
-            // 2026-12-24 2타 중복 제거(남캐와 동일): 복귀에서 위(attack1_8 16°)로 되돌리지 않고 자세 그대로(118°) → 2타 코일 150° 로 이어진다 (여캐 a1_6 은 헤드록 잔차로 제외 → a1_7 사용)
-            { seq: 'attack1', f: 7, tx: 4, hold: 3, role: 'recover', ease: 2.0 },
+          [ // ① ＼ 내려찍기 — v3.2 hero-motion attack 8F(atk) · 여캐도 같은 atk 포즈
+            { seq: 'atk', f: 2, tx: 5, hold: 4, role: 'coil', ease: 2.2 },
+            { seq: 'atk', f: 5, tx: 1, hit: true, role: 'hit' },
+            { seq: 'atk', f: 6, tx: 6.5, hold: 6.5, role: 'follow' },
+            { seq: 'atk', f: 8, tx: 4, hold: 3, role: 'recover', ease: 2.0 },
           ],
           [ // ② J자 아래베기 attack3 — 여캐 attack3_2 없음 → 1(150°) 코일 → 3(90°) 채찍 → 4★(52°) 명중 → 4(52°) 끝점 유지 → 4 복귀(90° 로)
             { seq: 'attack3', f: 1, tx: 4, hold: 3, role: 'coil', ease: 2.2 },
@@ -368,12 +366,14 @@
           attack3: { 1: 150, 2: 98, 3: 90, 4: 52, 5: 28, 6: 8, 7: 20, 8: 70 },
           attack1: { 1: 0, 2: 22, 3: 118, 4: 132, 5: 120, 6: 132, 7: 118, 8: 16 },
           attack2: { 1: 320, 2: 292, 3: 10, 4: 86, 5: 86, 6: 96, 7: 140, 8: 155 },
+          atk: { 1: 185, 2: 22, 3: 4, 4: 34, 5: 104, 6: 132, 7: 150, 8: 165 },   // 🎞️ v3.2 hero-motion attack 8F — 코일→명중→끝점→복귀
           thrust:  { coil: 90, lunge: 90 },        // 코일·돌진 모두 검날 수평(90°) — 팔이 뒤로 당겨졌다 ⇢ 수평으로 찔러 뻗는다
         },
         female: {
           attack3: { 1: 150, 2: 98, 3: 90, 4: 52, 5: 28, 6: 8, 7: 20, 8: 70 },
           attack1: { 1: 0, 2: 22, 3: 118, 4: 132, 5: 120, 6: 132, 7: 118, 8: 16 },
           attack2: { 1: 320, 2: 292, 3: 10, 4: 86, 5: 86, 6: 96, 7: 140, 8: 155 },
+          atk: { 1: 185, 2: 22, 3: 4, 4: 34, 5: 104, 6: 132, 7: 150, 8: 165 },
           thrust:  { coil: 90, lunge: 90 },
         },
       },
@@ -425,10 +425,12 @@
       GEO: {
         'male:attack3':   { blade: 52,  prev: 150, dir: [0.845, -0.535] },
         'male:attack1':   { blade: 118, prev: 22,  dir: [0.2067, 0.9784] },
+        'male:atk':       { blade: 104, prev: 22,  dir: [0.2067, 0.9784] },   // 🎞️ v3.2 hero-motion attack 8F
         'male:attack2':   { blade: 86,  prev: 10,  dir: [0.8265, 0.5629] },
         'male:thrust':    { blade: 90,  prev: 97,  dir: [1, 0], ghostDx: [-3, -8] },
         'female:attack3': { blade: 52,  prev: 150, dir: [0.845, -0.535] },
         'female:attack1': { blade: 118, prev: 22,  dir: [0.1877, 0.9822] },
+        'female:atk':     { blade: 104, prev: 22,  dir: [0.1877, 0.9822] },
         'female:attack2': { blade: 86,  prev: 10,  dir: [0.8033, 0.5956] },
         'female:thrust':  { blade: 90,  prev: 97,  dir: [1, 0], ghostDx: [-3, -8] },
       },
@@ -1527,6 +1529,13 @@
       S.sp += 3;
       return { ok: true, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 };
     }
+    // 🛠️ v3.2 — 일괄 레벨업: 쌓인 경험치로 가능한 만큼 한 번에 레벨업 (1클릭 1레벨 적체 해소)
+    function levelUpMax() {
+      let count = 0;
+      while (count < 100000 && S.exp >= expNeed(S.level)) { S.exp -= expNeed(S.level); S.level += 1; S.sp += 3; count++; }
+      if (count <= 0) return { ok: false, reason: 'exp', count: 0, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp };
+      return { ok: true, count: count, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 * count };
+    }
     const SP_KEYS = { stStr: 'str', stCrit: 'crit', stGold: 'gold' };
     function spendSP(key) {
       const k = SP_KEYS[key];
@@ -2601,7 +2610,8 @@
       S.bossGate = { stage: bossStage, from: farmStage };
       resetHeroState();
       S.heroHkx = 0; S.heroHkv = 0; S.heroHkSoft = false; S.heroHurtT = 0; S.heroInvulnT = 0; S.heroHurtAnim = null; S.heroCastAnim = null; S.heroHurtCd = 0;
-      ev.push({ type: 'bossTimeout', stage: farmStage, bossStage: bossStage, name: m.name, bossId: m.id, x: m.x });
+      ev.push({ type: 'bossTimeout', stage: farmStage, bossStage: bossStage, name: m.name, bossId: m.id, x: m.x,
+        bossHp: Math.round(Math.max(0, m.hp || 0)), bossMaxHp: Math.round(m.maxHp || 0), bossLeftPct: +(m.maxHp ? Math.max(0, Math.min(1, m.hp / m.maxHp)) * 100 : 0).toFixed(1) });
     }
     // ⏱ 스테이지 보스 30.0초 카운트다운 — WARNING 걸어오기(ap.on) 중에는 정지 · 0.0초 도달 시 true
     function stageBossTimerStep(dt, ev) {
@@ -3540,9 +3550,9 @@
     }
 
     // 🪄 ZIP(32) 스킬 시전 4F — 버프·광역·마법 시전 시 cast_1→2→3→4 (renderer 가 S.heroCastAnim 을 읽어 빈손 시전 프레임을 그린다)
-    function startHeroCast(family, dur) {
-      const D = Math.min(CFG.HERO_CAST.dur, Math.max(0.4, +dur || CFG.HERO_CAST.dur));
-      S.heroCastAnim = { on: true, t: 0, dur: D, ts: D / CFG.HERO_CAST.dur, family: family || null };
+    function startHeroCast(family, dur, lead) {
+      const D = lead ? CAST_LEAD : Math.min(CFG.HERO_CAST.dur, Math.max(0.4, +dur || CFG.HERO_CAST.dur));
+      S.heroCastAnim = { on: true, t: 0, dur: D, ts: D / CFG.HERO_CAST.dur, family: family || null, lead: !!lead };
     }
 
     // 스킬 시전 — 탭(수동) 또는 AUTO. ev 를 주면 그 이벤트 배열에 skillCast 를 넣고, 없으면 다음 update 시작에 나간다.
@@ -3579,7 +3589,8 @@
       };
       S.cd[id] = cfg.cd;
       applySkillPose(id, 0);
-      if (CFG.HERO_CAST.families.indexOf(cfg.family) >= 0) startHeroCast(cfg.family, cfg.dur);   // 🪄 버프·광역·마법 시전 4F
+      // 🎞️ v3.2 — 스킬 발동 전 0.15s 예비동작은 hero-motion cast 4F 로 (모든 액티브·특수 스킬) · 버프 2종은 기존 유지
+      startHeroCast(cfg.family, cfg.dur, true);
       const e = { type: 'skillCast', id: id, family: cfg.family, grade: cfg.grade, gender: S.gender, x: h.x, anchors: S.skill.anchors.slice(), lv: lv };
       if (ev) ev.push(e); else S.evQ.push(e);
       // ⑨ 시간 왜곡 — 시전 즉시 '다른 장착 스킬 전체'의 남은 쿨타임을 25 → 60% 감소 (Lv 배율 포함 · 최대 95%)
@@ -4563,7 +4574,7 @@
           //  남캐: 8프레임(walk_1~8 · run_1~8, 한 주기 0.64s · 0.44s) / 여캐: 기존 4박자(walk_1→2→3→2 · run_1→2→3→2, 0.64s · 0.44s)
           //  걸음새(성별 포함)가 바뀌면 위상을 0으로 되돌려 새 걸음새의 첫 프레임부터 이어진다.
           const gk = S.gender === 'female' ? 'female' : 'male';
-          const useM = gk === 'male';
+          const useM = true;   // 🎞️ v3.2 — 남녀 모두 8F 걷기·달리기 (hero-motion walk/run 8F)
           const running = S.scrollV > CFG.RUN_V;
           const gait = gk + ':' + (running ? 'run' : 'walk');
           if (h.gait !== gait) {
@@ -4835,7 +4846,7 @@
       summonEquip: summonEquip, equipTotals: equipTotals, equipEnhanceCost: equipEnhanceCost, equipMaxEnh: equipMaxEnh,
       baseHpByLv: baseHpByLv,
       buyMany: buyMany, costMany: costMany, maxAffordable: maxAffordable, upState: upState, critAtMax: critAtMax,
-      levelUp: levelUp, spendSP: spendSP, resetSP: resetSP, goldGain: goldGain, expGain: expGain,
+      levelUp: levelUp, levelUpMax: levelUpMax, spendSP: spendSP, resetSP: resetSP, goldGain: goldGain, expGain: expGain,
       // 📜 광고 버프 스크롤 (PREVIEW 2026-12-27) — 순수 파밍 보너스 검증 훅 (mul: 지금 이 순간 배수 1 또는 2 · remain: 남은 초)
       adScroll: { DUR_MS: AD_SCROLL.DUR_MS, MAX_MS: AD_SCROLL.MAX_MS, MUL: AD_SCROLL.MUL, mul: adScrollMul, remain: adScrollRemain },
       spawnBatch: spawnBatch, makeBatch: makeBatch,
