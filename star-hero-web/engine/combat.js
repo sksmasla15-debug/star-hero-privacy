@@ -209,6 +209,7 @@
     BOSS_HP_MUL: 2.8,  // (참고용 구값) 보스 체력은 아래 bossHpMul(stage)=8+200/stage 로 계산한다
     BOSS_GOLD_MUL: 8,  // 보스 처치 골드 = 일반 처치 × 8 (10·20·30·40 보스 보상)
     BOSS_WALK: 0.58,   // 보스 걸음 배율 (70px/s → 40.6px/s): 묵직하게 걸어온다
+    BOSS_ATK_TEMPO: 0.85,   // ⚡ v3.2.6 — 보스 공격 템포 배율: 공격 간격(atkGap) + 공격 모션(durs.attack) ×0.85 = 15% 단축 (신규 세이브 보스 러시 생존 결과가 기존과 같은 0.85 로 확정 — 0.80 은 초반 1킬 감소)
     // ── ⏱ 스테이지 보스 30.0초 제한 (PREVIEW 2026-12-27) — WARNING 등장·걸어오기(approach) 중에는 정지, 교전 시작부터 감소
     //   · 0.0초 도달 → '보스 시간 초과!' → 그전 일반 파밍 스테이지(S.stage−1)로 복귀 + [보스 도전] 재도전 버튼 (승급·던전·성소 타이머와 무관)
     BOSS_TIME_LIMIT: 30.0,
@@ -1923,8 +1924,8 @@
     const DGN = {
       order: ['gold', 'gem', 'boss', 'dust'],
       gold: { dur: 30, batch: 12, pause: 0.45, hpMul: 0.55, goldMul: 3, mobs: ['slime', 'mushroom', 'goblin', 'mushroom_king', 'skeleton', 'stone_golem'] },
-      gem:  { dur: 30, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 16, step: 4, maxStages: 10, goldMul: 0.5 },   // v3.1 P0: stage 10 = 52 gem (old 120)
-      boss: { dur: 45, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 4, gemStep: 1.6, goldMul: 1.5, expPct: 0.05 },   // v3.1 P0: Lv.10 112 gem, Lv.20 384 gem (old 325 / 1,150)   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
+      gem:  { dur: 30, timeBonus: 6, maxLeft: 45, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 16, step: 4, maxStages: 10, goldMul: 0.5 },   // v3.1 P0: stage 10 = 52 gem (old 120)   // ⏱ v3.2.6 — 단계 보스 격파마다 남은 시간 +6초 (최대 45초로 클램프)
+      boss: { dur: 45, timeBonus: 8, maxLeft: 60, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 4, gemStep: 1.6, goldMul: 1.5, expPct: 0.05 },   // v3.1 P0: Lv.10 112 gem, Lv.20 384 gem (old 325 / 1,150)   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
       // ✨ 별빛 가루 성소 — 죽지 않는 보스 '별빛 가루 수호자' (드래곤 스프라이트) · 무한 구간 게이지
       //   · hits[k-1] = 구간 ×k 게이지 = 내 평균 한 방 × hits[k-1] (k>20 이면 hitGrow 배씩 · 후반엔 자연히 한 구간이 길어진다)
       //   · 보상 단위 U = round(unit0 × unitGrow^(STAGE-1)) ✨ — STAGE 31 이면 8 × 1.10^30 = 140
@@ -2080,6 +2081,7 @@
       const stg = S.stage;
       const D = {
         on: true, kind: kind, dur: C.dur, t: 0, stage: 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,
+        bonus: 0, bonusCount: 0,   // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파로 추가된 시간 누적(초) · 횟수
         earn: { gold: 0, gems: 0, exp: 0 }, avgHit: dungeonAvgHit(),
         perGold: kind === 'dust' ? 0 : Math.round(goldGain(stg, kind === 'gold' ? false : true) * C.goldMul * adScrollMul('gold')),
         perExp: kind === 'boss' ? Math.round((Math.round(expNeed(S.level) * C.expPct) + expGain(stg, true)) * adScrollMul('exp')) : 0,
@@ -2147,7 +2149,9 @@
     function dungeonState() {
       const D = S.dungeon;
       if (!D || !D.on) return null;
-      const out = { kind: D.kind, t: +D.t.toFixed(3), dur: D.dur, left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
+      const C = DGN[D.kind];
+      const out = { kind: D.kind, t: +D.t.toFixed(3), dur: +(+D.dur).toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
+        bonus: +((D.bonus || 0)).toFixed(3), bonusCount: D.bonusCount || 0, timeBonus: C.timeBonus || 0, maxLeft: C.maxLeft || 0, baseDur: C.dur,
         earn: { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp }, avgHit: D.avgHit, perGold: D.perGold, perExp: D.perExp,
         monsters: S.monsters.length, dying: S.dying.length, bossHp: S.monsters[0] ? S.monsters[0].hp : 0, bossMaxHp: S.monsters[0] ? S.monsters[0].maxHp : 0,
         mainStage: D.main.stage, mainStageKills: D.main.stageKills, mainPhase: D.main.phase };
@@ -2197,7 +2201,7 @@
         reward = { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp, dust: 0 };
       }
       const res = {
-        kind: D.kind, reason: reason, dur: D.dur, time: +D.t.toFixed(2),
+        kind: D.kind, reason: reason, dur: +(+D.dur).toFixed(2), baseDur: DGN[D.kind].dur, bonus: +((D.bonus || 0)).toFixed(2), time: +D.t.toFixed(2),
         kills: D.kills, stages: D.kind === 'gem' ? D.bosses : 0, bossLv: D.kind === 'boss' ? D.bosses : 0,
         phases: isDust ? D.phase : 0, cleared: isDust ? Math.max(0, D.phase - 1) : 0, dmg: isDust ? Math.round(D.dmg) : 0,
         perf: isDust ? { phase: D.phase, dmg: Math.round(D.dmg) } : (D.kind === 'gold' ? { kills: D.kills } : (D.kind === 'gem' ? { stages: D.bosses } : { lv: D.bosses })),
@@ -2297,6 +2301,22 @@
       S.shake = Math.max(S.shake, 3.5);
       return [m];
     }
+    // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파 시 남은 시간 보너스 (+C.timeBonus · 남은 시간은 C.maxLeft 로 클램프)
+    //   · D.dur = '현재 제한시간'(초기 C.dur + 누적 보너스) → 남은 시간(D.dur - D.t)·HUD 게이지·결과 정산이 전부 그대로 동작
+    //   · 보상 공식·상한(maxStages 10 / maxLv 20)은 변경 0 — 시간이 늘어 더 많은 보스를 만날 기회만 늘어난다 (무한 누적/AFK 방지: maxLeft 클램프)
+    //   · 마지막 단계(maxStages/maxLv) 격파 = clearedAll 즉시 종료라 보너스는 그 앞 단계까지만
+    function addDungeonTime(ev, D, C, m) {
+      if (!C.timeBonus || !C.maxLeft) return 0;
+      const before = Math.max(0, D.dur - D.t);
+      const after = Math.min(C.maxLeft, before + C.timeBonus);
+      const add = Math.round((after - before) * 1000) / 1000;
+      if (add <= 0.001) return 0;
+      D.dur = D.t + after;
+      D.bonus = Math.round(((D.bonus || 0) + add) * 1000) / 1000;
+      D.bonusCount = (D.bonusCount || 0) + 1;
+      ev.push({ type: 'dungeonTime', kind: D.kind, bonus: add, left: +after.toFixed(3), dur: D.dur, stage: D.stage, bossLv: D.bosses, name: m ? m.name : '', capped: after >= C.maxLeft - 1e-6 });
+      return add;
+    }
     function dungeonKill(ev, m, info, D) {
       const C = DGN[D.kind];
       let gold = 0, exp = 0, gem = 0, up = false;
@@ -2308,11 +2328,13 @@
         gold = D.perGold; gem = (D.bosses === 1 ? C.base : C.step);
         D.earn.gold += gold; D.earn.gems += gem; D.stage = D.bosses + 1;
         if (D.bosses >= C.maxStages) { D.clearedAll = true; D.t = D.dur; }
+        else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 단계 보스로 넘어가며 남은 시간 +6초 (최대 45초)
       } else {
         D.bosses += 1; up = true;
         gold = D.perGold; gem = C.gemBase + C.gemStep * (D.bosses - 1); exp = D.perExp;
         D.earn.gold += gold; D.earn.gems += gem; D.earn.exp += exp; D.stage = D.bosses + 1;
         if (D.bosses >= C.maxLv) { D.clearedAll = true; D.t = D.dur; }
+        else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 보스로 넘어가며 남은 시간 +8초 (최대 60초)
       }
       const ke = { type: 'kill', gold: gold, exp: exp, x: m.x, crit: !!info.crit, nebula: !!info.nebula, boss: !!m.boss, m: m, dgn: D.kind };
       if (info.skill) ke.skill = info.skill; else { ke.kind = info.kind; ke.seq = info.seq; ke.gender = info.gender; ke.frame = info.frame; }
@@ -4371,11 +4393,12 @@
           continue;
         }
         if (m.state !== 'idle') continue;
+        const atkT = m.boss ? (CFG.BOSS_ATK_TEMPO || 1) : 1;   // ⚡ v3.2.6 — 보스 공격 모션 시간 ×0.85 (일반몹·성소 골렘은 그대로)
         if (m.moMode === 'attack') {
           m.moAtkT += dt;
           const AD = durs.attack;
           let idx = 0, acc = 0;
-          while (idx < AD.length && m.moAtkT >= acc + AD[idx]) { acc += AD[idx]; idx++; }
+          while (idx < AD.length && m.moAtkT >= acc + AD[idx] * atkT) { acc += AD[idx] * atkT; idx++; }
           if (idx >= AD.length) { m.moMode = hasIdle(def) ? 'idle' : 'walk'; m.moT = 0; m.moIdx = 0; m.moAtkT = 0; m.moWait = 0; m.moAtkIdx = -1; continue; }
           if (idx !== m.moIdx) {
             m.moIdx = idx;
@@ -4401,7 +4424,7 @@
         }
         if (!m.boss && i >= 3) continue;
         m.moWait += dt;
-        const gapNeed = m.boss ? (def.atkGap || 1.6) : ((def.atkGap || 0.9) + i * 0.18);
+        const gapNeed = m.boss ? (def.atkGap || 1.6) * (CFG.BOSS_ATK_TEMPO || 1) : ((def.atkGap || 0.9) + i * 0.18);   // ⚡ v3.2.6 — 보스 공격 간격도 ×0.85 → 전체 공격 주기 약 15% 단축
         if (m.moWait >= gapNeed) {
           m.moMode = 'attack'; m.moAtkT = 0; m.moIdx = -1; m.moWait = 0; m.moAtkIdx = 0;
           ev.push({ type: 'enemyWindup', id: m.id, boss: !!m.boss, theme: m.theme || def.theme || themeKeyOf(S.stage), x: m.x });
@@ -4578,35 +4601,25 @@
         }
 
         if (h.state === 'march') {
-          // 걸음새 — 스크롤 속도로 고른다:
-          //  순항(scrollV > 45): 질주 / 가속·감속(0 ≤ scrollV ≤ 45): 걷기
-          //  남캐: 8프레임(walk_1~8 · run_1~8, 한 주기 0.64s · 0.44s) / 여캐: 기존 4박자(walk_1→2→3→2 · run_1→2→3→2, 0.64s · 0.44s)
-          //  걸음새(성별 포함)가 바뀌면 위상을 0으로 되돌려 새 걸음새의 첫 프레임부터 이어진다.
+          // 걸음새 — ⚡ v3.2.6: 질주(run) 모션 제거 · 이동 중에는 항상 걷기(walk 8F) 하나로 통일 (스크롤 속도 무관 · run_* 프레임은 미사용 · 에셋은 보존)
+          //  남녀 모두 8프레임 walk_1~8 · 한 주기 0.64s(WALK_BEAT_M) · 검을 대각 앞위(↗ +36°)로 드는 걷기 휴대 각(walkCarryAngle)
           const gk = S.gender === 'female' ? 'female' : 'male';
-          const useM = true;   // 🎞️ v3.2 — 남녀 모두 8F 걷기·달리기 (hero-motion walk/run 8F)
-          const running = S.scrollV > CFG.RUN_V;
-          const gait = gk + ':' + (running ? 'run' : 'walk');
+          const gait = gk + ':walk';
           if (h.gait !== gait) {
             const prevGait = h.gait;
             h.gait = gait; h.walkT = 0;
-            // 걷기↔질주가 바뀌는 순간에만: 지금 각도에서 새 자세로 최단각으로 잇는다
+            // 걷기로 들어오는 순간에만: 지금 각도에서 새 자세로 최단각으로 잇는다 (ease-out)
             h.angFrom = prevGait ? h.angle : null; h.angT = 0;
-            h.angDur = running ? (CFG.V3.BLEND_TO_RUN || 0) : (CFG.V3.BLEND_TO_WALK || 0);
-            h.angOut = !running;                 // 걷기로 들어올 때는 ease-out(빠르게 제자리), 질주로 나갈 때는 smoothstep(묵직하게)
+            h.angDur = CFG.V3.BLEND_TO_WALK || 0;
+            h.angOut = true;
           }
           h.walkT += dt;
-          const seq = running ? (useM ? CFG.RUN_SEQ_M : CFG.RUN_SEQ) : (useM ? CFG.WALK_SEQ_M : CFG.WALK_SEQ);
-          const beat = running ? (useM ? CFG.RUN_BEAT_M : CFG.RUN_BEAT) : (useM ? CFG.WALK_BEAT_M : CFG.WALK_BEAT);
+          const seq = CFG.WALK_SEQ_M;
+          const beat = CFG.WALK_BEAT_M;
           const f = seq[Math.floor(h.walkT * beat) % seq.length];
           h.frame = f;
-          const tbl = (running ? CFG.A_RUN_BY_G : CFG.A_WALK_BY_G)[gk] || (running ? CFG.A_RUN_BY_G : CFG.A_WALK_BY_G).male;
-          // 묵직한 대검 — 질주(run)는 기존 그대로: 고정 휴대 각(CARRY.run)에 그 프레임 팔뚝 축을 15%만 섞어(±0.9°) 무겁게 끌고 간다.
-          const cyT = CFG.V3.CARRY && CFG.V3.CARRY[gk] ? CFG.V3.CARRY[gk].run : null;
-          const cbT = CFG.V3.CARRY_BLEND != null ? CFG.V3.CARRY_BLEND : 0;
           // 걷기(walk)는 2026-12-24 스케치 5842 — 검을 대각 앞위(↗ +36°)로 든다: 고정 휴대 각 + ±0.9° 잔물결.
-          const target = running
-            ? (cyT != null ? (cyT * cbT + tbl[f] * (1 - cbT)) : tbl[f])
-            : walkCarryAngle(gk, h.walkT, beat, seq.length);
+          const target = walkCarryAngle(gk, h.walkT, beat, seq.length);
           if (h.angFrom != null && h.angDur > 0 && h.angT < h.angDur) {
             h.angT += dt;
             const k = clamp(h.angT / h.angDur, 0, 1);

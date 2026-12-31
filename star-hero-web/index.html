@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.2.5</title>
+<title>별빛 용사 키우기 v3.2.6</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -933,7 +933,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.2.5</span>
+          <span class="set-sub">별빛 용사 키우기 v3.2.6</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -988,6 +988,20 @@
             <div class="set-sleep-note" id="setSleepNote">순검정 OLED 화면 · 45초마다 표시가 조금씩 움직여 번인을 막아요 · <b>밀어서 잠금 해제</b></div>
           </div>
         </section>
+        <!-- ⚡ v3.2.6 프레임 (배터리 절약) — 60fps(기본·부드럽게) / 30fps(발열·배터리 절약) · v2.fpsCap · 전투 계산은 60fps와 동일 -->
+        <section class="set-sec" aria-label="프레임 (배터리 절약)">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">⚡</span><h3 class="set-sec-title">프레임 (배터리 절약)</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <div class="set-fps">
+            <div class="set-fps-row">
+              <div class="set-fps-lb"><b>화면 프레임</b><em>30fps로 낮추면 발열·배터리를 아끼고 사냥 속도는 그대로예요</em></div>
+              <div class="set-seg" id="setFpsSeg" role="radiogroup" aria-label="화면 프레임 설정">
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="true" data-fps="60" aria-label="60fps 부드럽게">60fps</button>
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="false" data-fps="30" aria-label="30fps 발열·배터리 절약">30fps</button>
+              </div>
+            </div>
+            <div class="set-fps-note" id="setFpsNote"><b>60fps</b> 부드럽게 · <b>30fps</b> 발열·배터리 절약 — 전투·보상·오프라인 계산은 똑같아요</div>
+          </div>
+        </section>
         <!-- 💾 세이브 백업 (v2.9 강화) — 마지막 백업 시각 · 코드 복사 · 파일(.json) 저장/불러오기 · 백업 권장 힌트 · 기존 v2.* 키·밸런스 변경 0 -->
         <section class="set-sec" aria-label="세이브 백업">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">💾</span><h3 class="set-sec-title">세이브 백업</h3><i class="set-sec-line" aria-hidden="true"></i><i class="set-sec-dot" id="setBkDot" hidden aria-hidden="true"></i></div>
@@ -1025,7 +1039,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2.5</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2.6</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1077,13 +1091,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">✨ v2.9 절전·백업·스크롤 업데이트</h2>
+          <h2 class="um-title" id="pkTitle">⚡ v3.2.6 발열·배터리 풀 다이어트</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.2.5 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.2.6 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>

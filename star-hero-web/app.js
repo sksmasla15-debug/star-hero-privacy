@@ -42,6 +42,7 @@
     seenNotices: 'v2.seenNotices',   // 📢 v2.7 공지 읽음 추적 — 읽은 공지 id 배열(최신이 뒤 · 최대 80개 · 오래된 것부터 제거) (신규 키 1개)
     seenPatchId: 'v2.seenPatchId',   // ✨ v2.7 인게임 업데이트(패치) 안내 팝업 — 마지막으로 확인한 PATCH_NOTE.id (신규 키 1개)
     sleepIdleMin: 'v2.sleepIdleMin',   // 🌙 v2.9 절전 모드 자동 진입(분) — '0'(끄기) | '1' | '3'(기본) | '5' (신규 키 1개)
+    fpsCap: 'v2.fpsCap',   // ⚡ v3.2.6 프레임 상한 — '60'(기본 · 부드럽게) | '30'(발열·배터리 절약) (신규 키 1개 · 전투·보상 계산과 무관)
     lastBackupAt: 'v2.lastBackupAt',   // 💾 v2.9 마지막으로 백업 코드를 복사·파일 저장한 시각 ms (신규 키 1개 · 7일 지나면 설정 안에 백업 권장 힌트)
   };
   const DUST_STARTER = 500;   // ✨ 별빛 가루 첫 지급량 — v2.dust 키가 없을 때 딱 1회 (바로 강화 맛보기 · 재로드 중복 0)
@@ -101,6 +102,7 @@
       if (!isNaN(pt)) promoTier = Math.max(0, Math.min(ptMax, pt));
     } catch (e) { /* 저장소를 못 읽어도 별먼지(×1.0)로 플레이 */ }
     let speedMode = 1;   // ⚡ v2.speedMode — '2' 일 때만 2× (없거나 이상한 값이면 1×)
+    let fpsCap = 60;   // ⚡ v2.fpsCap — '30' 일 때만 30fps (없거나 이상한 값이면 60fps)
     // ── ✨ 별빛 가루 (v2.dust) — 키가 없을 때만 1회 500 스타터 지급 (0 이면 그대로 0 · 재로드 중복 0) ──
     let dust = 0, dustStarter = false;
     try {
@@ -124,6 +126,7 @@
       bgm = localStorage.getItem(K.bgm) !== '0';   // 저장값이 없으면 BGM 켜짐(기본)
       dailyGemDate = localStorage.getItem(K.dailyGemDate) || '';
       speedMode = localStorage.getItem(K.speedMode) === '2' ? 2 : 1;
+      fpsCap = localStorage.getItem(K.fpsCap) === '30' ? 30 : 60;
     } catch (e) { /* 저장소를 못 읽어도 게임은 돌아간다 */ }
     // ── 🔊 ⚙️ 설정 팝업 사운드 볼륨 (v2.audioCfg JSON 1키) — 없으면 기존 v2.bgm('0'/'1')으로 첫 시드 ──
     try {
@@ -225,6 +228,7 @@
       stGold: Math.max(0, num(K.stGold, 0)),
       gender: gender, mute: mute, bgm: bgm, bgmVol: bgmVol, sfxVol: sfxVol, dailyGemDate: dailyGemDate,
       speedMode: speedMode,
+      fpsCap: fpsCap,
       adScrolls: adScrolls,
       dust: dust, dustStarter: dustStarter,
       nickname: nickname,
@@ -838,7 +842,7 @@
 
   function sizeClearCanvas() {
     if (!elChest) return;
-    const dpr = Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1)));
+    const dpr = Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)));   // ⚡ v3.2.6 DPR 상한 3 → 2 (픽셀 9배 → 4배)
     const bw = Math.round(CLEAR_CV_W * dpr), bh = Math.round(CLEAR_CV_H * dpr);
     if (elChest.width !== bw || elChest.height !== bh) { elChest.width = bw; elChest.height = bh; }
     clearCvDpr = dpr;
@@ -1338,7 +1342,7 @@
   function applyResize() {
     const w = Math.max(280, window.innerWidth);
     const h = Math.max(420, window.innerHeight);
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));   // ⚡ v3.2.6 DPR 상한 3 → 2 (120Hz·3x OLED 발열/메모리 절감 · 1 미만은 1)
     renderer.resize(w, h, dpr);
     renderer.syncStage(S.stage);
     const L = renderer.layout();
@@ -3571,7 +3575,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.5) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.6) · 변경 시 공지사항 사전 안내</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -3597,9 +3601,9 @@
       h += '<div class="so-note"><b>장비</b>(무기·방어구·반지 각 24종 · 72종 · 확률표는 기존 그대로) — 등급 내 <b>T1 40.00% · T2 30.00% · T3 20.00% · T4 10.00%</b> 가중 추첨. 부위마다 해당 등급 4단계 중 위 가중치로 1종 추첨하며 개별 확률 = 등급 확률 × 단계 가중치 (예: Lv.4 영웅 T4 = 4.00% × 10.00% = 0.40%)</div>';
     }
     if (isSkill) {
-      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.5 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
+      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.6 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
     } else {
-      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.5 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
+      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.6 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
     }
     // 🎁 필드 장비 드랍 확률 — 실제 코드(CFG.FIELD_DROP.normal × paceRewardMul(stage))에서 구간별로 계산해 표기 (v2.8 · 구 고정 3.00% 표기 오류 정정)
     const FDN = (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.FIELD_DROP) || { normal: 0.03, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0] };
@@ -5094,6 +5098,11 @@
       Sound.stageUp();
       refreshDungeonFight(true);
     }
+    else if (e.type === 'dungeonTime') {
+      // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파 보너스 시간 — '+Ns' 플로팅 숫자·링은 renderer 가 그리고(HUD 남은 시간은 다음 프레임 즉시 반영), 여기선 HUD 캐시만 비운다
+      dgHudSig = '';
+      refreshDungeonHud();
+    }
     else if (e.type === 'dustPhase') {
       // ✨ 별빛 가루 성소 — 구간 돌파! 다음 HP 게이지가 꽉 차고 실시간 ✨ 가루 칩이 올라간다
       showBanner('PHASE UP! ×' + e.phase + ' · ✨ +' + fmtNum(e.dust), 'boss', 1100);
@@ -5321,10 +5330,42 @@
   }
 
   // ───────── 루프 ─────────
+  //  ⚡ v3.2.6 — 목표 FPS 상한 (기본 60fps · 설정 30fps = 발열·배터리 절약)
+  //   · 120Hz OLED 폰에서도 초당 목표 횟수만 렌더한다. vsync(rAF)는 그대로 받고, 목표 간격이 안 된 프레임은 통째로 건너뛴다
+  //     → 건너뛴 프레임의 시간은 다음 통과 프레임의 raw dt 에 그대로 합쳐져 simAdvance 고정 1/60 틱 누적기가 같은 틱 수를 소화.
+  //   · 그래서 30fps 에서도 전투·보상·DPS·오프라인 계산 결과는 60fps 와 100% 동일 (렌더 횟수만 절반).
+  //   · 절전 모드(psSt.on → rAF 정지) · document.hidden(renderer 차단) 정지는 기존 그대로.
+  //   · 저장: v2.fpsCap = '60' | '30' (신규 키 1개 · 기본 60 · 누르는 즉시 저장)
+  let fpsCap = saved.fpsCap === 30 ? 30 : 60;
+  let fpsAcc = 0, fpsPrevNow = 0, fpsSkippedTotal = 0, fpsDrawnTotal = 0;
+  function fpsSyncUi() {
+    const seg = document.getElementById('setFpsSeg');
+    if (!seg) return;
+    const btns = seg.querySelectorAll('[data-fps]');
+    for (let i = 0; i < btns.length; i++) btns[i].setAttribute('aria-checked', parseInt(btns[i].getAttribute('data-fps'), 10) === fpsCap ? 'true' : 'false');
+  }
+  function setFpsCap(v, opts) {
+    const n = parseInt(v, 10) === 30 ? 30 : 60;
+    fpsCap = n; fpsAcc = 0; fpsPrevNow = 0; lastT = 0;   // 다음 프레임부터 새 간격으로 깨끗하게 시작
+    saved.fpsCap = n;
+    fpsSyncUi();
+    if (!opts || opts.save !== false) saveOne('fpsCap', String(n));
+    return fpsCap;
+  }
   let rafId = 0;
   function frame(now) {
     if (psSt.on) { rafId = 0; return; }   // 🌙 v2.9 절전 중에는 rAF 루프 정지 (setInterval 50ms 경량 로직 틱만)
     rafId = requestAnimationFrame(frame);
+    // ⚡ v3.2.6 — 목표 FPS 상한 게이트: 아직 목표 간격 전이면 이 vsync 는 시뮬·렌더 없이 통째로 건너뛴다
+    if (!fpsPrevNow) fpsPrevNow = now;
+    const fpsElapsed = now - fpsPrevNow;
+    fpsPrevNow = now;
+    fpsAcc += fpsElapsed > 0 ? fpsElapsed : 0;
+    const fpsGap = 1000 / fpsCap;
+    if (fpsAcc < fpsGap - 2) { fpsSkippedTotal++; return; }
+    if (fpsAcc > fpsGap * 3) fpsAcc = fpsGap;   // 탭 복귀 등 오래 쉬었으면 몰아 그리지 않고 1프레임만 소화
+    fpsAcc = Math.max(0, fpsAcc - fpsGap);
+    fpsDrawnTotal++;
     psSt.frames++;
     if (psAutoIdleDue()) return;   // 🌙 v2.9 유휴 자동 절전 진입 (끄기/1분/3분/5분 · 기본 3분)
     if (!lastT) lastT = now;
@@ -5578,6 +5619,7 @@
     psSt.missionDirty = false;
     try { renderClear(); } catch (e) {}
     try { renderer.render(0, S, [], timeSec); } catch (e) {}
+    fpsPrevNow = 0; fpsAcc = 0;   // ⚡ v3.2.6 — 깨어난 첫 프레임은 상한과 무관하게 바로 그린다
     if (!rafId) rafId = requestAnimationFrame(frame);
     return true;
   }
@@ -8058,6 +8100,7 @@
     refreshSound();
     try { bkRefreshLast(); } catch (e) {}
     try { psSyncIdleUi(); } catch (e) {}
+    try { fpsSyncUi(); } catch (e) {}
     document.body.classList.add('set-open');
     elSettingsModal.classList.add('on');
     elSettingsModal.setAttribute('aria-hidden', 'false');
@@ -8237,6 +8280,19 @@
     if (saved.sfxVol > 0 && !saved.mute) { Sound.unlock(); Sound.ui(); }
   });
 
+  // ── ⚡ v3.2.6 프레임 세그먼트 (60fps 부드럽게 / 30fps 발열·배터리 절약 · v2.fpsCap) ──
+  (function () {
+    const seg = document.getElementById('setFpsSeg');
+    if (!seg) return;
+    seg.addEventListener('click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('[data-fps]') : null;
+      if (!b) return;
+      try { Sound.unlock(); if (!saved.mute) Sound.ui(); } catch (err) {}
+      setFpsCap(b.getAttribute('data-fps'));
+    });
+    fpsSyncUi();
+  })();
+
   // ── 🔇 전체 음소거 토글 (기존 음소거 상태 v2.mute 와 완전 동기화) ──
   if (elSetMute) elSetMute.addEventListener('click', function () {
     saved.mute = !saved.mute;
@@ -8303,7 +8359,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.2.5';   // v3.2.5 날씨·시간 순환 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.2.6';   // v3.2.6 발열·배터리 다이어트 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8459,19 +8515,22 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.2.5-patch',
-    version: 'v3.2.5',
-    title: '🌦️ v3.2.5 날씨·시간 순환 패치',
-    sub: '테마마다 다른 날씨와 4분 시간 순환이 배경 위에 은은하게 흐르는 프리뷰예요',
+    id: 'v3.2.6-patch',
+    version: 'v3.2.6',
+    title: '⚡ v3.2.6 발열·배터리 풀 다이어트 패치',
+    sub: '화면은 그대로, 발열과 배터리만 가볍게 + 보스 러시·별빛 광산 시간 보너스 & 보스 공격 템포 UP',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🌦️', title: '4테마 날씨 — 숲 비 · 설원 눈 · 화산 재 · 신전 별빛가루', desc: '🌲 별빛 숲은 가늘고 옅은 사선 빗줄기, ❄️ 달빛 설원은 1.5~3.2px 작고 부드러운 눈, 🌋 화산 협곡은 위로 떠오르는 작은 재·불씨, 🏛️ 별빛 신전은 금·청록 별빛가루가 반짝여요 · 스테이지 테마가 바뀌면 자동으로 바뀌고 던전도 배경 테마를 따라가요' },
-      { icon: '🕐', title: '4분 시간 순환 — 아침 → 낮 → 저녁 → 밤', desc: '4분(240초)마다 배경에 따뜻한 아침 · 맑은 낮 · 주황빛 저녁 · 남청빛 밤 필터가 천천히 번져요' },
-      { icon: '🛡️', title: '전투 가시성 유지', desc: '날씨와 시간 필터는 배경 바로 위, 캐릭터·몬스터·스킬 이펙트 뒤에만 그려요 · 스킬 이펙트·HP 바·데미지 숫자는 절대 묻히거나 어두워지지 않아요' },
-      { icon: '🔋', title: '가볍게 — 새 이미지 0장 · 절전 모드 호환', desc: '순수 캔버스 입자라 파일 수와 용량이 그대로예요 · 파티클 수가 고정이라 2× 배속에서도 메모리 누수 0, 절전 모드와 화면이 꺼지면 날씨도 완전히 멈춰요' },
-      { icon: '🎯', title: '표시 버전 v3.2.5 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.5로 통일했어요' },
+      { icon: '🖼️', title: '화면 해상도 상한 3배 → 2배', desc: '고해상도 폰에서 캔버스를 그리는 픽셀 수를 최대 9배 → 4배로 줄여 메모리와 발열을 아껴요 · 캐릭터·스킬·화질은 그대로 선명해요' },
+      { icon: '💧', title: '흐림 효과(블러) 64곳 제거', desc: '전투 화면 위 HUD·패널·토스트·모달의 배경 블러를 걷어내고 어두운 네이비 배경으로 가독성을 유지했어요 · 매 프레임 화면을 다시 블러하지 않아 발열이 크게 줄어요' },
+      { icon: '✨', title: '데미지 숫자 글로우 경량화', desc: '매 프레임 반복되던 소프트 글로우(블러)를 미리 구워 둔 픽셀 링 광택으로 바꿔 숫자 색·반짝임은 그대로, 부하는 0에 가깝게 줄였어요' },
+      { icon: '⚡', title: '프레임 상한 60fps + 30fps 배터리 절약 설정', desc: '설정 → 프레임 (배터리 절약)에서 60fps(부드럽게) / 30fps(발열·배터리 절약)를 고를 수 있어요 · 30fps에서도 전투·보상·오프라인 계산 결과는 100% 똑같아요' },
+      { icon: '⏱️', title: '보스 러시 · 별빛 광산 — 보스 격파 시 시간 추가!', desc: '보스 러시는 보스 격파마다 남은 시간 +8초(최대 60초), 별빛 광산은 단계 격파마다 +6초(최대 45초)예요 · 다음 보스로 이어서 도전하고 화면 가운데 +8s 가 떠올라요 · 보상 공식과 하루 상한은 그대로예요' },
+      { icon: '⚔️', title: '보스 공격 템포 15% 빨라짐', desc: '보스의 공격 간격과 공격 모션이 약 15% 짧아져 한 방 한 방 더 긴장감 있게! 피해량과 보스 체력은 그대로라 즉사 부담 없이, 승급 시험 1~9티어·STAGE 260 보스도 그대로 깰 수 있어요' },
+      { icon: '🚶', title: '이동 모션은 걷기 하나로 통일', desc: '뛰는 모션(run)을 빼고 이동할 때는 항상 걷기(walk 8F)가 재생돼요 · 깔끔하고 일관된 걸음새로 다듬었어요' },
+      { icon: '🎯', title: '표시 버전 v3.2.6 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.6으로 통일했어요' },
     ],
   };
 
@@ -12381,6 +12440,30 @@
         sim: { ticks: simTicksTotal, timeSec: timeSec, stage: S.stage | 0, kills: bigN(S.kills), gold: bigN(S.gold), exp: bigN(S.exp), gems: +S.gems || 0, level: S.level | 0 },
       };
     },
+  };
+  // ⚡ v3.2.6 — 발열·배터리 다이어트 검증 훅
+  window.__V2.perf = {
+    fps: function () {
+      const cv = document.getElementById('game'), chest = document.getElementById('clearChest');
+      const bf = [];
+      const all = document.querySelectorAll('*');
+      for (let i = 0; i < all.length; i++) {
+        const cs = getComputedStyle(all[i]);
+        const v = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+        if (v && v !== 'none') bf.push(all[i].id || all[i].className || all[i].tagName);
+      }
+      const seg = document.getElementById('setFpsSeg'); let aria = null;
+      if (seg) { aria = {}; seg.querySelectorAll('[data-fps]').forEach(function (b) { aria[b.getAttribute('data-fps')] = b.getAttribute('aria-checked'); }); }
+      let ri = null; try { ri = renderer.dprInfo ? renderer.dprInfo() : null; } catch (e) {}
+      return {
+        cap: fpsCap, stored: lsGet(K.fpsCap), drawn: fpsDrawnTotal, skipped: fpsSkippedTotal, frames: psSt.frames,
+        acc: +fpsAcc.toFixed(2), gap: +(1000 / fpsCap).toFixed(2), deviceDpr: window.devicePixelRatio || 1, render: ri,
+        canvas: cv ? { w: cv.width, h: cv.height, cw: cv.clientWidth, ch: cv.clientHeight } : null,
+        chest: chest ? { w: chest.width, h: chest.height } : null,
+        backdropActive: bf, aria: aria,
+      };
+    },
+    setFps: function (v) { return setFpsCap(v); },
   };
   window.__V2.backup = {
     encode: function () { return bkEncode(); },

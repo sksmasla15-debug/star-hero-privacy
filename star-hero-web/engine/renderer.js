@@ -549,6 +549,7 @@
         heal: { outline: '#0c3a1c', top: '#ffffff', bot: '#7dffa8' },   // ⑯ 별빛 흡혈 회복
         shield: { outline: '#0b2a6a', top: '#ffffff', bot: '#67e8f9' }, // ⑭ 보호막 흡수
         heroDmg: { outline: '#3a0a0a', top: '#ffdada', bot: '#ff4d4d' }, // 🛠️ v3.2 피격 숫자 (영웅이 맞은 피해 — 붉은색)
+        time: { outline: '#06321f', top: '#f0fff8', bot: '#7dffc0' },   // ⏱ v3.2.6 보스 처치 시간 보너스 (+8s · 민트빛)
       }[kind] || { outline: '#191642', top: '#fffdf4', bot: '#ffe7a6' };
       numSprite.colsMap = numSprite.colsMap || {}; numSprite.colsMap[kind] = cols;
       g.fillStyle = cols.outline;
@@ -568,9 +569,54 @@
         }
       }
       const sp = { c: c, w: w, h: h };
+      // ⚡ v3.2.6 — 캔버스 shadowBlur(매 프레임 가우시안 블러) 24곳 제거 → 스프라이트를 처음 만들 때 1회만 굽는 픽셀 링 글로우
+      //   · 색·번짐은 기존 shadowColor/shadowBlur 와 같은 계열(파랑·노랑·금빛·초록·빨강·청록)
+      //   · 그리기 시엔 drawImage 1회 추가뿐 → 데미지 숫자가 많아도 소프트웨어 블러 병목 0
+      const gl = NUM_GLOW[kind];
+      if (gl && gl.length) {
+        let gp = 1;
+        for (let li = 0; li < gl.length; li++) if (gl[li][1] > gp) gp = gl[li][1];
+        gp = Math.max(1, Math.min(4, gp | 0));
+        const gw = w + gp * 2, gh = h + gp * 2;
+        const gc = document.createElement('canvas'); gc.width = gw; gc.height = gh;
+        const gx = gc.getContext('2d');
+        const gpix = [];
+        for (let i = 0; i < text.length; i++) {
+          const glf = FONT[text[i]]; if (!glf) continue;
+          const ox = pad + i * (cw + gap);
+          for (let rr2 = 0; rr2 < rows; rr2++) for (let q = 0; q < cw; q++) if (glf[rr2][q] === '1') gpix.push([ox + q, pad + rr2]);
+        }
+        for (let li = 0; li < gl.length; li++) {
+          const col = gl[li][0], rad = gl[li][1];
+          const r1 = rad, r2 = Math.max(1, Math.round(rad * 0.5)), r3 = Math.max(1, Math.round(rad * 0.7));
+          const offs = [[r1, 0], [-r1, 0], [0, r1], [0, -r1], [r3, r3], [-r3, r3], [r3, -r3], [-r3, -r3], [r2, 0], [-r2, 0], [0, r2], [0, -r2]];
+          gx.fillStyle = col;
+          for (let oi = 0; oi < offs.length; oi++) {
+            gx.globalAlpha = oi < 4 ? 0.30 : oi < 8 ? 0.20 : 0.42;
+            const dxo = offs[oi][0], dyo = offs[oi][1];
+            for (let pi = 0; pi < gpix.length; pi++) gx.fillRect(gp + gpix[pi][0] + dxo, gp + gpix[pi][1] + dyo, 1, 1);
+          }
+        }
+        gx.globalAlpha = 1;
+        sp.glow = gc; sp.gp = gp;
+      }
       numSpriteCache[key] = sp;
       return sp;
     }
+    // ⚡ v3.2.6 — 종류별 픽셀 글로우 링 [색, 글리프 px 반경] — 기존 shadowBlur(4~14 × DPR)와 같은 느낌을 스프라이트에 미리 굽는다
+    const NUM_GLOW = {
+      nebula: [['#38bdf8', 4], ['#bae6fd', 2]],
+      crit: [['#facc15', 3]],
+      weak: [['#ffd35c', 4]],
+      heal: [['#6dff8f', 3]],
+      heroDmg: [['#ff3b3b', 3]],
+      shield: [['#67e8f9', 3]],
+      g5: [['#38bdf8', 4], ['#7dd3fc', 2]],
+      g6: [['#38bdf8', 4], ['#bae6fd', 3]],
+      g4: [['#38bdf8', 3]],
+      ult: [['#38bdf8', 2]], skill: [['#38bdf8', 2]], g1: [['#38bdf8', 2]], g2: [['#38bdf8', 2]], g3: [['#38bdf8', 2]],
+      time: [['#6dffb0', 3]],
+    };
 
     // ───────────────────────── 레이아웃 ─────────────────────────
     function resize(cssW, cssH, dpr) {
@@ -2480,6 +2526,13 @@
           }
           // +골드 텍스트 — v3.2: 데미지 숫자와 다른 높이·오른쪽 오프셋(약간 위/우측)으로 분리해 혼동 방지
           nums.push({ x: a.mx + 30, y: a.by - (e.skill ? 112 : 88), vx: 8, rise: 8, age: 0, life: 0.62, text: '+' + fmtBigR(e.gold), kind: 'gold' });
+        } else if (e.type === 'dungeonTime') {
+          // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파 보너스 시간 — 화면 가운데 민트빛 '+8s' 픽셀 숫자가 떠오르고 영웅 둘레로 링이 퍼진다
+          const bt = Math.round((e.bonus || 0) * 10) / 10;
+          const ftx = S.field ? (S.field.left + S.field.w * 0.5) : 195;
+          const fty = (S.field && S.field.groundY ? S.field.groundY : groundY) - 156;
+          nums.push({ x: ftx, y: fty, vx: 0, rise: 30, age: 0, life: 1.05, text: '+' + (bt % 1 === 0 ? String(bt) : bt.toFixed(1)) + 's', kind: 'time' });
+          jRingSpawn(S.hero.x, groundY - 46, 26, 44, 0.34, 2.6, '#d9ffee', '#6dffb0');
         } else if (e.type === 'dustPhase') {
           // ✨ 별빛 가루 성소 — 구간 돌파(×2, ×3 …) 순간 거대 골렘 둘레로 촕백/금붏 오라 폭발
           onDustPhaseBurst(e, mon, S);
@@ -5182,7 +5235,7 @@
           const wD = 92 * 1.8 * gsH * (sc2 / size), hD = 92 * 0.6 * gsH * (sc2 / size);
           const cx = headX - wD * TIPF;
           // 영웅 '본체' 잔상 — ZIP3 afterimages 2+g*2 · 돌진 궤적을 따라 영웅 실루엣이 남는다 (실제 영웅 스프라이트 실루엣)
-          const nGi = 2 + g * 2, hSil = silhouette(sk.gender, 'run_1', '#8ff4ff');
+          const nGi = 2 + g * 2, hSil = silhouette(sk.gender, 'walk_1', '#8ff4ff');   // ⚡ v3.2.6 — 질주(run) 모션 제거: 돌진 잔상도 walk_1 실루엣으로 통일
           if (hSil && t < EN + 0.10) {
             const HSg = window.V2.HERO.scale, HMg = window.V2.HERO;
             const dwG = Math.round(HMg.w * HSg), dhG = Math.round(HMg.h * HSg);
@@ -7439,7 +7492,7 @@
         const k = n.age / n.life;
         const popK = ({ gold: 0.15, ult: 0.26, nebula: 0.34, g1: 0.14, g2: 0.17, g3: 0.21, g4: 0.26, g5: 0.31, g6: 0.38, skill: 0.20, crit: 0.22, weak: 0.30, dot: 0.14, heal: 0.24, shield: 0.24, heroDmg: 0.26 })[n.kind] || 0.20;
         const pop = 1 + popK * Math.max(0, 1 - n.age / 0.07);
-        const base = ({ hit: 3, crit: 4.2, gold: 3, skill: 3.6, ult: 4.0, nebula: 4.8, g1: 2.6, g2: 3.0, g3: 3.4, g4: 3.9, g5: 4.3, g6: 4.8, weak: 2.1, dot: 3.0, heal: 3.4, shield: 3.4, heroDmg: 3.6 })[n.kind] || 3;   // device px / font px
+        const base = ({ hit: 3, crit: 4.2, gold: 3, skill: 3.6, ult: 4.0, nebula: 4.8, g1: 2.6, g2: 3.0, g3: 3.4, g4: 3.9, g5: 4.3, g6: 4.8, weak: 2.1, dot: 3.0, heal: 3.4, shield: 3.4, heroDmg: 3.6, time: 4.2 })[n.kind] || 3;   // device px / font px
         const scale = base * pop;
         const sp = numSprite(n.text, n.kind);
         const x = n.x + n.vx * easeOutCubic(k);
@@ -7448,61 +7501,14 @@
         const wpx = Math.round(sp.w * scale), hpx = Math.round(sp.h * scale);
         const dx = Math.round(x * DPR - wpx / 2), dy = Math.round(y * DPR - hpx / 2);
         ctx.globalAlpha = a;
-        if (n.kind === 'nebula') {
-          // 🌌 성운 일격 — v3.1 스킬 파랑 글로우(#38bdf8) 위에 픽셀 숫자
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(11 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#bae6fd'; ctx.shadowBlur = Math.round(5 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'crit') {
-          // 💥 치명타 — 노랑 글로우(#facc15)
-          ctx.shadowColor = '#facc15'; ctx.shadowBlur = Math.round(7 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'weak') {
-          // ☀️🌙⭐ 상성 유리 — 금빛 은은한 글로우 WEAK!
-          ctx.shadowColor = '#ffd35c'; ctx.shadowBlur = Math.round(6 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'heal') {
-          ctx.shadowColor = '#6dff8f'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'heroDmg') {
-          // 🛠️ v3.2 피격 숫자 — 붉은 글로우
-          ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'shield') {
-          ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'g5') {
-          // 5 신화 — v3.1 스킬 파랑 글로우
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(11 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = Math.round(5 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'g6') {
-          // 6 성좌 — v3.1 스킬 파랑 이중 글로우
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(14 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#bae6fd'; ctx.shadowBlur = Math.round(8 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'g4') {
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(7 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else if (n.kind === 'ult' || n.kind === 'skill' || n.kind === 'g1' || n.kind === 'g2' || n.kind === 'g3') {
-          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(4 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
-        } else {
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
+        // ⚡ v3.2.6 — shadowBlur 제거: 미리 구워 둔 픽셀 링 글로우(있으면) + 픽셀 숫자 본체만 그린다
+        if (sp.glow) {
+          const gpad = sp.gp * scale;
+          ctx.drawImage(sp.glow, Math.round(dx - gpad), Math.round(dy - gpad), Math.round((sp.w + sp.gp * 2) * scale), Math.round((sp.h + sp.gp * 2) * scale));
         }
+        ctx.drawImage(sp.c, dx, dy, wpx, hpx);
       }
       ctx.globalAlpha = 1;
-      ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
       ctx.restore();
     }
 
@@ -7946,6 +7952,8 @@
         jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; },
       // 검증용 — 지금 마지막 render 에서 실제로 그린 무기(장착 id · geo · 이미지 로드 여부)
       debugSword: function () { return { id: activeSword.id, geo: activeSword.geo, hasImg: !!activeSword.im }; },
+      // ⚡ v3.2.6 — 해상도(DPR) 상한 실측 훅 (메인 캔버스·오프스크린 배경 캔버스 크기)
+      dprInfo: function () { return { dpr: DPR, w: W, h: H, cw: canvas.width, ch: canvas.height, sky: skyCanvas ? [skyCanvas.width, skyCanvas.height] : null, ground: groundBase ? [groundBase.width, groundBase.height] : null, hill: hillTile ? [hillTile.width, hillTile.height] : null, pine: pineTile ? [pineTile.width, pineTile.height] : null, mist: mistCanvas ? [mistCanvas.width, mistCanvas.height] : null }; },
       // 검증용 — 마지막으로 그린 ✨ 96F 골렘 프레임(모션·인덱스·기준선·화면 좌표·잘림·줌)
       golemInfo: function () { return JSON.parse(JSON.stringify(golemDrawn)); },
       // 검증용 — 🎬🔥 ZIP(30) 등장 연출 카메라(창·줌·피벗·실측)
