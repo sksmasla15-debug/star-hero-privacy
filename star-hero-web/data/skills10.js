@@ -147,7 +147,7 @@ window.V2Skills10 = (function () {
       glyph: '🛡️', icon: 'data/skill16/icon_sun_shield.png', color: '#ffd35c', deep: '#8a5400', glow: 'rgba(255,211,92,0.70)', fxPrefix: 'data/skill16/fx_sun_shield_', fxFrames: 6, fxKey: 'sun_shield',
       cycle: 24, dur: 8, stat: 'SHIELD', fam: 'shield', values: [14, 20, 26, 33, 41, 50], drValues: [16, 22, 28, 35, 42, 50], target: { kind: 'self', label: '자기 자신 (보호막)', note: '용사 · 보호막 + 피해 감소' } },
     { id: 'moon_weaken', fixedGrade: 3, elem: 'moon', name: '달의 약화', role: 'special', roleName: '특수', sub: 'CD 16s · 적 방어력↓ · 받는 피해 +25%', area: '적 전체(최대 12마리) · 약화',
-      desc: '보랏빛 초승달이 적들을 휩쓸며 방어력을 낮춰요. 16초마다 한 번, 화면 위 적 모두가 8초 동안 더 아프게 맞아서 80층 이상 보스와 성소 레이드에서 빛을 발해요.',
+      desc: '보랏빛 초승달이 적들을 휩쓸며 방어력을 낮춰요. 16초마다 한 번, 화면 위 적 모두가 8초 동안 더 아프게 맞아서 80스테이지 이상 보스와 성소 레이드에서 빛을 발해요.',
       glyph: '🌙', icon: 'data/skill16/icon_moon_weaken.png', color: '#a78bfa', deep: '#3a1a9e', glow: 'rgba(167,139,250,0.70)', fxPrefix: 'data/skill16/fx_moon_weaken_', fxFrames: 6, fxKey: 'moon_weaken',
       cd: [16, 16, 16, 16, 16, 16], dur: 0.95, weakenDur: 8, values: [15, 20, 25, 31, 37, 44], target: { kind: 'all', label: '적 전체 (최대 12마리)', note: '방어력↓ · 받는 피해 증가 8초' } },
     { id: 'star_lifesteal', fixedGrade: 3, elem: 'star', name: '별빛 흡혈', role: 'passive', roleName: '패시브', sub: '타격 시 최대 HP 소량 회복', area: '패시브 · 타격 시 회복',

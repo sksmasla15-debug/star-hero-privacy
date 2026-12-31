@@ -44,7 +44,7 @@ window.V2Missions = (function () {
   const ACH = [
     { id: 'kills', name: '몬스터 처치', icon: '⚔️', metric: 'kills', unit: '마리',
       tiers: [{ g: 100, r: 30 }, { g: 500, r: 60 }, { g: 2000, r: 120 }, { g: 10000, r: 250 }] },
-    { id: 'stage', name: '최고 스테이지', icon: '🏰', metric: 'maxStage', unit: '층',
+    { id: 'stage', name: '최고 스테이지', icon: '🏰', metric: 'maxStage', unit: '스테이지',
       tiers: [{ g: 10, r: 50 }, { g: 20, r: 100 }, { g: 30, r: 150 }, { g: 40, r: 300 }] },
     { id: 'level', name: '캐릭터 레벨', icon: '⭐', metric: 'maxLv', unit: 'Lv',
       tiers: [{ g: 20, r: 40 }, { g: 40, r: 80 }, { g: 60, r: 120 }, { g: 100, r: 200 }] },

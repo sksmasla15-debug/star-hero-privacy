@@ -330,6 +330,7 @@
   const elBossTimer = document.getElementById('bossTimer');       // ⏱ 스테이지 보스 30.0초 제한 타이머
   const elBossTimerTxt = document.getElementById('bossTimerTxt');
   const elBossDeathHint = document.getElementById('bossDeathHint');   // 💀 v2.8: 타이머 옆 짧은 힌트 “HP 0 시 쓰러짐”
+  const elBossPct = document.getElementById('bossPct');           // 🆕 v3.2.3 — 보스 HP 바 남은 % 수치
   const elBossRetry = document.getElementById('bossRetryBtn');   // ⚔ [보스 도전] — 시간 초과·사망(보스층) 뒤 재도전
   const elBossRetryStage = document.getElementById('bossRetryStage');
   const elDropToast = document.getElementById('dropToast');       // 🎰💥 필드 드랍 획득 토스트 (가벼운 톡!/핑! — 번쩍·기둥·큰 배너는 뽑기로 이동)
@@ -350,11 +351,9 @@
   const elLvFill = document.getElementById('lvFill');
   const elLvUp = document.getElementById('lvUpBtn');
   const elLvMaxBtn = document.getElementById('lvMaxBtn');   // 🛠️ v3.2 — 일괄 레벨업
-  const elLvAutoBtn = document.getElementById('lvAutoBtn'); // 🛠️ v3.2 — 자동 레벨업 토글
   const elLvExpNum = document.getElementById('lvExpNum');   // 🛠️ v3.2 — 현재/필요 EXP 수치
-  const AUTO_LV_KEY = 'v2.autoLv';                          // 🛠️ v3.2 — 자동 레벨업 토글 ('1' 켬 · '0'/없음 끔 · 신규 키 1개)
-  let autoLvOn = false;
-  try { autoLvOn = localStorage.getItem(AUTO_LV_KEY) === '1'; } catch (e) { /* noop */ }
+  const elLvBar = elLvExpNum ? elLvExpNum.parentElement : null;   // 🆕 v3.2.3 — 레벨업 가능 상태(.ready) 에서 바를 살짝 키워 라벨 가독성 확보
+  // 🆕 v3.2.3 — '자동' 레벨업 버튼 제거: 자동 레벨업 루프·저장 키(v2.autoLv)는 항상 꺼진 상태로 고정 (읽지도 쓰지도 않는다)
   const elSpBadge = document.getElementById('spBadge');   // 🛠️ v3.1 — SP 보유 가이드 배지
   const elTabStat = document.getElementById('tabStat');
   const elSpDot = document.getElementById('spDot');
@@ -520,6 +519,8 @@
   const elCwGemNum = document.getElementById('cwGemNum');
   const elClearSkipHint = document.getElementById('clearSkipHint');
   const elClearSkip = document.getElementById('clearSkip');
+  const elClearTotal = document.getElementById('clearTotal');   // 🆕 v3.2.3 — 클리어 배너 '총 획득' 제목 라벨
+  const elClearNote = document.getElementById('clearNote');     // 🆕 v3.2.3 — 보스 처치 이동 안내 / 반복 클리어 안내 (배너 안 작은 글씨)
 
   // ───────── 통합 스킬 10종 · 6슬롯 도크 · 프리셋 1|2|3 · 스킬 탭 DOM ─────────
   const elSkillBar = document.getElementById('skillBar');
@@ -999,6 +1000,13 @@
     placeBadge(elCwGold, BURST_T);
     placeBadge(elCwExp, BURST_T2);
     placeBadge(elCwGem, BURST_T3);
+    // 🆕 v3.2.3 — '총 획득' 라벨(배지 위) + 배너 안 작은 안내문(보스 이동 / 반복 클리어) — 배지와 같은 타임라인으로 팝
+    if (elClearTotal) {
+      const pt = clamp01((t - 0.42) / 0.26);
+      elClearTotal.style.opacity = String(clamp01(pt * 2.2) * endFade);
+      elClearTotal.style.transform = 'translateX(-50%) scale(' + (0.78 + 0.22 * easeOutBack(pt)).toFixed(3) + ')';
+    }
+    if (elClearNote) elClearNote.style.opacity = String(clamp01((t - 0.48) / 0.2) * endFade);
     if (elClearSkipHint) elClearSkipHint.style.opacity = String(clamp01((t - 0.85) / 0.3) * 0.75 * endFade);
     if (elClearBadges) elClearBadges.style.visibility = t >= BURST_T ? 'visible' : 'hidden';
   }
@@ -1009,11 +1017,29 @@
 
   function showClearRibbon(ev) {
     if (!elClear) return;
-    if (elCwGoldNum) elCwGoldNum.textContent = '+' + fmtNum(bigN(stageGold));
+    // 🆕 v3.2.3 — 표시 기준: '이번 스테이지에서 실제로 쌓인 총 획득' (처치 골드 + 클리어 보너스 골드 / 처치 EXP / 첫 클리어 다이아)
+    const gVal = bigN(stageGold), eVal = bigN(stageExp), gemVal = (ev && ev.gems) || 0;
+    if (elCwGoldNum) elCwGoldNum.textContent = '+' + fmtNum(gVal);
     if (elCwGoldMul) elCwGoldMul.textContent = '×' + ((ev && ev.goldMul != null ? +ev.goldMul : window.V2Combat.stageGoldMult(S.stage))).toFixed(1);
-    if (elCwExpNum) elCwExpNum.textContent = '+' + fmtNum(bigN(stageExp));
-    if (elCwGemNum) elCwGemNum.textContent = '+' + fmtNum((ev && ev.gems) || 0);
+    if (elCwExpNum) elCwExpNum.textContent = '+' + fmtNum(eVal);
+    if (elCwGemNum) elCwGemNum.textContent = '+' + fmtNum(gemVal);
     if (elCwGem) elCwGem.classList.toggle('boss', !!(ev && ev.boss));
+    // 🆕 v3.2.3 — +0 보상 항목은 아예 표시하지 않는다 (반복 클리어 다이아 0 등)
+    if (elCwGold) elCwGold.hidden = !(gVal > 0);
+    if (elCwExp) elCwExp.hidden = !(eVal > 0);
+    if (elCwGem) elCwGem.hidden = !(gemVal > 0);
+    // 🆕 v3.2.3 — 배너 안 작은 안내문: 보스 처치 → 다음 스테이지 이동 안내 / 반복 클리어 → 다이아 안내 (별도 토스트로 패널을 가리지 않는다)
+    if (elClearNote) {
+      let note = '', kind = '';
+      if (ev && ev.boss && !ev.loop) { note = '▶ 다음 스테이지 STAGE ' + (((ev.stage | 0) || S.stage) + 1) + '로 이동!'; kind = 'next'; }
+      else if (ev && ev.firstClear === false) { note = '🔁 반복 클리어 · 다이아(💎)는 스테이지 첫 클리어 1회만 지급돼요'; kind = 'repeat'; }
+      elClearNote.textContent = note;
+      elClearNote.hidden = !note;
+      elClearNote.classList.toggle('next', kind === 'next');
+      elClearNote.classList.toggle('repeat', kind === 'repeat');
+      elClearNote.style.opacity = '0';
+    }
+    if (elClearTotal) { elClearTotal.style.opacity = '0'; }
     if (elClearBadges) elClearBadges.style.visibility = 'hidden';
     clearBurstPlayed = false;
     elClear.classList.remove('show'); void elClear.offsetWidth; elClear.classList.add('show');
@@ -1392,8 +1418,8 @@
         const gm = window.V2Combat.stageGoldMult(S.stage);
         const nxt = (Math.floor(S.stage / 10) + 1) * 10;
         const nm = window.V2Combat.stageGoldMult(nxt);
-        elGoldMulHint.textContent = '골드 ×' + gm.toFixed(1) + ' · ' + nxt + '층 ×' + nm.toFixed(1);
-        elGoldMulHint.setAttribute('aria-label', '스테이지 ' + S.stage + ' 골드 배수 ×' + gm.toFixed(1) + ' · 10층마다 0.2배씩 오르고 ' + nxt + '층에서 ×' + nm.toFixed(1));
+        elGoldMulHint.textContent = '골드 ×' + gm.toFixed(1) + ' · ' + nxt + '스테이지 ×' + nm.toFixed(1);
+        elGoldMulHint.setAttribute('aria-label', '스테이지 ' + S.stage + ' 골드 배수 ×' + gm.toFixed(1) + ' · 10스테이지마다 0.2배씩 오르고 ' + nxt + '스테이지에서 ×' + nm.toFixed(1));
       }
       hudCache.stage = S.stage;
       hudCache.sk = undefined;
@@ -1412,46 +1438,38 @@
     if (hudCache.sum !== sum) { elStatSum.textContent = sum; hudCache.sum = sum; }
 
     // ── Lv · EXP 스트립 (Lv.N · XX.X% · 시안 EXP 바 · LEVEL UP!) ──
-    // 🛠️ v3.2 — 자동 레벨업 ON이면 쌓인 경험치를 즉시 일괄 소모 (레벨업 적체 해소)
-    if (autoLvOn) {
-      try {
-        const needA = window.V2Combat.expNeed(S.level);
-        if (S.exp >= needA) {
-          const rA = combat.levelUpMax();
-          if (rA && rA.ok) { Sound.levelUp(); saveProgress(); }
-        }
-      } catch (e) { /* noop */ }
-    }
+    // 🆕 v3.2.3 — '자동' 레벨업 제거: 경험치 자동 소모 루프 없음 (레벨업은 LEVEL UP! · 일괄 버튼으로만)
     const needExp = window.V2Combat.expNeed(S.level);
     const expPct = Math.max(0, Math.min(100, (S.exp / needExp) * 100));
-    const lvSig = [S.level, S.exp, needExp, autoLvOn ? 1 : 0].join('|');
+    const lvSig = [S.level, S.exp, needExp].join('|');
     if (hudCache.lv !== lvSig) {
       hudCache.lv = lvSig;
       if (elLvNum) elLvNum.textContent = 'Lv.' + S.level;
       // 🛠️ v3.1 — EXP 가 필요치를 넘으면 '100.0%' 로 고정돼 레벨업 안내가 없던 문제: '레벨업 가능!' + 초과분 표시
       const lvReadyNow = S.exp >= needExp;
-      const overN = lvReadyNow ? Math.floor(S.exp / needExp) : 0;
-      if (elLvPct) { elLvPct.textContent = lvReadyNow ? ('레벨업 가능!' + (overN > 1 ? ' ×' + overN : '')) : expPct.toFixed(1) + '%'; elLvPct.classList.toggle('ready', lvReadyNow); }
+      const overN = lvReadyNow ? Math.max(1, Math.floor(S.exp / needExp)) : 0;
+      // 🆕 v3.2.3 — EXP 가 100% 를 넘으면 지저분한 초과 숫자(EXP 150 / 40) 대신 '레벨업 가능!' 중심으로 깔끔하게
+      if (elLvPct) { elLvPct.textContent = lvReadyNow ? '레벨업 가능!' : expPct.toFixed(1) + '%'; elLvPct.classList.toggle('ready', lvReadyNow); }
       if (elLvFill) { elLvFill.style.width = expPct.toFixed(1) + '%'; elLvFill.classList.toggle('ready', lvReadyNow); }
-      // 🛠️ v3.2 — 현재 / 필요 EXP 수치를 바 위에 표시 (EXP 라벨 명확화)
-      if (elLvExpNum) elLvExpNum.textContent = 'EXP ' + fmtBig(S.exp) + ' / ' + fmtBig(needExp);
+      if (elLvBar) elLvBar.classList.toggle('ready', lvReadyNow);
+      // 🛠️ v3.2 — 현재 / 필요 EXP 수치를 바 위에 표시 · 🆕 v3.2.3 — 레벨업 가능할 때는 'Lv.N → Lv.N+overN' 만 표시
+      if (elLvExpNum) {
+        elLvExpNum.textContent = lvReadyNow ? ('Lv.' + S.level + ' → Lv.' + (S.level + overN) + ' 가능!') : ('EXP ' + fmtBig(S.exp) + ' / ' + fmtBig(needExp));
+        elLvExpNum.classList.toggle('ready', lvReadyNow);
+        elLvExpNum.setAttribute('aria-label', lvReadyNow ? ('레벨업 가능! ' + overN + '레벨 업 가능 (Lv.' + S.level + ' → Lv.' + (S.level + overN) + ')') : ('현재 경험치 ' + fmtBig(S.exp) + ' / 필요 경험치 ' + fmtBig(needExp)));
+      }
       if (elLvUp) {
         const ready = S.exp >= needExp;
         elLvUp.classList.toggle('ready', ready);
         elLvUp.setAttribute('aria-disabled', ready ? 'false' : 'true');
         elLvUp.setAttribute('aria-label', '레벨 업 · Lv.' + S.level + ' → Lv.' + (S.level + 1) + (ready ? '' : ' · 경험치 부족'));
       }
-      // 🛠️ v3.2 — 일괄 레벨업 버튼 상태 + 자동 토글 상태
+      // 🛠️ v3.2 — 일괄 레벨업 버튼 상태
       if (elLvMaxBtn) {
         const readyM = S.exp >= needExp;
         elLvMaxBtn.classList.toggle('ready', readyM);
         elLvMaxBtn.setAttribute('aria-disabled', readyM ? 'false' : 'true');
         elLvMaxBtn.setAttribute('aria-label', readyM ? ('일괄 레벨업 · ' + overN + '레벨 가능') : '일괄 레벨업 · 경험치 부족');
-      }
-      if (elLvAutoBtn) {
-        elLvAutoBtn.classList.toggle('on', autoLvOn);
-        elLvAutoBtn.setAttribute('aria-pressed', autoLvOn ? 'true' : 'false');
-        elLvAutoBtn.setAttribute('aria-label', '자동 레벨업 · ' + (autoLvOn ? '켜짐' : '꺼짐'));
       }
     }
 
@@ -1610,7 +1628,7 @@
     }
     if (bossOn) {
       const pct = Math.max(0, Math.min(100, Math.round((mon.hp / mon.maxHp) * 1000) / 10));
-      if (hudCache.bossPct !== pct) { elBossFill.style.width = pct + '%'; hudCache.bossPct = pct; }
+      if (hudCache.bossPct !== pct) { elBossFill.style.width = pct + '%'; if (elBossPct) elBossPct.textContent = Math.round(pct) + '%'; hudCache.bossPct = pct; }   // 🆕 v3.2.3 — HP 바에 남은 % 수치
       elBoss.setAttribute('aria-label', (belem ? ((ELEM.NAME[belem] || '') + ' 속성 · ') : '') + mon.name + ' 체력 ' + Math.round(pct) + '%');
       // ⏱ 스테이지 보스 30.0초 제한 — 메인 스테이지 보스(bossTimed)만 · WARNING 걸어오기(ap.on) 중 wait 정지 · 10.0초 이하 warn(붉은 맥박)
       if (elBossTimer) {
@@ -1660,6 +1678,7 @@
     refreshAdScrollHud();    // 📜 광고 버프 스크롤 진입 버튼 배지·3색 도트 · 팝업 카운트다운 (1초 단위 갱신)
     if (statsOpen) renderStats(false);   // 📊 종합 능력치 팝업이 열려 있으면 실시간 변경 반영 (변경 시에만 DOM)
     refreshGuideBar();   // 🧭 v2.5: 초보자 가이드 1줄 바 — 맨 끝에서 판정 (보스 HUD·테마 배너·클리어 리본 class 가 이번 프레임에 갱신된 뒤라 1프레임 지연 0)
+    toastTick();         // 🆕 v3.2.3 — 토스트 레인 (겹침 0 · 떠 있는 토스트가 있을 때만 기준선 재계산)
   }
 
   function refreshAudioState() { return Sound.stats ? Sound.stats() : null; }
@@ -1677,8 +1696,9 @@
     elGemGain.classList.toggle('boss', !!boss);
     elGemGain.classList.remove('show'); void elGemGain.offsetWidth; elGemGain.classList.add('show');
     elGemGain.setAttribute('aria-hidden', 'false');
+    layoutToasts();
     clearTimeout(gemGainTimer);
-    gemGainTimer = setTimeout(function () { elGemGain.classList.remove('show'); elGemGain.setAttribute('aria-hidden', 'true'); }, 1500);
+    gemGainTimer = setTimeout(function () { elGemGain.classList.remove('show'); elGemGain.setAttribute('aria-hidden', 'true'); layoutToasts(); }, 1500);
   }
   function showBanner(text, kind, ms) {
     elBanner.textContent = text;
@@ -1686,8 +1706,103 @@
     elBanner.classList.toggle('death', kind === 'death');
     elBanner.classList.toggle('warn', kind === 'warn');
     elBanner.classList.add('show');
+    layoutToasts();
     clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(function () { elBanner.classList.remove('show'); }, ms || 1100);
+    bannerTimer = setTimeout(function () { elBanner.classList.remove('show'); layoutToasts(); }, ms || 1100);
+  }
+  // ═══ 🆕 v3.2.3 — 토스트 레인: 화면 위 토스트(보스 실패 카드 · 💎 획득 · 배너 · 드랍 토스트)가 절대 겹치지 않게 세로로 쌓는다 ═══
+  //  · 아래 기준선(86px)에서 시작하되, 지금 떠 있는 [보스 도전 버튼 · 초보자 가이드 바 · 보스 HUD · WARNING 띠 · 테마 배너 · 던전 HUD · 버프 칩]의
+  //    가장 아래 끝보다 아래에서 5px 간격으로 차례로 쌓는다 · 하나가 꺼지면 나머지가 바로 당겨진다 · 던전 안에서는 기존 CSS 대역 유지
+  const elToastProbe = document.getElementById('toastTopProbe');
+  let toastSig = '';
+  function toastVisibleList() {
+    const out = [];
+    const hint = document.getElementById('bossFailHint');
+    if (hint && hint.classList.contains('on')) out.push(hint);
+    if (elGemGain && elGemGain.classList.contains('show')) out.push(elGemGain);
+    if (elBanner && elBanner.classList.contains('show')) out.push(elBanner);
+    if (elDropToast && elDropToast.classList.contains('on')) out.push(elDropToast);
+    return out;
+  }
+  function toastChipAnchorOn() {
+    if (!elBuffChips) return false;
+    const cs = getComputedStyle(elBuffChips);
+    return cs.display !== 'none' && !!elBuffChips.querySelector('.buff-chip.on');
+  }
+  function toastChipBoxes() {
+    // 버프 칩 박스 — 등장/퇴장 scale·translate 변형을 무시한 '최종 크기' 박스(레이아웃 기준)로 잡는다
+    const out = [];
+    if (!elBuffChips) return out;
+    const cr = elBuffChips.getBoundingClientRect();
+    const kids = elBuffChips.querySelectorAll('.buff-chip.on');
+    for (let i = 0; i < kids.length; i++) {
+      const k = kids[i];
+      const l = cr.left + k.offsetLeft, t = cr.top + k.offsetTop;
+      out.push({ l: l, r: l + k.offsetWidth, t: t, b: t + k.offsetHeight });
+    }
+    return out;
+  }
+  function toastGuideOn() { return (typeof elGuideBar !== 'undefined') && elGuideBar && !elGuideBar.hidden; }
+  function toastAnchors() {
+    const out = [];
+    const push = function (el, on) {
+      if (!el || !on) return;
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ l: r.left, r: r.right, t: r.top, b: r.bottom });
+    };
+    push(elBossRetry, elBossRetry && !elBossRetry.hidden);
+    push(elGuideBar, toastGuideOn());
+    push(elBoss, elBoss && elBoss.classList.contains('on'));
+    push(elGolemWarn, elGolemWarn && elGolemWarn.classList.contains('show'));
+    push(elThemeBanner, elThemeBanner && elThemeBanner.classList.contains('show'));
+    push(elDgh, elDgh && elDgh.getAttribute('aria-hidden') === 'false');
+    if (toastChipAnchorOn()) { const cb = toastChipBoxes(); for (let i = 0; i < cb.length; i++) out.push(cb[i]); }
+    return out;
+  }
+  function toastAnchorSig() {
+    return [elBossRetry && !elBossRetry.hidden ? 1 : 0, toastGuideOn() ? 1 : 0, elBoss && elBoss.classList.contains('on') ? 1 : 0,
+      elGolemWarn && elGolemWarn.classList.contains('show') ? 1 : 0, elThemeBanner && elThemeBanner.classList.contains('show') ? 1 : 0,
+      elDgh && elDgh.getAttribute('aria-hidden') === 'false' ? 1 : 0, toastChipAnchorOn() ? 1 : 0, document.body.classList.contains('in-dungeon') ? 1 : 0].join('');
+  }
+  function layoutToasts() {
+    const shown = toastVisibleList();
+    const inDungeon = document.body.classList.contains('in-dungeon');
+    if (!shown.length || inDungeon) {
+      const all = [document.getElementById('bossFailHint'), elGemGain, elBanner, elDropToast];
+      for (let i = 0; i < all.length; i++) if (all[i] && all[i].style.top) all[i].style.top = '';
+      toastSig = '';
+      return;
+    }
+    const baseY = elToastProbe ? Math.round(elToastProbe.getBoundingClientRect().top) : 86;
+    // 장애물 = 지금 떠 있는 HUD/칩 + 먼저 자리를 잡은 토스트 — 가로로 겹치는 장애물만 피해 아래로 내려 놓는다
+    const obstacles = toastAnchors();   // [{l,r,t,b}] 장애물 박스
+    for (let i = 0; i < shown.length; i++) {
+      const el = shown[i];
+      const w = el.offsetWidth || el.getBoundingClientRect().width;
+      const h = el.offsetHeight || el.getBoundingClientRect().height || 24;   // 변형(scale) 애니메이션과 무관한 실제 박스 크기
+      // 가로 위치: left 50% · translateX(-50%) 가 기본 — 화면 가로 중앙 기준 박스
+      const cx = window.innerWidth / 2;
+      const L = cx - w / 2, R = cx + w / 2;
+      let y = baseY;
+      for (let pass = 0; pass < 8; pass++) {
+        let moved = false;
+        for (let j = 0; j < obstacles.length; j++) {
+          const o = obstacles[j];
+          if (o.r <= L + 0.5 || o.l >= R - 0.5) continue;           // 가로로 안 겹침
+          if (y + h <= o.t + 0.5 || y >= o.b - 0.5) continue;        // 세로로 안 겹침
+          y = Math.ceil(o.b) + 4; moved = true;
+        }
+        if (!moved) break;
+      }
+      el.style.top = y + 'px';
+      obstacles.push({ l: L, r: R, t: y, b: y + h });
+    }
+    toastSig = toastAnchorSig() + '|' + shown.length;
+  }
+  // refreshHud 끝에서 매 프레임 호출 — 떠 있는 토스트가 있을 때만 기준선(버프 칩 등) 변화를 감지해 다시 쌓는다
+  function toastTick() {
+    if (!toastVisibleList().length) { if (toastSig) layoutToasts(); return; }
+    if (toastAnchorSig() !== String(toastSig).split('|')[0]) layoutToasts();
   }
   // ── ✨ 별빛 가루 성소 등장 컷신 — WARNING! 경고 띠 (보스 이름 병기 · 점멸/슬라이드) ──
   function showGolemWarn(e) {
@@ -1765,7 +1880,8 @@
         sl.btn.classList.toggle('ready', on);
         sl.btn.classList.toggle('cooling', !on);
         sl.btn.classList.toggle('casting', false);
-        if (sl.sec) sl.sec.textContent = it.role === 'passive' ? '' : (on ? 'ON' : '');
+        // 🆕 v3.2.3 — 도크 'ON' 표시 제거: 버프 아이콘 위에 글자를 띄우지 않는다 (활성 상태는 ready/cooling 색·발광으로만)
+        if (sl.sec) sl.sec.textContent = '';
         continue;
       }
       const cfg = window.V2Combat.CFG.SKILLS[id];
@@ -2389,7 +2505,7 @@
       tiles.push({ lb: '타격 대상', val: it.targetLabel || '적 전체', sub: it.targetNote || '방어력↓ · 받는 피해 증가', cls: 'cool tgt txt' });
       tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '중복 1장마다 +8%', cls: '' });
       formula = '화면 위 적 전체 ' + wd + '초 · 받는 피해 ×' + (1 + p / 100).toFixed(2) + ' · 데미지 없음';
-      foot = '※ 다음 스킬·평타에 곱해져요 — 80층 이상 보스·성소 레이드에서 크게 체감돼요';
+      foot = '※ 다음 스킬·평타에 곱해져요 — 80스테이지 이상 보스·성소 레이드에서 크게 체감돼요';
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '받는 피해 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
@@ -3428,7 +3544,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.2) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.3) · 변경 시 공지사항 사전 안내</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -3454,19 +3570,19 @@
       h += '<div class="so-note"><b>장비</b>(무기·방어구·반지 각 24종 · 72종 · 확률표는 기존 그대로) — 등급 내 <b>T1 40.00% · T2 30.00% · T3 20.00% · T4 10.00%</b> 가중 추첨. 부위마다 해당 등급 4단계 중 위 가중치로 1종 추첨하며 개별 확률 = 등급 확률 × 단계 가중치 (예: Lv.4 영웅 T4 = 4.00% × 10.00% = 0.40%)</div>';
     }
     if (isSkill) {
-      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.2 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
+      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.3 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
     } else {
-      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.2 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
+      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.3 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
     }
     // 🎁 필드 장비 드랍 확률 — 실제 코드(CFG.FIELD_DROP.normal × paceRewardMul(stage))에서 구간별로 계산해 표기 (v2.8 · 구 고정 3.00% 표기 오류 정정)
     const FDN = (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.FIELD_DROP) || { normal: 0.03, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0] };
     const fdPct = function (st) { return (FDN.normal * window.V2Combat.paceRewardMul(st) * 100).toFixed(2) + '%'; };
-    const fdRanges = '1~50층 ' + fdPct(1) + ' · 51~100층 ' + fdPct(51) + ' · 101~150층 ' + fdPct(101) + ' · 151~200층 ' + fdPct(151) + ' · 201층~ ' + fdPct(201);
+    const fdRanges = '1~50스테이지 ' + fdPct(1) + ' · 51~100스테이지 ' + fdPct(51) + ' · 101~150스테이지 ' + fdPct(101) + ' · 151~200스테이지 ' + fdPct(151) + ' · 201스테이지~ ' + fdPct(201);
     const fdGrades = FDN.grades.map(function (v) { return Math.round(v * 100) + '%'; });
     const fdBossG = (FDN.gradesBoss || FDN.grades).map(function (v) { return Math.round(v * 100) + '%'; });
     h += '<div class="so-note"><b>🎁 필드 장비 드랍</b>: 일반몹 <b>' + fdRanges + '</b> · 보스 ' + (FDN.boss * 100).toFixed(2) + '% (스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산 — 스테이지당 기대 드랍 수는 동일 / 등급 일반 ' + fdGrades[0] + ' · 희귀 ' + fdGrades[1] + ' · 영웅 ' + fdGrades[2] + ' / 단계 T1 ' + FDN.tiers[0] + '% · T2 ' + FDN.tiers[1] + '% · T3 ' + FDN.tiers[2] + '% · T4 ' + FDN.tiers[3] + '%, 부위 균등 · <b>v3.1</b> 일반몹은 일반/희귀만(영웅 0%)이고 영웅은 보스 드랍으로 이동 — 보스 등급 일반 ' + fdBossG[0] + ' · 희귀 ' + fdBossG[1] + ' · 영웅 ' + fdBossG[2] + ')</div>';
     h += '<div class="so-note">📺 ▶ 무료 소환: 하루 공용 <b>5회</b> (매일 자정 KST 리셋 · 무기·방어구·반지·스킬 카드 각각 0💎 1회). <b>출시 전 테스트 상태</b>라 광고는 아직 연동 전이고, 지금은 <b>광고 시청 없이 바로 지급</b>돼요. 💎 다이아 패키지도 실결제 연동 전이라 결제·지급되지 않아요.</div>';
-    h += '<div class="so-note">⏱ 스테이지 보스(10·20·30…층)는 <b>30.0초</b> 제한 · 시간 초과 시 그전 파밍 스테이지로 복귀 후 <b>[보스 도전]</b> 재도전 · 💀 영웅 HP 0 이면 쓰러짐 뒤 그전 스테이지 풀피 복귀</div>';
+    h += '<div class="so-note">⏱ 스테이지 보스(10·20·30…스테이지)는 <b>30.0초</b> 제한 · 시간 초과 시 그전 파밍 스테이지로 복귀 후 <b>[보스 도전]</b> 재도전 · 💀 영웅 HP 0 이면 쓰러짐 뒤 그전 스테이지 풀피 복귀</div>';
     h += '<div class="so-gift-h">🎁 소환 레벨 달성 확정 보상 ' + (isSkill ? '<span>스킬 풀 전용 · 신화 상한 (성좌는 각성 전용) · 그 레벨을 만든 스킬 풀로 1회 지급 · 해당 등급 계열 중 균등 무작위</span>' : '<span>장비 풀(무기·방어구·반지 각각) 전용 · 그 레벨을 만든 풀로 1회 지급 · 등급·단계 1종이 각 부위에 지급</span>') + '</div><ul class="so-gifts">';
     for (let lv = 2; lv <= SLV.MAX_LV; lv++) {
       const g = SLV.GIFT[lv]; if (!g) continue;
@@ -4857,14 +4973,7 @@
     return r;
   }
   if (elLvMaxBtn) elLvMaxBtn.addEventListener('click', function () { lvMaxOnce(); });
-  // 🛠️ v3.2 — 자동 레벨업 토글 (켜면 경험치가 쌓이는 즉시 자동 소모 · v2.autoLv 저장)
-  if (elLvAutoBtn) elLvAutoBtn.addEventListener('click', function () {
-    autoLvOn = !autoLvOn;
-    try { localStorage.setItem(AUTO_LV_KEY, autoLvOn ? '1' : '0'); } catch (e) { /* noop */ }
-    Sound.ui(); if (elLvAutoBtn) { elLvAutoBtn.classList.remove('pop'); void elLvAutoBtn.offsetWidth; elLvAutoBtn.classList.add('pop'); }
-    if (autoLvOn) { const r = combat.levelUpMax(); if (r && r.ok) { Sound.levelUp(); if (elLvStrip) { elLvStrip.classList.remove('flash'); void elLvStrip.offsetWidth; elLvStrip.classList.add('flash'); } saveProgress(); } }
-    hudCache.lv = ''; refreshHud();
-  });
+  // 🆕 v3.2.3 — '자동' 레벨업 토글·저장 키 제거 (버튼 없음 · autoLv 항상 꺼짐)
 
   // 👑 남/여 토글은 왼쪽 상단 미니 프로필 → 📊 종합 능력치 팝업 헤더(#stMale / #stFemale)로 이동됨 (아래 새 블록에서 바인딩)
   //    기존 상단 #genderBtn 은 HTML에서 제거 — setGenderFromUi 가 combat.setGender + v2.gender 저장 + 초상화 갱신을 그대로 수행한다
@@ -4920,7 +5029,7 @@
         pushKillSfx(); stageGold += e.gold || 0; stageExp += e.exp || 0; if (Missions) { Missions.track('kills', 1); if (e.boss) Missions.track('boss', 1); } saveProgress(); refreshHud();
       }
     }
-    else if (e.type === 'stageClear') { stageGold += e.gold || 0; showClearRibbon(e); if (e.gems > 0) showGemGain(e.gems, e.boss); else if (e.firstClear === false) showShopToast('🔁 반복 클리어 · 다이아(💎)는 스테이지 첫 클리어 1회만 지급돼요'); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }
+    else if (e.type === 'stageClear') { stageGold += e.gold || 0; showClearRibbon(e); if (e.gems > 0) showGemGain(e.gems, e.boss); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }   // 🆕 v3.2.3 — 반복 클리어 안내는 별도 토스트 대신 클리어 배너 안 작은 글씨로
     else if (e.type === 'stageUp') { hideClearRibbon(); resetStageRewards(); hideGolemWarn(); showBanner('STAGE ' + e.stage); Sound.stageUp(); if (Missions) Missions.refresh(); saveProgress(); refreshHud(); if (sg.open) renderStageModal(true); }   // 🗺️ 새 최고층 도달 즉시 v2.missions.all.maxStage 반영 (이동 직전 최고 기록 유실 방지)
     else if (e.type === 'stageMove') {
       // 🗺️✨ 스테이지 이동 완료 — 배너 + 상승음 + 즉시 저장 · 최고 도달 기록(maxStage)은 절대 내려가지 않는다
@@ -5016,8 +5125,9 @@
     elDropToast.style.setProperty('--dtc', col);
     elDropToast.innerHTML = '<b>' + pre + '</b> ' + gi.name + ' ' + ((it && it.sub) || ('T' + (e.stage || 1))) + ' · ' + (e.name || '') + (e.isNew ? ' <em>NEW</em>' : '');
     elDropToast.setAttribute('aria-hidden', 'false');
+    layoutToasts();
     clearTimeout(dropToastTimer);
-    dropToastTimer = setTimeout(function () { elDropToast.classList.remove('on'); elDropToast.setAttribute('aria-hidden', 'true'); }, e.grade >= 2 ? 1700 : e.grade === 1 ? 1400 : 1100);
+    dropToastTimer = setTimeout(function () { elDropToast.classList.remove('on'); elDropToast.setAttribute('aria-hidden', 'true'); layoutToasts(); }, e.grade >= 2 ? 1700 : e.grade === 1 ? 1400 : 1100);
   }
   // 🎰 필드 장비 드랍 — 인벤토리 +1 은 combat 이 이미 반영 · 여기는 저장 + 가벼운 토스트 + 사운드만
   //  · 화면 번쩍·거대한 빛기둥·상단 큰 획득 배너는 사냥에서 제거 → 뽑기(영웅·전설·신화·성좌) 리빌/승격 순간으로 이동
@@ -5028,65 +5138,69 @@
     Sound.drop(e.grade);
     showDropToast(e);
   }
-  // ⏱ 보스 30.0초 시간 초과 — 실패 배너 · 효과음 · [보스 도전] 게이트는 combat(S.bossGate) → refreshHud 가 버튼 표시
-  // 🛠️ v3.2 — 보스 실패 힌트: 실제 남은 보스 HP(이벤트 bossLeftPct) + 내 CP vs 권장 CP 로 정확히 분기 · 자동 소멸 4.5초 + × 닫기
+  // ⏱ 보스 30.0초 시간 초과 — 실패 카드 · 효과음 · [보스 도전] 게이트는 combat(S.bossGate) → refreshHud 가 버튼 표시
+  // 🆕 v3.2.3 — 보스 실패 카드(최소 3초 유지 · 5.2초): 권장 CP + 내 CP + 남은 보스 HP + 바로 할 다음 행동을 한 카드에 선명하게 · × 닫기 유지
+  //   · 별도 배너(#stageBanner)를 함께 띄우지 않는다 (토스트 겹침 0) — 실패 안내는 이 카드 하나로 통합
   function hideBossHint() {
     const el = document.getElementById('bossFailHint');
     if (!el) return;
     el.classList.remove('on'); el.setAttribute('aria-hidden', 'true');
     clearTimeout(el._t);
+    layoutToasts();
   }
   function bossRecommendedCp(bossMaxHp) {
     // 30초 제한 안에 잡기 위한 권장 CP (보스 최대 HP 기준 추정 · 스킬 계수 반영) — v3.2.2: 1.45 → 1.15 로 과대 추정 완화
     return Math.round((bossMaxHp || 0) / 30 * 1.15);
   }
-  function showBossHint(text) {
+  function showBossHint(html) {
     let el = document.getElementById('bossFailHint');
     if (!el) {
       el = document.createElement('div'); el.id = 'bossFailHint'; el.className = 'boss-fail-hint'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-      el.innerHTML = '<span class="bfh-txt"></span><button class="bfh-x" type="button" aria-label="힌트 닫기">×</button>';
+      el.innerHTML = '<div class="bfh-body"></div><button class="bfh-x" type="button" aria-label="보스 실패 안내 닫기">×</button>';
       document.body.appendChild(el);
       const bx = el.querySelector('.bfh-x');
       if (bx) bx.addEventListener('click', function (ev) { ev.stopPropagation(); hideBossHint(); Sound.ui(); });
     }
-    const tx = el.querySelector('.bfh-txt');
-    if (tx) tx.textContent = text; else el.textContent = text;
+    const bd = el.querySelector('.bfh-body');
+    if (bd) bd.innerHTML = html; else el.textContent = html;
     el.setAttribute('aria-hidden', 'false');
     el.classList.add('on');
+    layoutToasts();
     clearTimeout(el._t);
-    el._t = setTimeout(function () { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); }, 4500);
+    el._t = setTimeout(function () { el.classList.remove('on'); el.setAttribute('aria-hidden', 'true'); layoutToasts(); }, 5200);
   }
   function onBossFail(e, kind) {
     Sound.bossTimeout();
     hideGolemWarn();
-    // 🛠️ v3.2 — 원인 분기: 남은 HP 비율(이벤트 값) · 내 CP 대비 권장 CP 차이
-    let hint = '';
+    let html = '';
     try {
-      if (kind === 'death') {
-        hint = '💡 힌트: 최대 체력·방어구 강화로 먼저 버텨 보세요 (보스 공격은 피할 수 없어요)';
-      } else {
-        const leftPct = e && e.bossLeftPct != null ? Math.max(0, Math.min(100, +e.bossLeftPct)) : null;
-        const left = leftPct == null ? 1 : leftPct / 100;
-        const bossMaxHp = (e && e.bossMaxHp) || 0;
-        const myCp = heroCpNow();
-        const recCp = bossRecommendedCp(bossMaxHp);
-        const cpGap = recCp > 0 ? (1 - myCp / recCp) * 100 : 0;   // +면 권장보다 낮음(%)
-        const lp = leftPct == null ? '' : (' · 보스 HP ' + Math.round(leftPct) + '% 남음');
-        if (left > 0.6) {
-          hint = cpGap > 15
-            ? '💡 힌트: 딜이 크게 부족해요' + lp + ' — 권장 CP ' + fmtBig(recCp) + ' · 내 CP ' + fmtBig(myCp) + ' · 스킬·공격력 강화와 ☀️🌙⭐ 상성을 챙겨 보세요'
-            : '💡 힌트: 30초 안에 딜이 크게 부족해요' + lp + ' — 스킬 강화·공격력 강화로 딜을 올려 보세요';
-        } else if (left > 0.25) {
-          hint = '💡 힌트: 딜이 꽤 부족해요' + lp + ' — 장비 강화·스킬 카드 강화로 딜을 더 올려 보세요';
-        } else if (left > 0.06) {
-          hint = '💡 힌트: 아까울 정도로 근접했어요' + lp + ' — 공격력·스킬을 한 단계만 더 올려 보세요';
-        } else {
-          hint = '💡 힌트: 한 끗 차이!' + lp + ' — 공격력 +1~2 강화면 넘어갑니다';
-        }
-      }
-    } catch (err) { hint = '💡 힌트: 장비·스킬을 강화한 뒤 다시 도전해 보세요'; }
-    showBossHint(hint);
-    showBanner((kind === 'death' ? '💀 보스 실패! ' : '⏱ 보스 시간 초과! ') + 'STAGE ' + (e && e.stage != null ? e.stage : '') + ' 복귀', 'warn', 2100);
+      const bossStage = e && e.bossStage != null ? e.bossStage : (e && e.stage != null ? e.stage : '');
+      const farmStage = e && e.stage != null ? e.stage : '';
+      const bname = (e && e.name) || '';
+      const leftPct = e && e.bossLeftPct != null ? Math.max(0, Math.min(100, +e.bossLeftPct)) : null;
+      const left = leftPct == null ? 1 : leftPct / 100;
+      const myCp = heroCpNow();
+      const recCp = bossRecommendedCp((e && e.bossMaxHp) || 0);
+      const cpOk = myCp >= recCp;
+      // 바로 할 다음 행동 — 남은 HP · 내 CP 와 권장 CP 관계로 분기
+      let next;
+      if (left <= 0.06) next = '공격력·스킬을 딱 1~2번만 더 강화하고 <b>[보스 도전]</b> 재도전!';
+      else if (cpOk) next = '스킬·공격력 강화로 딜을 조금 더 올린 뒤 <b>[보스 도전]</b> 재도전!';
+      else if (left <= 0.25) next = '장비 강화·스킬 카드 강화로 딜을 더 올린 뒤 <b>[보스 도전]</b> 재도전!';
+      else next = '강화 탭에서 공격력·장비·스킬을 올린 뒤 위 <b>[보스 도전]</b>을 다시 누르기!';
+      const lpTxt = leftPct == null ? '' : ('보스 HP <b>' + Math.round(leftPct) + '%</b> 남음');
+      html =
+        '<div class="bfh-head"><b class="bfh-t">⏱ 보스 시간 초과!</b><span class="bfh-sub">STAGE ' + bossStage + (bname ? ' · ' + bname : '') + (farmStage ? ' → STAGE ' + farmStage + ' 복귀' : '') + '</span></div>' +
+        '<div class="bfh-cps">' +
+          '<span class="bfh-cp rec">권장 CP <b>' + fmtBig(recCp) + '</b></span>' +
+          '<span class="bfh-cp mine' + (cpOk ? ' ok' : ' low') + '">내 CP <b>' + fmtBig(myCp) + '</b></span>' +
+          (lpTxt ? '<span class="bfh-lp">' + lpTxt + '</span>' : '') +
+        '</div>' +
+        '<div class="bfh-next"><i aria-hidden="true">👉</i> 다음 행동: ' + next + '</div>';
+    } catch (err) {
+      html = '<div class="bfh-head"><b class="bfh-t">⏱ 보스 시간 초과!</b></div><div class="bfh-next"><i aria-hidden="true">👉</i> 다음 행동: 장비·스킬을 강화한 뒤 <b>[보스 도전]</b>으로 다시 도전해 보세요!</div>';
+    }
+    showBossHint(html);
     saveProgress(); refreshHud();
     if (sg.open) renderStageModal(true);
   }
@@ -8162,7 +8276,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.2.2';   // v3.2.2 알짜 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.2.3';   // v3.2.3 UI·가독성·토스트 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8318,27 +8432,25 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.2.2-patch',
-    version: 'v3.2.2',
-    title: '🧹 v3.2.2 알짜 패치 업데이트',
-    sub: '핵심 수정사항만 짧게 모았어요',
+    id: 'v3.2.3-patch',
+    version: 'v3.2.3',
+    title: '✨ v3.2.3 가독성 패치',
+    sub: 'UI·토스트 가독성을 차근차근 고쳤어요',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '📈', title: '경험치 곡선 정상화 (expNeed 교정)', desc: '레벨업에 필요한 경험치를 스테이지 처치 경험치에 맞게 다시 맞췄어요 — Lv.1 500 EXP 시작(기존 40) · 쌓인 경험치가 한 번에 폭주하던 문제 해결' },
-      { icon: '💾', title: '보스 실패 시 진행도 절반 유지', desc: '보스 시간 초과·쓰러짐으로 돌아온 일반 스테이지에서 사냥 진행도가 0으로 초기화되지 않고 절반부터 이어져요 · 보스 권장 CP도 실제 화력에 맞게 완화' },
-      { icon: '⏸️', title: '팝업이 열려 있으면 일시정지', desc: '설정·공지·우편·확률표·소환 결과 같은 팝업을 읽는 동안 전투와 보스 30초 타이머가 멈춰요' },
-      { icon: '📊', title: '천장·확정 보상 문구 분리', desc: '장비(무기·방어구·반지)와 스킬 소환의 확정 보상을 풀별로 나눠 표시 — 스킬 소환은 성좌 0.00%(각성 전용) · 신화 상한으로 분명하게 안내' },
-      { icon: '🧪', title: '출시 전 테스트 상태 안내', desc: '광고·유료 상품은 아직 실연동 전 테스트 상태임을 확률표·상점·광고 스크롤 팝업에서 솔직하게 알려 드려요 (광고 시청 없이 바로 지급)' },
-      { icon: '🎨', title: '별빛 버튼 테마', desc: '네이비·골드·별빛 픽셀 버튼 그래픽을 전체 버튼에 적용했어요 (선택·주요 버튼은 골드, 위험 버튼은 붉은 별빛, 눌림 2px)' },
-      { icon: '🎯', title: '표시 버전 v3.2.2 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.2로 통일했어요' },
-      { icon: '☄️', title: '스킬 이펙트 완성', desc: '유성 일섬: 따뜻한 금색 코어 + 발사점→머리 테이퍼 꼬리/불티 + 착탄 폭발·충격 링 2겹·파편·지면 균열 · 불굴의 보호막: 중앙을 비운 금색 림만(영웅 얼굴 100% 보임) · 전장의 기세: 캐릭터 뒤·발밑 주황 불꽃(α 0.6) · 스킬 아이콘 17종 선명한 96×96으로 교체' },
-      { icon: '🎞️', title: '등급별 스킬 연출', desc: '별빛 심판 ↘ 룬 대검(205→340px) · 태양의 창 등급별 점진 성장(일반 0.72× → 성좌 1.55×) · 유성우 분홍·청록 크리스탈 ↘ 낙하 다발 · 은하 쇄도 마수 사냥 스타일 초고속 잔상 난무 · 월식 참격 월식 구체 + X자 교차 베기' },
-      { icon: '🏃', title: '주인공 풀 모션', desc: 'idle 4F 호흡 · 남녀 모두 walk/run 8F · 0.15초 예비동작은 cast 4F · 피격은 붉은 플래시 + -피해 숫자 + 움찔 · 사망 쓰러진 포즈 유지 뒤 페이드 · 평타 1타에 체중 이동 attack 8F' },
-      { icon: '⬆️', title: '일괄 레벨업 · 자동 레벨업', desc: '쌓인 경험치를 한 번에 소모하는 [일괄] 버튼 + [자동] 토글 + EXP 현재/필요 수치 표시 (EXP 바 라벨 명확화)' },
-      { icon: '💡', title: '보스 실패 힌트 정확 분기', desc: '남은 보스 HP 비율과 내 CP vs 권장 CP 로 원인을 정확히 안내 (HP 87% 남았는데 "한 끗 차이" 오판 없음) · 힌트 토스트 자동 소멸(4.5초) + × 닫기 · 패널을 가리지 않는 위치' },
-      { icon: '🔢', title: '전투 숫자·HP바 가독성', desc: '적 이름·HP바를 높여 데미지 숫자와 겹침 최소화 · 골드 획득(+숫자)을 위·오른쪽으로 분리 · 용사 HP바에 HP 라벨 · 적 HP바와 분리' },
+      { icon: '🏆', title: '클리어 배너 "총 획득"으로 정리', desc: '스테이지 클리어 배너에 "총 획득" 제목을 달고, 이번 스테이지에서 모은 골드·EXP·다이아 합계를 그대로 보여 줘요 · 0인 보상(반복 클리어 다이아 등)은 표시하지 않아요' },
+      { icon: '💡', title: 'EXP 보상 가독성 상향', desc: '클리어 배너의 EXP 보상을 골드와 같은 크기·밝기로 맞춰 밤하늘 위에서도 또렷하게 읽혀요' },
+      { icon: '🔁', title: '반복 클리어 안내는 배너 안에', desc: '매번 뜨던 반복 클리어 토스트를 없애고 클리어 배너 안 작은 글씨로 옮겼어요 · 패널과 축하 연출을 가리지 않아요 · 보스 처치 시에는 "다음 스테이지 STAGE N로 이동!" 안내가 떠요' },
+      { icon: '📚', title: '토스트가 서로 겹치지 않아요', desc: '화면 위 토스트를 세로 레인으로 분리해 동시에 떠도 절대 겹치지 않아요 · 보스 실패 안내는 최소 3초(5.2초) 동안 유지돼요' },
+      { icon: '⏱️', title: '보스 실패 안내 강화', desc: '보스 시간 초과 때 권장 CP · 내 CP · 남은 보스 HP · 바로 할 다음 행동을 한 카드에 선명하게 안내해요 · × 로 닫을 수 있어요' },
+      { icon: '⚠️', title: 'WARNING! 띠 잘림 수정 · 보스 HP %', desc: '보스 등장 WARNING! 글자가 띠 밖으로 잘리지 않게 높이·여백을 고쳤어요 · 보스 체력 바에 남은 HP % 수치를 함께 보여 줘요' },
+      { icon: '📱', title: 'HUD ≡ · ⚙ · AUTO 잘림 0', desc: '실제 세이브(골드 444.9T · CP 582.58M · Lv.110)로 360 · 375 · 390 · 412 폭 전부 오른쪽 잘림 0을 확인했어요' },
+      { icon: '🎯', title: '스킬 도크 정리 · 아이콘 확대', desc: '스킬 버튼에서 쿨타임 숫자는 아이콘 가운데, 스킬 이름은 아이콘 아래 한 줄로 분리해 겹치지 않아요 · 아이콘을 더 크게 키웠어요' },
+      { icon: '📈', title: 'EXP가 넘치면 "레벨업 가능!" 중심', desc: 'EXP가 필요량을 넘을 때 보던 "EXP 25.56B / 5.91B" 대신 "레벨업 가능! · Lv.110 → Lv.114 가능!" 으로 깔끔하게 보여 줘요' },
+      { icon: '🗺️', title: '용어를 "스테이지"로 통일', desc: '화면·알림·힌트·확률표에서 섞여 있던 옛 표기를 "스테이지"(HUD는 STAGE N)로 통일했어요' },
+      { icon: '🎯', title: '표시 버전 v3.2.3 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.3으로 통일했어요' },
     ],
   };
 
@@ -10650,7 +10762,7 @@
     const m = stagePreviewModel(t);
     const note = m.boss
       ? '보스 1마리 · ⏱ ' + m.bossTime + '초 제한 · 처치 골드·EXP ×8 · 클리어 +' + m.gem + '💎'
-      : m.need + '마리 처치 → 다음 층 · 클리어 +' + m.gem + '💎';
+      : m.need + '마리 처치 → 다음 스테이지 · 클리어 +' + m.gem + '💎';
     let h = '<div class="stg-pv-top">';
     h += '<span class="stg-pv-stage">STAGE<b>' + m.stage + '</b></span>';
     h += '<span class="stg-pv-theme" data-theme="' + m.theme + '">' + m.themeLabel + '</span>';
@@ -10740,7 +10852,7 @@
     if (elStgInput && opts.syncInput !== false && (!clamped || opts.notify || document.activeElement !== elStgInput)) elStgInput.value = String(n);
     if (clamped && opts.notify) {
       try { Sound.deny(); } catch (e) { /* noop */ }
-      showShopToast(why === 'high' ? ('최고 도달 STAGE ' + maxR + ' 까지만 이동할 수 있어요') : '1층부터 이동할 수 있어요', 2200);
+      showShopToast(why === 'high' ? ('최고 도달 STAGE ' + maxR + ' 까지만 이동할 수 있어요') : '1스테이지부터 이동할 수 있어요', 2200);
     }
     sg.sig = '';
     renderStageModal(true);
@@ -10812,7 +10924,7 @@
     if (!r.ok) {
       try { Sound.deny(); } catch (e) { /* noop */ }
       if (r.reason === 'locked') showShopToast('아직 도달하지 못한 스테이지예요 · 최고 도달 STAGE ' + maxR + ' 까지만 이동할 수 있어요', 2400);
-      else if (r.reason === 'range') showShopToast('1층부터 이동할 수 있어요', 2000);
+      else if (r.reason === 'range') showShopToast('1스테이지부터 이동할 수 있어요', 2000);
       else showShopToast(STG_BLOCKED_MSG, 2200);
       sg.sig = '';
       renderStageModal(true);
