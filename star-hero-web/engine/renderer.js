@@ -1150,13 +1150,7 @@
         mc.fillStyle = mist;
         mc.fillRect(0, 0, W, 52);
 
-        // ── 눈송이 (동적·화면 고정 · 아래로 살랑살랑) ──
-        for (let i = 0; i < 54; i++) {
-          ambient.push({
-            x: fieldLeft + rand() * fieldW, y: rand() * groundY,
-            sz: rand() < 0.28 ? 2 : 1, sp: 14 + rand() * 22, sway: 8 + rand() * 14, sw: 0.5 + rand() * 0.9, ph: rand() * TAU, a: 0.5 + rand() * 0.45,
-          });
-        }
+        // ── 눈송이 — 🌦️ v3.2.5 날씨 레이어(drawWeather · snow)가 대신 그린다 (작고 부드러운 눈 · 중복 방지)
 
       } else if (TK === 'volcano') {
         // ═════════════════════════════════════════════════════════════════════════
@@ -1421,14 +1415,7 @@
         mc.fillStyle = mist;
         mc.fillRect(0, 0, W, 52);
 
-        // ── 불티 (동적·화면 고정 · 천천히 위로) ──
-        for (let i = 0; i < 26; i++) {
-          ambient.push({
-            x: fieldLeft + rand() * fieldW, y: rand() * groundY,
-            sz: rand() < 0.30 ? 2 : 1, sp: 10 + rand() * 20, sway: 5 + rand() * 12, sw: 0.8 + rand() * 1.4, ph: rand() * TAU, a: 0.45 + rand() * 0.5,
-            c: rand() < 0.4 ? '#ffd27a' : (rand() < 0.6 ? '#ffb347' : '#ff7a2a'),
-          });
-        }
+        // ── 불티 — 🌦️ v3.2.5 날씨 레이어(drawWeather · ash)가 대신 그린다 (작은 재·불씨 · 중복 방지)
 
       } else {
         // ═════════════════════════════════════════════════════════════════════════
@@ -1818,14 +1805,7 @@
         mc.fillStyle = mist;
         mc.fillRect(0, 0, W, 52);
 
-        // ── 금가루 (동적·화면 고정 · 천천히 떠오름) ──
-        for (let i = 0; i < 22; i++) {
-          ambient.push({
-            x: fieldLeft + rand() * fieldW, y: rand() * groundY,
-            sz: rand() < 0.25 ? 2 : 1, sp: 4 + rand() * 8, sway: 6 + rand() * 12, sw: 0.4 + rand() * 0.7, ph: rand() * TAU, a: 0.28 + rand() * 0.45,
-            c: rand() < 0.5 ? '#ffe9a0' : (rand() < 0.5 ? '#fff6cf' : '#ffd97a'),
-          });
-        }
+        // ── 금가루 — 🌦️ v3.2.5 날씨 레이어(drawWeather · dust)가 대신 그린다 (금·청록 별빛가루 · 중복 방지)
       }
 
       // ════════ 6) 화면 가장자리 비네트 (테마별 색조) ════════
@@ -7526,6 +7506,182 @@
       ctx.restore();
     }
 
+    // ════════════════════════════════════════════════════════════════════
+    //  🌦️ v3.2.5 — 별빛 날씨 · 4분 시간 순환 레이어 (순수 캔버스 · 이미지 자산 0KB)
+    //   · 그리는 자리: 배경(backgrounds_4theme + 하늘 장식) 바로 위 · 캐릭터·몬스터·스킬 이펙트 '뒤'
+    //     → 시간 필터·날씨 입자는 배경에만 얹히고 스킬 이펙트·HP 바·데미지 숫자는 그대로 선명
+    //   · 스테이지 테마(숲·설원·화산·신전)에 따라 자동 전환 (던전은 S.themeOverride 테마를 따라감)
+    //   · 하루 4분(240000ms): 아침 → 낮 → 저녁 → 밤 색 필터가 smoothstep 으로 천천히 순환
+    //   · 입자 풀은 테마마다 1번만 생성(고정 길이) · 그리기 중 새 할당 0 → 2× 배속에서도 누수 0
+    //   · 절전 모드(body.ps-on · OLED #000000) / document.hidden 이면 그리기·시계 완전 정지
+    // ════════════════════════════════════════════════════════════════════
+    const WX_CYCLE_MS = 240000;
+    const WX_PHASES = ['아침', '낮', '저녁', '밤'];
+    // 시간대 색 키 [r,g,b,a] — 아침(따뜻) → 낮(맑음) → 저녁(주황) → 밤(남청). 은은한 알파라 배경만 살짝 물든다.
+    const WX_TINT = [
+      [255, 196, 128, 0.14],
+      [186, 224, 255, 0.05],
+      [255, 116, 62, 0.18],
+      [22, 32, 92, 0.26],
+    ];
+    // 테마별 날씨 — 데모(ZIP 11)보다 입자 크기·알파를 살짝 다듬어 전투 화면 위에서도 상큼하고 은은하게
+    const WX_CONF = {
+      forest:  { type: 'rain', n: 84 },   // 🌲 별빛 숲 — 가늘고 옅은 사선 빗줄기
+      snow:    { type: 'snow', n: 76 },   // ❄️ 달빛 설원 — 지름 1.5~3.2px 작고 부드러운 눈
+      volcano: { type: 'ash',  n: 60 },   // 🌋 화산 협곡 — 작고 은은한 회색 재 · 주황 불씨 (위로)
+      temple:  { type: 'dust', n: 58 },   // 🏛️ 별빛 신전 — 금·청록 별빛가루 (작은 크로스 + 도트)
+    };
+    const wxRand = mulberry32(0x57A2F5);   // 날씨 전용 RNG — 전투·이펙트 RNG(fxRand)와 분리
+    const wxPools = {};                    // { key: [particle...] } — 테마마다 1회 생성 후 재사용
+    let wxPoolAllocs = 0;
+    function wxPool(key) {
+      if (wxPools[key]) return wxPools[key];
+      const cf = WX_CONF[key] || WX_CONF.temple;
+      const arr = [];
+      for (let i = 0; i < cf.n; i++) {
+        const s = wxRand();
+        if (cf.type === 'rain') {
+          arr.push({ x: wxRand(), y: wxRand(), s: s, v: 0.55 + wxRand() * 0.5,
+            a: 0.20 + wxRand() * 0.16 });   // 알파 0.20~0.36 (데모 0.55 → 옅게)
+        } else if (cf.type === 'snow') {
+          arr.push({ x: wxRand(), y: wxRand(), s: s, v: 0.032 + wxRand() * 0.034, ph: wxRand() * TAU,
+            sw: 6 + wxRand() * 12, w: 0.45 + wxRand() * 0.5, a: 0.34 + wxRand() * 0.28 });
+        } else if (cf.type === 'ash') {
+          const ember = wxRand() < 0.26;
+          arr.push({ x: wxRand(), y: wxRand(), s: s, v: 0.024 + wxRand() * 0.03, ph: wxRand() * TAU,
+            sw: 4 + wxRand() * 8, ember: ember,
+            a: ember ? (0.32 + wxRand() * 0.2) : (0.15 + wxRand() * 0.15) });
+        } else {
+          const cross = wxRand() < 0.34;
+          arr.push({ x: wxRand(), y: wxRand(), s: s, v: 0.008 + wxRand() * 0.014, ph: wxRand() * TAU,
+            sw: 5 + wxRand() * 9, w: 0.9 + wxRand() * 0.9, cross: cross, gold: wxRand() < 0.56,
+            a: 0.42 + wxRand() * 0.34 });
+        }
+      }
+      wxPools[key] = arr; wxPoolAllocs++;
+      return arr;
+    }
+    // 시간 필터 — ms → { r, g, b, a, phase, phaseName, css }
+    function wxTint(ms) {
+      const cyc = ((ms % WX_CYCLE_MS) + WX_CYCLE_MS) % WX_CYCLE_MS;
+      const seg = (cyc / WX_CYCLE_MS) * 4;
+      const i = Math.floor(seg) % 4;
+      let t = seg - Math.floor(seg); t = t * t * (3 - 2 * t);
+      const A = WX_TINT[i], B = WX_TINT[(i + 1) % 4];
+      const r = Math.round(A[0] + (B[0] - A[0]) * t);
+      const g = Math.round(A[1] + (B[1] - A[1]) * t);
+      const b = Math.round(A[2] + (B[2] - A[2]) * t);
+      const a = +(A[3] + (B[3] - A[3]) * t).toFixed(3);
+      return { r: r, g: g, b: b, a: a, phase: i, phaseName: WX_PHASES[i],
+        css: 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')' };
+    }
+    const wxSt = { clock: 0, lastPerf: 0, overrideMs: null, enabled: true, tintOn: true, themeKey: '', type: '', count: 0,
+      drawn: 0, skippedHidden: 0, skippedSleep: 0, phase: 0, phaseName: '아침', tint: 'rgba(255,196,128,0.140)', lastDt: 0 };
+
+    function wxDrawParticles(key, ms, W_, H_) {
+      const pool = wxPool(key);
+      const cf = WX_CONF[key] || WX_CONF.temple;
+      const t = ms / 1000;
+      if (cf.type === 'rain') {
+        // 🌲 숲 — 사선 빗줄기 (1px 가늘게 · alpha 0.20~0.36 · 길이 9~18px · 데모 1.5px/0.55보다 상큼하게)
+        ctx.strokeStyle = 'rgb(178,224,255)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < pool.length; i++) {
+          const p = pool[i];
+          const x = (((p.x - t * 0.05 * p.v) % 1) + 1) % 1 * W_;
+          const y = (((p.y + t * p.v) % 1) + 1) % 1 * H_;
+          const len = 9 + p.s * 9;
+          ctx.globalAlpha = p.a;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len * 0.2, y + len); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (cf.type === 'snow') {
+        // ❄️ 설원 — 지름 1.5~3.2px(반지름 0.75~1.6) 작고 부드러운 눈 · 살랑살랑 흔들리며 아래로
+        ctx.fillStyle = 'rgb(255,255,255)';
+        for (let i = 0; i < pool.length; i++) {
+          const p = pool[i];
+          const x = p.x * W_ + Math.sin(t * (0.45 + p.w) + p.ph) * p.sw;
+          const y = (((p.y + t * p.v) % 1) + 1) % 1 * H_;
+          const r = 0.75 + p.s * 0.85;
+          ctx.globalAlpha = p.a * (0.74 + 0.26 * Math.sin(t * 1.3 + p.ph * 1.7));
+          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      } else if (cf.type === 'ash') {
+        // 🌋 화산 — 위로 떠오르는 작은 재(회색) · 불씨(주황) — 은은하게 (반지름 0.55~1.75px)
+        for (let i = 0; i < pool.length; i++) {
+          const p = pool[i];
+          const y = (((p.y - t * p.v) % 1) + 1) % 1 * H_;
+          const x = p.x * W_ + Math.sin(t * 0.6 + p.ph) * p.sw + (H_ - y) * 0.06;
+          const r = p.ember ? (0.55 + p.s * 0.9) : (0.6 + p.s * 1.1);
+          const fl = 0.62 + 0.38 * Math.sin(t * (p.ember ? 2.6 : 1.1) + p.ph * 2.1);
+          ctx.fillStyle = p.ember ? 'rgb(255,158,84)' : 'rgb(204,196,190)';
+          ctx.globalAlpha = p.a * (p.ember ? (0.6 + 0.4 * fl) : fl);
+          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        // 🏛️ 신전 — 금·청록 별빛가루 (작은 크로스 + 도트 · 반짝임)
+        for (let i = 0; i < pool.length; i++) {
+          const p = pool[i];
+          const x = p.x * W_ + Math.sin(t * 0.5 + p.ph) * p.sw;
+          const y = (((p.y - t * p.v) % 1) + 1) % 1 * H_;
+          const tw = 0.32 + 0.68 * Math.abs(Math.sin(t * p.w + p.ph));
+          const r = 1.0 + p.s * 1.4;
+          ctx.fillStyle = p.gold ? 'rgb(255,224,138)' : 'rgb(140,240,255)';
+          if (p.cross) {
+            const arm = r * 1.9;
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = 1;
+            ctx.globalAlpha = p.a * tw * 0.85;
+            ctx.beginPath();
+            ctx.moveTo(x - arm, y); ctx.lineTo(x + arm, y);
+            ctx.moveTo(x, y - arm); ctx.lineTo(x, y + arm); ctx.stroke();
+            ctx.globalAlpha = p.a * tw;
+            ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
+          } else {
+            ctx.globalAlpha = p.a * tw;
+            ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, TAU); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // 날씨 + 시간 필터 한 프레임 — render() 에서 배경·하늘 장식 바로 다음, 캐릭터·스킬 앞에 부른다
+    function drawWeather() {
+      if (!wxSt.enabled) return;                                   // 검증 훅(weatherSetEnabled) — 레이어 비교용
+      // 🌙 절전 모드(OLED #000000 오버레이) — 파티클·시계 완전 정지
+      if (typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('ps-on')) { wxSt.skippedSleep++; return; }
+      // 📱 탭 숨김 — rAF 가 멈추거나 스로틀돼도 여기서 확실히 정지
+      if (typeof document !== 'undefined' && document.hidden) { wxSt.skippedHidden++; return; }
+      const pn = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      if (wxSt.overrideMs != null) {
+        wxSt.clock = wxSt.overrideMs;                       // 검증·캡처 훅: 시계 고정
+      } else if (wxSt.lastPerf > 0) {
+        let d = pn - wxSt.lastPerf;
+        if (!(d > 0)) d = 0; else if (d > 1000) d = 1000;   // 앱 복귀 등 긴 공백은 1초로 클램프
+        wxSt.clock += d; wxSt.lastDt = d;
+      }
+      wxSt.lastPerf = pn;
+      const key = THEMES[builtTheme].key;
+      const cf = WX_CONF[key] || WX_CONF.temple;
+      const tn = wxTint(wxSt.clock);
+      ctx.save();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);   // 화면 고정 좌표 (카메라 흔들림·줌과 무관)
+      // 1) 시간 필터 — 배경 위에 은은하게 (캐릭터·스킬·HP 바·데미지 숫자는 이 뒤에 그려져 영향 없음)
+      if (wxSt.tintOn) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = tn.css;
+        ctx.fillRect(0, 0, W, H);
+      }
+      // 2) 테마 날씨 입자
+      wxDrawParticles(key, wxSt.clock, W, H);
+      ctx.restore();
+      wxSt.drawn++; wxSt.themeKey = key; wxSt.type = cf.type; wxSt.count = wxPool(key).length;
+      wxSt.phase = tn.phase; wxSt.phaseName = tn.phaseName; wxSt.tint = tn.css;
+    }
+
     function drawDynamicSky(time) {
       // 반짝이는 별
       for (const s of twinkles) {
@@ -7714,6 +7870,7 @@
 
       drawBackground(S);          // 고정 하늘 → 먼 언덕(0.18×) → 전나무(0.42×) → 안개 → 풀밭 → 풀밭 디테일(1.0×)
       drawDynamicSky(time);
+      drawWeather();              // 🌦️ v3.2.5 — 배경 바로 위 · 캐릭터·몬스터·스킬 이펙트 '뒤' (날씨 + 4분 시간 필터)
       drawSkillDim();             // 하늘 암전 — 배경 위 · 영웅·몬스터·스킬 VFX '뒤' (금빛·프리즘 색이 살아난다)
       drawSkillBack(S, time);     // 스킬 1탄 백패스 — 유성 일섬 잔상·대시 속도선 (영웅·몬스터 뒤 · 은하 쇄도 포커스 비네트)
       drawMonsters(S, time);
@@ -7770,6 +7927,21 @@
         theme: { index: builtTheme, key: THEMES[builtTheme].key, name: THEMES[builtTheme].name, label: THEMES[builtTheme].label } }; },
       syncStage: syncStage,
       themeInfo: function () { return { index: builtTheme, key: THEMES[builtTheme].key, name: THEMES[builtTheme].name, label: THEMES[builtTheme].label, accent: THEMES[builtTheme].accent, ambient: ambient.length }; },
+      // 🌦️ v3.2.5 — 날씨·시간 순환 검증/캡처 훅
+      weatherInfo: function () {
+        const key = THEMES[builtTheme].key, cf = WX_CONF[key] || WX_CONF.temple, pool = wxPool(key);
+        return { themeIndex: builtTheme, themeKey: key, type: cf.type, phase: wxSt.phase, phaseName: wxSt.phaseName, tint: wxSt.tint, clock: Math.round(wxSt.clock), cycle: WX_CYCLE_MS,
+          drawn: wxSt.drawn, skippedHidden: wxSt.skippedHidden, skippedSleep: wxSt.skippedSleep, count: pool.length, lastCount: wxSt.count, lastThemeKey: wxSt.themeKey, lastType: wxSt.type,
+          poolAllocs: wxPoolAllocs, pools: { forest: wxPools.forest ? wxPools.forest.length : 0, snow: wxPools.snow ? wxPools.snow.length : 0, volcano: wxPools.volcano ? wxPools.volcano.length : 0, temple: wxPools.temple ? wxPools.temple.length : 0 },
+          hidden: !!(typeof document !== 'undefined' && document.hidden), sleeping: !!(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('ps-on')), overrideMs: wxSt.overrideMs, enabled: wxSt.enabled,
+          inView: !!wxSt.drawn // 그려진 적 있음
+        };
+      },
+      weatherSetClock: function (ms) { wxSt.overrideMs = (ms == null ? null : Math.max(0, +ms || 0)); if (ms != null) wxSt.clock = wxSt.overrideMs; return Math.round(wxSt.clock); },
+      weatherSetEnabled: function (on) { wxSt.enabled = !!on; return wxSt.enabled; },
+      weatherSetTint: function (on) { wxSt.tintOn = !!on; return wxSt.tintOn; },
+      weatherAdvance: function (ms) { wxSt.clock += Math.max(0, +ms || 0); return Math.round(wxSt.clock); },
+      weatherRules: function () { return { cycleMs: WX_CYCLE_MS, phases: WX_PHASES.slice(), tint: WX_TINT.map(function (k) { return k.slice(); }), conf: JSON.parse(JSON.stringify(WX_CONF)) }; },
       clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
         jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; },
       // 검증용 — 지금 마지막 render 에서 실제로 그린 무기(장착 id · geo · 이미지 로드 여부)
