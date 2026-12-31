@@ -349,6 +349,7 @@
   const elLvPct = document.getElementById('lvPct');
   const elLvFill = document.getElementById('lvFill');
   const elLvUp = document.getElementById('lvUpBtn');
+  const elSpBadge = document.getElementById('spBadge');   // 🛠️ v3.1 — SP 보유 가이드 배지
   const elTabStat = document.getElementById('tabStat');
   const elSpDot = document.getElementById('spDot');
   const elEqDot = document.getElementById('eqDot');   // 🆕 v2.5 — 장비 탭 합성 가능 점 (스킬 탭 점과 대칭)
@@ -580,6 +581,9 @@
   const elSkdEquip = document.getElementById('skdEquip');
   const elSkdMerge = document.getElementById('skdMerge');
   const elSkdMergeTag = document.getElementById('skdMergeTag');
+  const elSkdEnhance = document.getElementById('skdEnhance');
+  const elSkdEnhTag = document.getElementById('skdEnhTag');
+  const elSkAwakeBtn = document.getElementById('skAwakeBtn');
   const elSkdClose = document.getElementById('skdClose');
   const S10 = window.V2Skills10;
   // ══════════════ ☀️🌙⭐ 3원소 상성 (PREVIEW 2026-12-25 · ZIP(12) 실제 도트) ══════════════
@@ -633,7 +637,7 @@
     for (let i = 0; i < 6; i++) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'skill'; btn.dataset.slot = String(i);
-      btn.innerHTML = '<canvas class="sk-ico" width="64" height="64" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden>';
+      btn.innerHTML = '<canvas class="sk-ico" width="64" height="64" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-name" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden>';
       // 탭 = 스킬 발동(그대로) · 꾹 누르기(460ms) = 스킬 상세 팝업
       btn.addEventListener('pointerdown', function (ev) {
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -660,7 +664,7 @@
         onSkillSlotClick(i);
       });
       elSkillSlots.appendChild(btn);
-      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), id: undefined, sig: '' });
+      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), name: btn.querySelector('.sk-name'), pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), id: undefined, sig: '' });
     }
   }
   function onSkillSlotClick(i) {
@@ -697,7 +701,11 @@
     // 스킬 탭 17종(4열 × 4줄 + 1) — 카드 전체가 한 화면에 들어오도록 패널을 올린다 (화면 위 30% 는 전장으로 남김)
     if (document.body.dataset.tab === 'skill') {
       const needS = skPanelNeedHeight();
-      if (needS > 0) top = Math.min(top, Math.max(Math.round(window.innerHeight * 0.30), window.innerHeight - needS));
+      if (needS > 0) {
+        // 🛠️ v3.1 — 스킬 탭이 패널을 위로 끌어올려 영웅·몬스터를 덮던 문제: 패널 윗변을 전장 바닥선(기본 top = groundY+18) 아래로만 둔다
+        const floorSkill = Math.round((L && L.groundY ? L.groundY : Math.round(window.innerHeight * 0.622) - 46) + PANEL_GRASS_GAP);
+        top = Math.min(top, Math.max(Math.round(window.innerHeight - needS), floorSkill));
+      }
     }
     if (barOn) { elSkillBar.style.top = top + 'px'; top += barH; }   // 바 = [최상단, 최상단+barH] · 패널 top = 최상단+barH (바 아랫변에 딱 붙음)
     elShop.style.top = top + 'px';
@@ -1404,14 +1412,26 @@
     if (hudCache.lv !== lvSig) {
       hudCache.lv = lvSig;
       if (elLvNum) elLvNum.textContent = 'Lv.' + S.level;
-      if (elLvPct) elLvPct.textContent = expPct.toFixed(1) + '%';
-      if (elLvFill) elLvFill.style.width = expPct.toFixed(1) + '%';
+      // 🛠️ v3.1 — EXP 가 필요치를 넘으면 '100.0%' 로 고정돼 레벨업 안내가 없던 문제: '레벨업 가능!' + 초과분 표시
+      const lvReadyNow = S.exp >= needExp;
+      const overN = lvReadyNow ? Math.floor(S.exp / needExp) : 0;
+      if (elLvPct) { elLvPct.textContent = lvReadyNow ? ('레벨업 가능!' + (overN > 1 ? ' ×' + overN : '')) : expPct.toFixed(1) + '%'; elLvPct.classList.toggle('ready', lvReadyNow); }
+      if (elLvFill) { elLvFill.style.width = expPct.toFixed(1) + '%'; elLvFill.classList.toggle('ready', lvReadyNow); }
       if (elLvUp) {
         const ready = S.exp >= needExp;
         elLvUp.classList.toggle('ready', ready);
         elLvUp.setAttribute('aria-disabled', ready ? 'false' : 'true');
         elLvUp.setAttribute('aria-label', '레벨 업 · Lv.' + S.level + ' → Lv.' + (S.level + 1) + (ready ? '' : ' · 경험치 부족'));
       }
+    }
+
+    // 🛠️ v3.1 — SP 보유 가이드 배지 (SP 가 남아 있으면 LEVEL UP! 옆에 'SP N' 배지 · 레벨업 가능하면 맥동)
+    if (elSpBadge) {
+      const spN = S.sp | 0;
+      const spTxt = 'SP ' + spN;
+      if (elSpBadge.textContent !== spTxt) elSpBadge.textContent = spTxt;
+      elSpBadge.hidden = !(spN > 0);
+      elSpBadge.classList.toggle('pulse', spN > 0 && S.exp >= needExp);
     }
 
     // ── 강화 행 (슬레이어 키우기식) — 공격력 · 치명타 공격력 · 치명타 확률 · 성운의 일격 · 성운의 일격 확률 ──
@@ -1689,6 +1709,7 @@
         sl.btn.style.setProperty('--tc', it ? S10.gradeInfo(it.grade).col : '#8f92cc');
         sl.btn.style.setProperty('--tg', it ? S10.gradeInfo(it.grade).glow : 'transparent');
         if (sl.rank) sl.rank.textContent = it ? String(it.grade) : '';
+        if (sl.name) sl.name.textContent = it ? it.familyName : '';   // 🛠️ v3.1 — 스킬 아이콘 아래 이름 표시
         sl.btn.classList.toggle('empty', !it);
         sl.btn.classList.toggle('passive-slot', !!(it && (it.role === 'buff' || it.role === 'passive')));
         if (sl.pass) sl.pass.textContent = it ? (it.role === 'buff' ? '∞' : (it.role === 'passive' ? '✦' : (it.role === 'special' ? '⏳' : ''))) : '';
@@ -1779,10 +1800,16 @@
     }
     if (elSkPre) for (let i = 0; i < 3; i++) { if (elSkPre[i]) elSkPre[i].addEventListener('click', function () { onPresetClick(i); }); }
   }
-  // 합성 가능한 중복 id — 상위 등급이 존재하는 계열만 (신규 7종 고정 등급은 합성 대상 아님 · nextId null)
+  // 🔄 v3.0 합성 가능한 중복 id — 일반~전설(1~4등급) 중복 5장이면 다음 등급 '전체 풀 무작위 1장' 합성 가능
+  //   · 신화(5)→성좌(6) 는 각성 전용이라 절대 합성하지 않는다 (성좌는 어떤 합성으로도 나오지 않음)
   function skillMergeId(fam) {
-    for (let g = 1; g <= 5; g++) { const mid = fam + '_' + g; if ((S.skills.owned[mid] | 0) >= S10.MERGE_NEED && S10.nextId(mid)) return mid; }
+    for (let g = 1; g <= 4; g++) { const mid = fam + '_' + g; if ((S.skills.owned[mid] | 0) >= S10.MERGE_NEED && S10.canMergeGrade(g)) return mid; }
     return null;
+  }
+  // 이 계열에 합성은 막혔지만 신화 중복 5장이 모여 '각성 전용' 안내를 띄워야 하는지
+  function skillMythBlocked(fam) {
+    const mid = fam + '_5';
+    return (S.skills.owned[mid] | 0) >= S10.MERGE_NEED && !skillMergeId(fam);
   }
   // 카드·검증 공용 한 줄 효과 요약 — 실제 전투 수식(V2Skills10 · engine/combat.js)과 1:1
   function skillEffText(it, id, lv) {
@@ -1816,7 +1843,7 @@
       const it = best ? S10.byId(best) : null;
       const eq = !!slotIdOfFamily(c.fam);
       const n = best ? (sk.owned[best] | 0) : 0;
-      const lv = best ? (sk.lv[best] | 1) : 1;
+      const lv = best ? ((sk.lv[best] | 0) || 1) : 1;
       const mergeId = skillMergeId(c.fam);
       if (mergeId) mergeReady = true;
       const g = it ? it.grade : 1, gi = S10.gradeInfo(g);
@@ -1863,6 +1890,7 @@
     refreshSummonCards();
     refreshSummonLv();
     paintSwapTargets();
+    if (awk.on) renderAwake();
   }
   // ───────── 🔄✨ 스킬 6슬롯 선택 교체 UX (PREVIEW 2026-12-25) ─────────
   //  · 빈 슬롯(<6): 상세 [장착하기] → 기존처럼 첫 빈 슬롯에 즉시 장착 (onSkdEquip 그대로)
@@ -2001,8 +2029,9 @@
     const id = c && c.mergeId;
     if (!id) {
       Sound.deny(); denyEl(c && c.cell);
-      showShopToast('같은 스킬 중복 5장이 모여야 합성할 수 있어요');
-      return { ok: false, reason: 'count' };
+      if (skillMythBlocked(famId)) showShopToast('신화 → 성좌는 합성 불가 · 🔮 각성 전용이에요 (장비 제물 필요)');
+      else showShopToast('같은 스킬 중복 5장이 모여야 합성할 수 있어요');
+      return { ok: false, reason: skillMythBlocked(famId) ? 'awaken_only' : 'count' };
     }
     const it = S10.byId(id);
     const r = combat.mergeSkill(id);
@@ -2010,10 +2039,10 @@
       const to = S10.byId(r.to);
       Sound.summon(r.grade); popEl(c && c.cell);
       saveSkills(); refreshHud(); refreshSkillGrid();
-      showShopToast('합성 성공! ' + it.familyName + ' ' + it.gradeName + ' 중복 5장 → ' + to.fullName + (r.equipped ? ' · 장착 진화!' : ''));
+      showShopToast('합성 성공! ' + it.familyName + ' ' + it.gradeName + ' 5장 → ' + to.fullName + ' (상위 등급 랜덤!)' + (r.equipped ? ' · 장착 교체' : ''));
     } else {
       Sound.deny(); denyEl(c && c.cell);
-      showShopToast(r.reason === 'max' ? '성좌는 최고 등급이에요 · 더 합성할 수 없어요' : '같은 스킬 중복 5장이 모여야 합성할 수 있어요');
+      showShopToast(r.reason === 'awaken_only' ? '신화 → 성좌는 합성 불가 · 🔮 각성 전용이에요' : '같은 스킬 중복 5장이 모여야 합성할 수 있어요');
     }
     return r;
   }
@@ -2081,11 +2110,11 @@
       h += '<div class="skb-grp" style="--gc:' + gb.col + ';--gg:' + gb.glow + '"><div class="skb-gh"><i style="color:' + ga.col + '">' + ga.name + '</i> → <b style="color:' + gb.col + '">' + gb.name + '</b></div><ul>';
       groups[g].forEach(function (x) {
         const fromIt = S10.byId(x.from), toIt = S10.byId(x.to);
-        h += '<li><span>' + fromIt.familyName + ' ×' + x.n + '</span><em>' + fromIt.gradeName + ' → ' + toIt.gradeName + (x.lvMax > 1 ? ' Lv.' + x.lvMax : '') + (x.eq ? ' · 장착 진화!' : '') + (x.isNew ? ' · NEW' : '') + '</em></li>';
+        h += '<li><span>' + fromIt.familyName + ' ×' + x.n + '</span><em>' + fromIt.gradeName + ' → ' + toIt.familyName + ' ' + toIt.gradeName + (x.lvMax > 1 ? ' Lv.' + x.lvMax : '') + (x.eq ? ' · 장착 교체' : '') + (x.isNew ? ' · NEW' : '') + '</em></li>';
       });
       h += '</ul></div>';
     });
-    h += '<div class="skb-note">같은 스킬 중복 5장 → 다음 등급 1장 · 성좌 등급과 신규 고정 등급(태양의 창·월식 참격·유성우·불굴의 보호막·달의 약화·별빛 흡혈·성광 돌진)은 합성 대상에서 제외 · 장착 중인 스킬은 새 등급으로 자동 진화했어요</div>';
+    h += '<div class="skb-note">🔄 v3.0 랜덤 합성 — 같은 스킬 중복 5장 → <b>다음 등급 전체 풀에서 100% 균등 무작위 1장</b> (계열 고정 아님 · 신규 7종 포함) · 신화(5) → 성좌(6) 는 <b>각성 전용</b>이라 합성에서 제외 · 5장을 다 쓴 장착 스킬은 새 카드로 이어져요</div>';
     h += '<div class="skb-foot"><button class="ads-close-btn skb-ok" id="skbOk" type="button">확인</button></div>';
     elSkbBody.innerHTML = h;
     if (elSkbSub) elSkbSub.textContent = '총 ' + r.count + '회 합성 완료 · 장착 스킬도 자동 진화';
@@ -2165,8 +2194,8 @@
     if (it.targetKind === 'max') {
       if (it.family === 'meteor') return '파동 1회에 앞줄 최대 ' + it.maxTargets + '마리를 꿰뚫어요 (총 ' + it.hits + '파동).';
       if (it.family === 'crescent') return '파동 1회에 앞줄 최대 ' + it.maxTargets + '마리를 베어요 (총 ' + it.hits + '파동).';
-      if (it.family === 'judgement') return '착탄 지점 ±46px 안 최대 ' + it.maxTargets + '마리를 내리쳐요 (총 ' + it.hits + '파동).';
-      if (it.family === 'explosion') return '폭발 지점 ±80px 안 최대 ' + it.maxTargets + '마리를 쓸어요 (총 ' + it.hits + '파동).';
+      if (it.family === 'judgement') return '착탄 지점 ±' + (46 + 5 * (it.grade - 1)) + 'px 안 최대 ' + it.maxTargets + '마리를 내리쳐요 (총 ' + it.hits + '파동 · 등급 비례 거대 대검).';
+      if (it.family === 'explosion') return '폭발 지점 ±' + (80 + 6 * (it.grade - 1)) + 'px 안 최대 ' + it.maxTargets + '마리를 쓸어요 (총 ' + it.hits + '파동).';
       if (it.family === 'sun_spear') return '직선 위 앞줄 최대 ' + it.maxTargets + '마리를 꿰뚫고, 맞은 적에게 4초 화상을 남겨요.';
       if (it.family === 'eclipse_slash') return '앞쪽 최대 ' + it.maxTargets + '마리를 회전 베기로 벤 뒤 3.5초 동안 받는 피해 증가를 걸어요.';
       if (it.family === 'meteor_shower') return '화면 위 최대 ' + it.maxTargets + '마리에게 유성 4파동이 내리꽂혀요.';
@@ -2189,7 +2218,7 @@
     if (!it) {
       return { fam: fam, it: null, gi: D.gradeInfo(1), id: null, locked: true, owned: 0, lv: 1, eqSlot: -1, equipped: false, elem: fam.elem || null,
         tiles: [], formula: '', formulaCls: '', desc: ((fam.desc || '') + ' ' + skdTargetLine(D.byId(famId + '_1'))).trim(), nextCap: '', nextVal: '', nextMax: false, foot: '',
-        mergeId: null, mergeTag: fam.fixedGrade ? '고정 등급' : '0/5', mergeOff: true };
+        mergeId: null, mergeTag: fam.fixedGrade ? '고정 등급' : '0/5', mergeOff: true, enhNeed: null, enhCan: false, enhTag: '0/1', enhOff: true, awakeOk: false };
     }
     const lv = Math.max(1, Math.min(D.LV_MAX, (sk.lv[id] | 0) || 1));
     const gi = D.gradeInfo(it.grade);
@@ -2236,7 +2265,7 @@
         const nid = D.nextId(id);
         if (nid) {
           const nit = D.byId(nid), b = skdDmg(nit, 1);
-          nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)';
+          nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)';
           nextVal = '타당 ' + skdPct(d.per) + ' → ' + skdPct(b.per) + ' · 총 ' + skdPct(d.total) + ' → ' + skdPct(b.total);
           if (nit.hits !== it.hits) nextVal += ' · ' + it.hits + '타 → ' + nit.hits + '타';
           if (nit.cd !== it.cd) nextVal += ' · 쿨 ' + it.cd.toFixed(1) + 's → ' + nit.cd.toFixed(1) + 's';
@@ -2255,7 +2284,7 @@
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '보호막 ' + D.pctText(p) + '% → ' + D.pctText(pn) + '% · 받는 피해 −' + D.pctText(drv) + '% → −' + D.pctText(drn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '보호막 ' + D.pctText(p) + '% → ' + D.pctText(D.pct(nid, 1)) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '보호막 ' + D.pctText(p) + '% → ' + D.pctText(D.pct(nid, 1)) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 최고 등급이에요'; nextMax = true; }
       }
     } else if (role === 'buff') {
@@ -2273,7 +2302,7 @@
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = statTag + ' +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = statTag + ' +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = statTag + ' +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · 성좌 최고 등급이에요'; nextMax = true; }
       }
     } else if (role === 'passive' && it.stat === 'LIFESTEAL') {   // ⑯ 별빛 흡혈 — 타격 시 최대 HP 비례 회복
@@ -2288,7 +2317,7 @@
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '회복량 ' + D.pctText(p) + '% → ' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '회복량 ' + D.pctText(p) + '% → ' + D.pctText(D.pct(nid, 1)) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '회복량 ' + D.pctText(p) + '% → ' + D.pctText(D.pct(nid, 1)) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 최고 등급이에요'; nextMax = true; }
       }
     } else if (role === 'passive') {
@@ -2304,7 +2333,7 @@
         if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '치명타 공격력 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '% (×' + (1 + pn / 100).toFixed(2) + ')'; }
         else {
           const nid = D.nextId(id);
-          if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '치명타 공격력 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
+          if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '치명타 공격력 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
           else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · 성좌 최고 등급이에요'; nextMax = true; }
         }
       } else {
@@ -2318,7 +2347,7 @@
         if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '골드·경험치 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
         else {
           const nid = D.nextId(id);
-          if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '골드·경험치 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
+          if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '골드·경험치 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
           else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · 성좌 최고 등급이에요'; nextMax = true; }
         }
       }
@@ -2334,7 +2363,7 @@
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '받는 피해 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '받는 피해 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '받는 피해 +' + D.pctText(p) + '% → +' + D.pctText(D.pct(nid, 1)) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 최고 등급이에요'; nextMax = true; }
       }
     } else {   // special — 시간 왜곡 (데미지 없음 · 다른 장착 스킬 쿨타임 즉시 감소)
@@ -2351,20 +2380,26 @@
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '합성 진화 · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(Math.min(95, D.pct(nid, 1))) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(Math.min(95, D.pct(nid, 1))) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · 성좌 최고 등급이에요'; nextMax = true; }
       }
     }
 
-    // 강화(합성) — 같은 스킬 중복 5장 → 다음 등급 1장 (기존 onSkillMerge 와 같은 규칙: 가장 낮은 등급부터)
-    //  · 신규 7종은 고정 등급(상위 등급 없음 · nextId null) → 합성 대신 중복 획득 = Lv +1 (최대 10) 로만 성장
+    // 🔄 v3.0 합성 — 일반~전설 중복 5장 → 다음 등급 전체 풀 무작위 1장 · 신화(5)→성좌(6) 는 각성 전용이라 합성 불가
+    // 🌟 v3.0 강화 — 같은 스킬 중복 카드 소모 레벨업 (Lv.n→n+1 필요 카드 1·2·3·5·7·10·14·19·25 · LV_STEP +25%)
     const mergeId = skillMergeId(famId);
-    const mergeOff = !mergeId && (it.grade >= 6 || !D.nextId(id));
-    const mergeTag = mergeId ? '가능!' : (mergeOff ? (fam.fixedGrade ? '고정 등급' : '최고') : (Math.min(owned, D.MERGE_NEED) + '/' + D.MERGE_NEED));
+    const mergeOff = !mergeId && !D.canMergeGrade(it.grade);
+    const mergeTag = mergeId ? '가능!' : (it.grade >= 6 ? '최고 등급' : (!D.canMergeGrade(it.grade) ? '성좌는 각성 전용' : (Math.min(owned, D.MERGE_NEED) + '/' + D.MERGE_NEED)));
+    const enhNeed = lv < D.LV_MAX ? D.enhNeed(lv) : null;
+    const enhHave = Math.max(0, owned - 1);   // 기본 카드 1장은 남기고 중복 카드만 소모
+    const enhCan = enhNeed != null && enhHave >= enhNeed;
+    const enhTag = lv >= D.LV_MAX ? 'MAX' : (enhCan ? '가능! ×' + enhNeed : enhHave + '/' + enhNeed);
+    const enhOff = lv >= D.LV_MAX || !enhCan;
+    const awakeOk = it.grade === 4 || it.grade === 5;
 
     return { fam: fam, it: it, gi: gi, id: id, locked: false, owned: owned, lv: lv, eqSlot: eqSlot, equipped: eqSlot >= 0, elem: it.elem || fam.elem || null,
       tiles: tiles, formula: formula, formulaCls: formulaCls, desc: ((it.desc || fam.desc || '') + ' ' + skdTargetLine(it)).trim(), nextCap: nextCap, nextVal: nextVal, nextMax: nextMax, foot: foot,
-      mergeId: mergeId, mergeTag: mergeTag, mergeOff: mergeOff };
+      mergeId: mergeId, mergeTag: mergeTag, mergeOff: mergeOff, enhNeed: enhNeed, enhCan: enhCan, enhTag: enhTag, enhOff: enhOff, awakeOk: awakeOk };
   }
 
   // ☀️🌙⭐ 스킬 상세 팝업 속성 1줄 — [아이콘] ☀️ 태양 · 유리: 🌙 달 +30% · 불리: ⭐ 별 −15%
@@ -2433,6 +2468,7 @@
     if (m.locked) {
       elSkdEquip.textContent = '미보유'; elSkdEquip.disabled = true; elSkdEquip.className = 'skd-btn equip on'; elSkdEquip.setAttribute('aria-pressed', 'false');
       elSkdMerge.className = 'skd-btn merge off'; elSkdMerge.disabled = true; elSkdMergeTag.textContent = '0/' + S10.MERGE_NEED;
+      if (elSkdEnhance) { elSkdEnhance.className = 'skd-btn enhance off'; elSkdEnhance.disabled = true; if (elSkdEnhTag) elSkdEnhTag.textContent = '0/1'; }
     } else {
       elSkdEquip.disabled = false;
       elSkdEquip.className = 'skd-btn equip' + (m.equipped ? ' on' : '');
@@ -2442,7 +2478,13 @@
       elSkdMerge.className = 'skd-btn merge' + (m.mergeId ? ' can' : (m.mergeOff ? ' off' : ''));
       elSkdMerge.disabled = !!m.mergeOff;
       elSkdMergeTag.textContent = m.mergeTag;
-      elSkdMerge.setAttribute('aria-label', m.mergeId ? (it.familyName + ' 강화(합성) 가능') : (it.familyName + ' 강화(합성)'));
+      elSkdMerge.setAttribute('aria-label', m.mergeId ? (it.familyName + ' 합성 가능 · 중복 5장으로 상위 등급 랜덤 1장') : (it.familyName + ' 합성'));
+      if (elSkdEnhance) {
+        elSkdEnhance.className = 'skd-btn enhance' + (m.enhCan ? ' can' : (m.enhOff ? ' off' : ''));
+        elSkdEnhance.disabled = !!m.enhOff;
+        if (elSkdEnhTag) elSkdEnhTag.textContent = m.enhTag;
+        elSkdEnhance.setAttribute('aria-label', m.enhCan ? (it.familyName + ' 강화 가능 · 같은 스킬 카드 ' + m.enhNeed + '장 소모 Lv.' + (m.lv + 1)) : (it.familyName + ' 강화'));
+      }
     }
   }
 
@@ -2454,7 +2496,8 @@
     if (!(top > 80)) top = Math.round(H * 0.64);
     const gap = 8;
     elSkd.style.setProperty('--skd-bottom', Math.max(6, H - top + gap) + 'px');
-    elSkd.style.setProperty('--skd-maxh', Math.max(220, top - gap - 6) + 'px');
+    // v3.0: 하단 패널이 올라온 짧은 화면(예: 378×608)에서도 카드가 화면 위로 잘리지 않게 가용 높이에 맞춘다
+    elSkd.style.setProperty('--skd-maxh', Math.max(150, Math.min(H - 16, top - gap - 8)) + 'px');
   }
 
   function refreshSkillDetail() {
@@ -2527,8 +2570,9 @@
     const id = c && c.mergeId;
     if (!id) {
       Sound.deny(); denyEl(elSkdMerge);
-      showShopToast('같은 스킬 중복 5장이 모여야 합성할 수 있어요');
-      return { ok: false, reason: 'count' };
+      if (skillMythBlocked(famId)) showShopToast('신화 → 성좌는 합성 불가 · 🔮 각성 전용이에요 (장비 제물 필요)');
+      else showShopToast('같은 스킬 중복 5장이 모여야 합성할 수 있어요');
+      return { ok: false, reason: skillMythBlocked(famId) ? 'awaken_only' : 'count' };
     }
     const it = S10.byId(id);
     const r = combat.mergeSkill(id);
@@ -2536,15 +2580,250 @@
       const to = S10.byId(r.to);
       Sound.synth(); popEl(elSkdCard);
       saveSkills(); refreshHud(); refreshSkillGrid();
-      showShopToast('합성 성공! ' + it.familyName + ' ' + it.gradeName + ' 중복 5장 → ' + to.fullName + (r.equipped ? ' · 장착 진화!' : ''));
+      showShopToast('합성 성공! ' + it.familyName + ' ' + it.gradeName + ' 5장 → ' + to.fullName + ' (상위 등급 랜덤!)' + (r.equipped ? ' · 장착 교체' : ''));
       refreshSkillDetail();
       if (elSkdCard) { elSkdCard.classList.remove('pop-ico'); void elSkdCard.offsetWidth; elSkdCard.classList.add('pop-ico'); }
     } else {
       Sound.deny(); denyEl(elSkdMerge);
-      showShopToast(r.reason === 'max' ? '성좌는 최고 등급이에요 · 더 합성할 수 없어요' : '같은 스킬 중복 5장이 모여야 합성할 수 있어요');
+      showShopToast(r.reason === 'awaken_only' ? '신화 → 성좌는 합성 불가 · 🔮 각성 전용이에요' : '같은 스킬 중복 5장이 모여야 합성할 수 있어요');
     }
     return r;
   }
+
+  // 🌟 v3.0 [강화] — 같은 스킬 중복 카드를 소모해 Lv +1 (요구 카드 1·2·3·5·7·10·14·19·25 · 레벨당 ×+25%)
+  function onSkdEnhance() {
+    if (!skd.open || !skd.fam) return { ok: false };
+    const m = buildSkillDetail(skd.fam);
+    if (!m || !m.id) { Sound.deny(); return { ok: false, reason: 'locked' }; }
+    const id = m.id;
+    const r = combat.enhanceSkill(id);
+    if (r.ok) {
+      Sound.upgrade(); popEl(elSkdEnhance); popEl(elSkdCard);
+      saveSkills(); refreshHud(); refreshSkillGrid();
+      showShopToast('강화 성공! ' + S10.byId(id).familyName + ' Lv.' + r.from + ' → Lv.' + r.to + ' (×' + r.lvMul.toFixed(2) + ' · 카드 ' + r.spent + '장 소모)');
+      refreshSkillDetail();
+      if (elSkdCard) { elSkdCard.classList.remove('pop-ico'); void elSkdCard.offsetWidth; elSkdCard.classList.add('pop-ico'); }
+    } else {
+      Sound.deny(); denyEl(elSkdEnhance);
+      if (r.reason === 'cards') showShopToast('같은 스킬 중복 카드가 부족해요 · ' + r.have + '/' + r.need + '장 (기본 카드 1장은 보존)');
+      else if (r.reason === 'max') showShopToast('최고 레벨(Lv.' + S10.LV_MAX + ') 이에요');
+      refreshSkillDetail();
+    }
+    return r;
+  }
+
+  // ══════════ 🔮 v3.0 스킬 각성 (장비 제물 — 성좌 유일 루트) ══════════
+  //  · 스킬 탭 상단 [🔮 각성] → #skAwake 패널 (스킬 그리드 대체 · 4열 카드 그대로)
+  //  · 신화 각성: 전설 스킬 1장 + 신화 장비 1개 + ✨ 100,000 → 같은 계열 신화 100% 확정
+  //  · 성좌 각성: 신화 스킬 1장 + 성좌 장비 1개(또는 신화 장비 2개) + ✨ 500,000 → 같은 계열 성좌 100% 확정
+  //  · 장착 장비 · 🔒 잠금 장비는 항상 제외 · 2단계 확인 모달(#awakeModal)에서 제물 장비·획득 스킬 이름을 정확히 명시
+  const elSkAwake = document.getElementById('skAwake');
+  const elAwakeModal = document.getElementById('awakeModal');
+  const elAwakeCard = document.getElementById('awakeCard');
+  const awk = { on: false, target: null, picked: [], step: 0, conf: null };
+
+  function awkEscape(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // innerHTML 로 만든 <img> 는 pack shim(src 세터)을 거치지 않으므로 data-src → src 속성 대입으로 data URL 치환을 태운다
+  function awkFixImgs(root) { if (!root) return; const ims = root.querySelectorAll('img[data-src]'); for (let i = 0; i < ims.length; i++) { const v = ims[i].getAttribute('data-src'); if (v) ims[i].src = v; } }
+  function awkFindTarget(info, id) { for (let i = 0; i < info.targets.length; i++) if (info.targets[i].id === id) return info.targets[i]; return null; }
+  function awkTargetOf(info) { return awk.target ? awkFindTarget(info, awk.target) : null; }
+  // 현재 고른 대상·제물이 각성 조건을 만족하는지 — 렌더·확인 모달·실행 전 모두 이 함수 하나로 판정
+  function awkValidate(info, t, picked) {
+    if (!t) return { ok: false, reason: 'no_target', gearOk: false, dustOk: false, dust: 0, have: info.dust, rows: [] };
+    const rows = [];
+    let bad = false;
+    for (let i = 0; i < picked.length; i++) { const g = info.gear.find(function (x) { return x.id === picked[i]; }); if (!g || g.protected) bad = true; else rows.push(g); }
+    let gearOk = false, needText = '';
+    if (t.kind === 'myth') {
+      gearOk = !bad && rows.length === 1 && rows[0].grade === 4;
+      needText = '신화 장비 1개';
+    } else {
+      const hasConst = rows.some(function (g) { return g.grade === 5; });
+      if (hasConst) { gearOk = !bad && rows.length === 1 && rows[0].grade === 5; }
+      else gearOk = !bad && rows.length === 2 && rows.every(function (g) { return g.grade === 4; });
+      needText = '성좌 장비 1개 또는 신화 장비 2개';
+    }
+    const dustOk = info.dust >= t.dust;
+    return { ok: gearOk && dustOk, reason: !gearOk ? 'gear' : (!dustOk ? 'dust' : ''), gearOk: gearOk, dustOk: dustOk, dust: t.dust, have: info.dust, rows: rows, needText: needText };
+  }
+  function setAwakePanel(on) {
+    awk.on = !!on;
+    if (awk.on && swap.on) exitSwapMode('awake');
+    if (elSkBody) elSkBody.classList.toggle('awake-on', awk.on);
+    if (elSkAwake) elSkAwake.hidden = !awk.on;
+    if (elSkAwakeBtn) { elSkAwakeBtn.classList.toggle('on', awk.on); elSkAwakeBtn.setAttribute('aria-pressed', awk.on ? 'true' : 'false'); elSkAwakeBtn.textContent = awk.on ? '🔮 각성 ✓' : '🔮 각성'; }
+    if (awk.on) { Sound.ui(); renderAwake(); }
+    return awk.on;
+  }
+  function awkRowHtml(g, t, pickedSet) {
+    const allowed = !t ? false : (t.kind === 'myth' ? g.grade === 4 : (g.grade === 4 || g.grade === 5));
+    const on = pickedSet[g.id] && allowed && !g.protected;
+    const cls = 'awk-gear' + (on ? ' on' : '') + (g.protected ? ' prot' : '') + (allowed ? '' : ' dim');
+    const tag = g.equipped ? '<i class="awk-tag eq">장착중</i>' : (g.locked ? '<i class="awk-tag lk">🔒 잠금</i>' : '');
+    const lockBtn = g.equipped ? '' : ('<button type="button" class="awk-lock' + (g.locked ? ' on' : '') + '" data-awk-lock="' + g.id + '" aria-label="' + awkEscape(g.full) + (g.locked ? ' 잠금 해제' : ' 잠금') + '">' + (g.locked ? '🔓' : '🔒') + '</button>');
+    const img = g.img ? ('<img class="awk-gimg" data-src="' + g.img + '" alt="" draggable="false">') : '<span class="awk-gimg ph" aria-hidden="true">✦</span>';
+    return '<div class="' + cls + '" data-awk-gear="' + g.id + '" role="button" aria-pressed="' + (on ? 'true' : 'false') + '" data-grade="' + (g.grade + 1) + '" style="--tc:' + g.col + ';--tg:' + g.glow + '">' +
+      img + '<span class="awk-gmain"><b>' + awkEscape(g.name) + '</b><em>' + g.gradeName + ' ' + g.sub + ' · ' + g.catName + ' ×' + g.owned + '</em></span>' + tag + lockBtn + '</div>';
+  }
+  function renderAwake() {
+    if (!elSkAwake || !awk.on || !S10) return null;
+    const info = combat.awakenInfo();
+    if (awk.target && !awkFindTarget(info, awk.target)) { awk.target = null; awk.picked = []; }
+    awk.picked = awk.picked.filter(function (id) { const g = info.gear.find(function (x) { return x.id === id; }); return !!(g && !g.protected); });
+    const t = awkTargetOf(info);
+    const pickedSet = {}; awk.picked.forEach(function (id) { pickedSet[id] = 1; });
+    const v = awkValidate(info, t, awk.picked);
+    let h = '<div class="awk-head"><b>🔮 스킬 각성</b><span>장비를 제물로 바쳐 <b>신화 · 성좌</b> 스킬을 100% 확정으로 얻어요 · 성좌는 각성 전용!</span></div>';
+    h += '<div class="awk-dust"><span>✨ 별빛 가루</span><b>' + fmtNum(info.dust) + '</b><em>신화 각성 ' + fmtNum(info.myth.dust) + ' · 성좌 각성 ' + fmtNum(info.const.dust) + '</em></div>';
+    // ① 대상 스킬
+    h += '<div class="awk-sec"><div class="awk-sec-h"><i>1</i><b>대상 스킬</b><span>전설 이상 보유 스킬 · 같은 계열 상위 등급으로 각성 (강화 Lv 유지)</span></div>';
+    if (!info.targets.length) {
+      h += '<div class="awk-empty">각성할 수 있는 <b>전설 · 신화</b> 스킬이 없어요.<br>전설 이상 스킬을 먼저 소환·합성으로 획득하세요.</div>';
+    } else {
+      h += '<div class="awk-targets" role="listbox" aria-label="각성 대상 스킬">';
+      info.targets.forEach(function (x) {
+        const sel = awk.target === x.id;
+        h += '<button type="button" class="awk-target' + (sel ? ' on' : '') + '" data-awk-target="' + x.id + '" aria-pressed="' + (sel ? 'true' : 'false') + '" data-grade="' + (x.grade + 1) + '" style="--tc:' + S10.gradeInfo(x.grade).col + ';--tg:' + S10.gradeInfo(x.grade).glow + '">' +
+          '<img data-src="' + x.icon + '" alt="" draggable="false"><span><b>' + awkEscape(x.name) + '</b><em>' + x.gradeName + ' Lv.' + x.lv + ' ×' + x.count + ' → ' + (x.kind === 'myth' ? '신화' : '성좌') + '</em></span></button>';
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+    // ② 제물 장비
+    if (t) {
+      const conf = t.kind === 'myth' ? info.myth : info.const;
+      const list = info.gear.filter(function (g) { return t.kind === 'myth' ? true : (g.grade === 4 || g.grade === 5); });
+      h += '<div class="awk-sec"><div class="awk-sec-h"><i>2</i><b>제물 장비</b><span>' + v.needText + ' · 🛡️ 장착 장비와 🔒 잠금 장비는 항상 제외</span></div>';
+      if (!list.length) h += '<div class="awk-empty">보유한 <b>신화 · 성좌</b> 장비가 없어요.<br>고급 장비를 먼저 획득하세요.</div>';
+      else {
+        h += '<div class="awk-gears" role="listbox" aria-label="각성 제물 장비 (장착·잠금 장비는 제외)">';
+        list.forEach(function (g) { h += awkRowHtml(g, t, pickedSet); });
+        h += '</div>';
+      }
+      h += '</div>';
+      // ③ 결과 미리보기 + 실행
+      const pickedNames = v.rows.map(function (g) { return g.full; });
+      h += '<div class="awk-sec awk-result"><div class="awk-sec-h"><i>3</i><b>' + conf.label + ' 결과</b><span>100% 확정</span></div>';
+      h += '<div class="awk-preview"><span class="awk-pv-from">' + awkEscape(t.fullName) + ' Lv.' + t.lv + '</span><i aria-hidden="true">→</i><span class="awk-pv-to" data-grade="' + (conf.toGrade + 1) + '">' + awkEscape(t.nextName) + ' Lv.' + t.lv + '</span></div>';
+      h += '<div class="awk-cost"><span>제물 장비 <b>' + (pickedNames.length ? awkEscape(pickedNames.join(' + ')) : '미선택') + '</b></span><span>✨ 별빛 가루 <b class="' + (v.dustOk ? '' : 'lack') + '">' + fmtNum(t.dust) + '</b> / 보유 ' + fmtNum(info.dust) + '</span></div>';
+      h += '<button type="button" class="awk-go" id="awkGo"' + (v.ok ? '' : ' disabled') + ' aria-disabled="' + (v.ok ? 'false' : 'true') + '">🔮 ' + conf.label + ' 진행 →</button>';
+      h += '<div class="awk-note">' + (v.ok ? '확인을 누르면 2단계 확인 모달에서 제물 장비와 획득 스킬을 정확히 보여 줘요.' : (!v.gearOk ? ('제물 장비 조건: ' + v.needText) : ('✨ 별빛 가루가 부족해요 · ' + fmtNum(t.dust - info.dust) + ' 더 필요'))) + '</div>';
+      h += '</div>';
+    }
+    elSkAwake.innerHTML = h;
+    awkFixImgs(elSkAwake);
+    elSkAwake.dataset.target = awk.target || '';
+    elSkAwake.dataset.can = v.ok ? '1' : '0';
+    return { target: awk.target, picked: awk.picked.slice(), ok: v.ok, v: v };
+  }
+  function awkPickTarget(id) {
+    awk.target = (awk.target === id) ? null : id;
+    awk.picked = [];
+    Sound.ui(); renderAwake();
+    return { target: awk.target };
+  }
+  function awkToggleGear(id) {
+    const info = combat.awakenInfo(); const t = awkTargetOf(info); if (!t) return { ok: false, reason: 'no_target' };
+    const g = info.gear.find(function (x) { return x.id === id; }); if (!g) return { ok: false, reason: 'unknown' };
+    if (g.protected) { Sound.deny(); return { ok: false, reason: g.equipped ? 'gear_equipped' : 'gear_locked', id: id }; }
+    const allowed = t.kind === 'myth' ? g.grade === 4 : (g.grade === 4 || g.grade === 5);
+    if (!allowed) { Sound.deny(); return { ok: false, reason: 'gear_grade', id: id }; }
+    const at = awk.picked.indexOf(id);
+    if (at >= 0) awk.picked.splice(at, 1);
+    else if (t.kind === 'myth') awk.picked = [id];
+    else if (g.grade === 5) awk.picked = [id];
+    else { awk.picked = awk.picked.filter(function (x) { return (info.gear.find(function (y) { return y.id === x; }) || {}).grade === 4; }); if (awk.picked.length >= 2) awk.picked.shift(); awk.picked.push(id); }
+    Sound.ui(); renderAwake();
+    return { ok: true, picked: awk.picked.slice() };
+  }
+  function awkCloseModal() {
+    if (!elAwakeModal) return false;
+    awk.step = 0; awk.conf = null;
+    elAwakeModal.classList.remove('on'); elAwakeModal.setAttribute('aria-hidden', 'true');
+    return true;
+  }
+  function paintAwakeModal() {
+    if (!elAwakeCard || !awk.conf) return false;
+    const c = awk.conf, t = c.target;
+    const conf = c.kind === 'myth' ? '신화 각성' : '성좌 각성';
+    let names = '';
+    c.gearRows.forEach(function (g) { names += '<li><b>' + awkEscape(g.full) + '</b><span>' + g.catName + ' ×' + g.owned + (g.locked ? ' · 🔒 잠금' : '') + '</span></li>'; });
+    let h = '<div class="awk-m-head"><span class="awk-m-step">' + c.step + ' / 2</span><h3 class="awk-m-title" id="awkTitle">🔮 ' + conf + (c.step === 1 ? ' · 확인' : ' · 최종 확인') + '</h3></div>';
+    h += '<div class="awk-m-body">';
+    h += '<div class="awk-m-row"><span>대상 스킬</span><b>' + awkEscape(t.fullName) + ' Lv.' + t.lv + ' → ' + awkEscape(t.nextName) + ' Lv.' + t.lv + '</b></div>';
+    h += '<div class="awk-m-row"><span>제물 장비 <em>(영구 소멸)</em></span><ul class="awk-m-gear">' + names + '</ul></div>';
+    h += '<div class="awk-m-row"><span>소모 ✨ 별빛 가루</span><b>' + fmtNum(t.dust) + ' → 잔여 ' + fmtNum(Math.max(0, c.have - t.dust)) + '</b></div>';
+    if (c.step === 1) {
+      h += '<p class="awk-m-desc">다음 단계에서 제물 장비와 획득 스킬을 한 번 더 확인합니다. 아직 아무것도 소모되지 않았어요.</p>';
+      h += '<div class="awk-m-foot"><button type="button" class="awk-m-btn cancel" id="awkCancel">취소</button><button type="button" class="awk-m-btn next" id="awkNext">다음 단계 →</button></div>';
+    } else {
+      h += '<p class="awk-m-desc warn">⚠️ 제물 장비 ' + c.gearRows.length + '개와 스킬 카드 1장이 <b>영구 소멸</b>합니다 · 되돌릴 수 없어요!</p>';
+      h += '<div class="awk-m-foot"><button type="button" class="awk-m-btn cancel" id="awkBack">← 이전</button><button type="button" class="awk-m-btn go" id="awkConfirm">각성 확정!</button></div>';
+    }
+    h += '</div>';
+    elAwakeCard.innerHTML = h;
+    return true;
+  }
+  function openAwakeConfirm() {
+    const info = combat.awakenInfo(); const t = awkTargetOf(info); const v = awkValidate(info, t, awk.picked);
+    if (!t || !v.ok) { Sound.deny(); return { ok: false, reason: v.reason || 'no_target' }; }
+    awk.conf = { target: t, kind: t.kind, gearIds: awk.picked.slice(), gearRows: v.rows.slice(), have: info.dust, step: 1 };
+    awk.step = 1;
+    paintAwakeModal();
+    if (elAwakeModal) { elAwakeModal.classList.add('on'); elAwakeModal.setAttribute('aria-hidden', 'false'); }
+    Sound.ui();
+    return { ok: true, step: 1 };
+  }
+  function awakeModalStep(n) {
+    if (!awk.conf) return false;
+    awk.conf.step = n; awk.step = n; paintAwakeModal(); Sound.ui(); return true;
+  }
+  function doAwakeConfirm() {
+    if (!awk.conf) return { ok: false, reason: 'noconf' };
+    const c = awk.conf;
+    const r = combat.awakenSkill(c.target.id, c.gearIds);
+    awkCloseModal();
+    if (r.ok) {
+      Sound.summon(r.grade); Sound.equip();
+      saveProgress(); saveEquip(); saveSkills(); refreshHud(); refreshSkillGrid();
+      awk.target = null; awk.picked = [];
+      renderAwake();
+      showShopToast('🔮 각성 성공! ' + S10.byId(r.from).fullName + ' → ' + r.toName + ' (Lv.' + r.lv + ' · 장비 ' + r.gear.length + '개 소멸)', 3200);
+    } else {
+      Sound.deny();
+      const msg = r.reason === 'dust' ? '별빛 가루가 부족해요' : r.reason === 'gear_equipped' ? '장착 중인 장비는 제물이 될 수 없어요' : r.reason === 'gear_locked' ? '잠금 장비는 제물이 될 수 없어요' : r.reason === 'gear_need' ? '제물 장비 조건이 맞지 않아요' : r.reason === 'gear_count' ? '보유 수량이 부족해요' : '각성할 수 없어요';
+      showShopToast(msg);
+      renderAwake();
+    }
+    return r;
+  }
+  if (elSkAwake) elSkAwake.addEventListener('click', function (e) {
+    const tEl = e.target.closest ? e.target.closest('[data-awk-target]') : null;
+    if (tEl) { awkPickTarget(tEl.getAttribute('data-awk-target')); return; }
+    const lEl = e.target.closest ? e.target.closest('[data-awk-lock]') : null;
+    if (lEl) {
+      e.stopPropagation();
+      const id = lEl.getAttribute('data-awk-lock');
+      const r = combat.toggleEquipLock(id);
+      if (r.ok) { saveEquip(); Sound.equip(); }
+      else Sound.deny();
+      renderAwake();
+      return;
+    }
+    const gEl = e.target.closest ? e.target.closest('[data-awk-gear]') : null;
+    if (gEl) { awkToggleGear(gEl.getAttribute('data-awk-gear')); return; }
+    const go = e.target.closest ? e.target.closest('#awkGo') : null;
+    if (go) { openAwakeConfirm(); return; }
+  });
+  if (elAwakeModal) elAwakeModal.addEventListener('click', function (e) {
+    if (e.target === elAwakeModal || (e.target && e.target.classList && e.target.classList.contains('awk-pos'))) { Sound.ui(); awkCloseModal(); return; }
+    const id = e.target && e.target.id;
+    if (id === 'awkCancel') { Sound.ui(); awkCloseModal(); }
+    else if (id === 'awkNext') awakeModalStep(2);
+    else if (id === 'awkBack') awakeModalStep(1);
+    else if (id === 'awkConfirm') doAwakeConfirm();
+  });
+  if (elSkAwakeBtn) elSkAwakeBtn.addEventListener('click', function (e) { e.stopPropagation(); setAwakePanel(!awk.on); });
 
   function doSkAuto() {
     if (swap.on) exitSwapMode('auto');
@@ -2788,7 +3067,7 @@
     try {
       localStorage.setItem(K.weapons, JSON.stringify(S.weapons));
       localStorage.setItem(K.eqWeapon, String(S.weapon));
-      localStorage.setItem(K.equip3, JSON.stringify({ enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring }));
+      localStorage.setItem(K.equip3, JSON.stringify({ enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring, lock: S.lock }));
     } catch (e) { /* 저장 실패해도 플레이는 계속 */ }
   }
   function saveSkills() {
@@ -3017,6 +3296,25 @@
       else if (nx) elSumNext.innerHTML = '다음 <b>Lv.' + (st.lv + 1) + '</b> 확정 보상 · ' + (sumPool === 'skill' ? ('스킬 ' + nx.skLabel) : ('장비 ' + nx.label));
       else elSumNext.innerHTML = '다음 <b>Lv.' + (st.lv + 1) + '</b> 까지 ' + Math.max(0, st.next - st.count).toLocaleString() + '회';
     }
+    // 🛠️ v3.1 P1 — 소환 화면 확정 보상(천장) 배너 + 상시 카운터: 'Lv.5 신화 · Lv.9 성좌 확정까지 N회'
+    if (elSumNext) {
+      let pity = document.getElementById('sumPity');
+      if (!pity) { pity = document.createElement('div'); pity.id = 'sumPity'; pity.className = 'sum-pity'; elSumNext.parentNode.insertBefore(pity, elSumNext.nextSibling); }
+      const isSk = sumPool === 'skill';
+      const ms = [[5, '신화 T1'], [9, '성좌 T2'], [10, '성좌 T3']];
+      const fmtN = function (n) { return String(Math.max(0, Math.round(n))).replace(/\B(?=(?:\d{3})+(?!\d))/g, ','); };
+      let h2 = '<div class="sp-gifts"><b>🎁 확정 보상(천장)</b> ' + ms.map(function (m) {
+        const g = SLV.giftFor(m[0]); const got = !!(SUM[sumPool].gift && SUM[sumPool].gift[m[0]]);
+        const lb = isSk ? (g ? '스킬 ' + g.skLabel : '') : (g ? '장비 ' + g.label : '');
+        return '<span class="sp-g' + (got ? ' got' : '') + '">Lv.' + m[0] + ' <i>' + lb + '</i>' + (got ? ' ✓' : '') + '</span>';
+      }).join(' · ') + '</div>';
+      const nx = ms.filter(function (m) { return st.lv < m[0]; })[0];
+      if (nx) {
+        const remain = Math.max(0, SLV.needOf(nx[0]) - st.count);
+        h2 += '<div class="sp-cnt">다음 확정 <b>Lv.' + nx[0] + ' ' + (isSk ? '신화' : '신화') + '</b> 까지 <b>' + fmtN(remain) + '회</b> 남음 <em>(누적 ' + fmtN(SLV.needOf(nx[0])) + '회)</em></div>';
+      } else h2 += '<div class="sp-cnt">🎉 모든 확정 보상 도달!</div>';
+      if (pity.getAttribute('data-sig') !== h2) { pity.innerHTML = h2; pity.setAttribute('data-sig', h2); }
+    }
     if (elSumRates) {
       const rt = sumPool === 'skill' ? S10.ratesFor(st.lv) : E3.ratesFor(st.lv);
       const G = sumPool === 'skill' ? S10.GRADES : E3.GRADES;
@@ -3028,7 +3326,7 @@
   function grantSummonGift(lv, kind) {
     const G = SLV.giftFor(lv); if (!G || !E3) return null;
     if (kind === 'skill') {
-      const skG = Math.max(1, Math.min(6, G.sk | 0));
+      const skG = Math.max(1, Math.min(5, G.sk | 0));   // v3.0: 성좌는 뽑기·보상 제외 — 각성 전용 (소환 보상 스킬은 신화 상한)
       const poolS = S10.familiesForGrade(skG);
       const fam = poolS[Math.floor(Math.random() * poolS.length) % poolS.length];
       const id = fam.id + '_' + skG;
@@ -3099,7 +3397,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2026-12-30 (v2.1 리밸런스) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2026-12-31 (v3.1) · 변경 시 공지사항 사전 안내</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -3114,20 +3412,24 @@
       const cur = T[st.lv - 1], ind = S10.individualRates(st.lv);
       h += '<div class="so-indiv"><div class="so-indiv-h"><b>' + POOL_LABEL[pool] + ' Lv.' + st.lv + ' · 스킬 1종 개별 확률</b><span>등급 확률 ÷ 등급 풀 크기 · 같은 등급 안 모든 스킬 100% 균등 추첨(가중치 없음)</span></div><ul>' +
         S10.GRADES.map(function (g, i) {
+          if (i === 5) return '<li class="so-const-out"><i style="color:' + g.col + '">' + g.name + '</i> ' + numv(cur[i]) + ' · <b>뽑기 제외 · 장비 각성 전용</b></li>';
           return '<li><i style="color:' + g.col + '">' + g.name + '</i> ' + numv(cur[i]) + ' ÷ ' + sizes[i] + '종 = <b>' + ind[i].toFixed(ind[i] >= 0.01 ? 4 : 5) + '%</b></li>';
         }).join('') + '</ul><em>유성우(신화) = ' + numv(cur[4]) + ' ÷ 11종 = <b>' + (cur[4] / 11).toFixed(5) + '%</b> · 약 ' + exact(Math.round(100 / (cur[4] / 11))) + '뽑에 1장</em></div>';
-      h += '<div class="so-note"><b>스킬</b>(17계열 · 67종) — 먼저 위 <b>스킬 전용 등급 확률표</b>로 등급을 뽑고 <b>등급별 계열 풀 균등 추첨</b> (일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11 · 성좌 10) — <b>같은 등급 안 모든 스킬 확률 100% 동일(가중치 없음)</b>. 개별 확률 = 등급 확률 ÷ 풀 크기 · 기존 10계열은 6등급 전부 등장 · 신규 7종은 영웅 3 · 전설 3 · 신화 1 로 해당 등급에만 등장: 태양의 창·월식 참격·성광 돌진 전설 / 유성우 신화 / 불굴의 보호막·달의 약화·별빛 흡혈 영웅</div>';
-      h += '<div class="so-note"><b>스킬 확률표 (v2.1)</b> — 장비 확률표와 별도: 스킬이 너무 잘 뜨지 않게 일반·희귀 비중 ↑, 영웅(~56~71%)·전설(~58~68%) 비중을 억제, 성좌는 기존과 동일 유지, 신화는 체감 보정(유성우 포함 11종 균등). Lv.1 68.00/30.26/1.50/0.18/0.05/0.01 · Lv.5 60.00/36.44/2.90/0.50/0.15/0.01 · Lv.10 48.00/46.18/4.40/1.00/0.40/0.02</div>';
+      h += '<div class="so-note so-v3-key"><b>🔮 성좌: 뽑기 제외 · 장비 각성 전용</b> — 스킬 소환 모든 Lv.에서 <b>성좌 0.00%</b> (뽑기로는 절대 나오지 않아요). 성좌 스킬은 <b>🔮 각성 탭</b>에서 신화 스킬 + 성좌 장비(또는 신화 장비 2개) + ✨ 별빛 가루로 100% 확정 각성으로만 얻을 수 있어요.</div>';
+      h += '<div class="so-note"><b>스킬</b>(17계열 · 67종) — 먼저 위 <b>스킬 전용 등급 확률표</b>로 등급을 뽑고 <b>등급별 계열 풀 균등 추첨</b> (일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11) — <b>같은 등급 안 모든 스킬 확률 100% 동일(가중치 없음)</b>. 개별 확률 = 등급 확률 ÷ 풀 크기 · 기존 10계열은 일반~신화 전 등급 등장 · 신규 7종은 영웅 3 · 전설 3 · 신화 1 로 해당 등급에만 등장: 태양의 창·월식 참격·성광 돌진 전설 / 유성우 신화 / 불굴의 보호막·달의 약화·별빛 흡혈 영웅</div>';
+      h += '<div class="so-note"><b>스킬 확률표 (v3.0 대개편)</b> — 일반·희귀는 넉넉하게, <b>영웅·전설·신화는 확실히 희귀하게</b> 조인 곡선 · <b>성좌는 모든 Lv. 0.00%</b>. Lv.1 70.00/27.65/1.90/0.37/0.08/0 · Lv.5 62.00/34.05/3.10/0.68/0.17/0 · Lv.10 52.00/41.65/4.60/1.20/0.55/0</div>';
+      h += '<div class="so-note"><b>🔄 랜덤 합성 · 🌟 카드 강화</b> — 같은 스킬 중복 5장을 합성하면 <b>다음 등급 전체 풀에서 100% 균등 무작위 1장</b>(계열 고정 아님!). <b>신화 → 성좌 합성은 불가(각성 전용)</b>. 같은 스킬 중복 카드는 [강화]로 소모해 Lv.1→10 (레벨당 ×+25% · 필요 카드 1·2·3·5·7·10·14·19·25장)</div>';
     } else {
       h += '<div class="so-note"><b>장비</b>(무기·방어구·반지 각 24종 · 72종 · 확률표는 기존 그대로) — 등급 내 <b>T1 40.00% · T2 30.00% · T3 20.00% · T4 10.00%</b> 가중 추첨. 부위마다 해당 등급 4단계 중 위 가중치로 1종 추첨하며 개별 확률 = 등급 확률 × 단계 가중치 (예: Lv.4 영웅 T4 = 4.00% × 10.00% = 0.40%)</div>';
     }
-    h += '<div class="so-note"><b>적용 기준</b> · 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음) · 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관) · 레벨업 확정 보상도 해당 풀에서 따로 받아요</div>';
+    h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.1)</b> — <b>Lv.5 도달 시 신화 T1(스킬은 신화) 1회 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 스킬 확정 보상은 그 등급 계열 중 100% 균등 무작위 지급, 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요.</div>';
     // 🎁 필드 장비 드랍 확률 — 실제 코드(CFG.FIELD_DROP.normal × paceRewardMul(stage))에서 구간별로 계산해 표기 (v2.8 · 구 고정 3.00% 표기 오류 정정)
     const FDN = (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.FIELD_DROP) || { normal: 0.03, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0] };
     const fdPct = function (st) { return (FDN.normal * window.V2Combat.paceRewardMul(st) * 100).toFixed(2) + '%'; };
     const fdRanges = '1~50층 ' + fdPct(1) + ' · 51~100층 ' + fdPct(51) + ' · 101~150층 ' + fdPct(101) + ' · 151~200층 ' + fdPct(151) + ' · 201층~ ' + fdPct(201);
     const fdGrades = FDN.grades.map(function (v) { return Math.round(v * 100) + '%'; });
-    h += '<div class="so-note"><b>🎁 필드 장비 드랍</b>: 일반몹 <b>' + fdRanges + '</b> · 보스 ' + (FDN.boss * 100).toFixed(2) + '% (스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산 — 스테이지당 기대 드랍 수는 동일 / 등급 일반 ' + fdGrades[0] + ' · 희귀 ' + fdGrades[1] + ' · 영웅 ' + fdGrades[2] + ' / 단계 T1 ' + FDN.tiers[0] + '% · T2 ' + FDN.tiers[1] + '% · T3 ' + FDN.tiers[2] + '% · T4 ' + FDN.tiers[3] + '%, 부위 균등)</div>';
+    const fdBossG = (FDN.gradesBoss || FDN.grades).map(function (v) { return Math.round(v * 100) + '%'; });
+    h += '<div class="so-note"><b>🎁 필드 장비 드랍</b>: 일반몹 <b>' + fdRanges + '</b> · 보스 ' + (FDN.boss * 100).toFixed(2) + '% (스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산 — 스테이지당 기대 드랍 수는 동일 / 등급 일반 ' + fdGrades[0] + ' · 희귀 ' + fdGrades[1] + ' · 영웅 ' + fdGrades[2] + ' / 단계 T1 ' + FDN.tiers[0] + '% · T2 ' + FDN.tiers[1] + '% · T3 ' + FDN.tiers[2] + '% · T4 ' + FDN.tiers[3] + '%, 부위 균등 · <b>v3.1</b> 일반몹은 일반/희귀만(영웅 0%)이고 영웅은 보스 드랍으로 이동 — 보스 등급 일반 ' + fdBossG[0] + ' · 희귀 ' + fdBossG[1] + ' · 영웅 ' + fdBossG[2] + ')</div>';
     h += '<div class="so-note">📺 ▶ 무료 소환: 하루 공용 <b>5회</b> (매일 자정 KST 리셋 · 무기·방어구·반지·스킬 카드 각각 0💎 1회) — 출시 전 테스트 모드이며 AdMob 광고 연동 예정입니다.</div>';
     h += '<div class="so-note">⏱ 스테이지 보스(10·20·30…층)는 <b>30.0초</b> 제한 · 시간 초과 시 그전 파밍 스테이지로 복귀 후 <b>[보스 도전]</b> 재도전 · 💀 영웅 HP 0 이면 쓰러짐 뒤 그전 스테이지 풀피 복귀</div>';
     h += '<div class="so-gift-h">🎁 소환 레벨 달성 확정 보상 <span>그 레벨을 만든 소환 종류(그 풀)로 1회 지급 · 풀마다 따로 수령 · 스킬 확정 보상도 해당 등급 계열 중 균등 무작위 지급</span></div><ul class="so-gifts">';
@@ -3630,6 +3932,17 @@
     if (c.cnt) c.cnt.textContent = owned > 0 ? ('×' + owned) : '';
     if (c.st) c.st.textContent = on ? '장착 중' : (owned > 0 ? '장착' : '미보유');
     if (c.fx) c.fx.textContent = it.statShort + ' +' + E3.numStr(efx) + '%';
+    // 🛠️ v3.1 — 장비 비교 툴팁: 같은 부위 장착 장비와의 효과 차이를 title(툴팁)·aria-label 에 표기
+    (function () {
+      const curId = eqEquippedId(it.cat), cur = curId ? E3.byId(curId) : null;
+      const curFx = cur ? E3.equipEffect(curId, E3.clampEnh(curId, S.enh[curId] | 0)) : 0;
+      const d = +(efx - curFx).toFixed(1);
+      c.cmp = { curId: curId, curFx: +curFx.toFixed(1), delta: d };
+      const cmpTxt = on ? '현재 장착 중' : ('장착 중인 ' + (cur ? cur.name : '없음') + ' ' + (cur ? ('+' + E3.numStr(curFx) + '%') : '') + ' 대비 ' + (d > 0 ? '+' : '') + E3.numStr(d) + '%' + (d > 0 ? ' ▲' : (d < 0 ? ' ▼' : ' =')));
+      c.el.title = it.full + ' · ' + it.statName + ' +' + E3.numStr(efx) + '% (장착 대비 ' + (d > 0 ? '+' : '') + E3.numStr(d) + '%)' + ' · 보유 ' + owned + '개' + (on ? ' · 장착 중' : '');
+      c.el.dataset.cmp = (d > 0 ? '+' : '') + d;
+      c.el.setAttribute('aria-description', cmpTxt);
+    })();
     c.el.setAttribute('aria-label', it.full + ' · +' + enh + '/' + cap + ' · ' + it.statName + ' ' + E3.numStr(efx) + '% · ' + (on ? '장착 중' : (owned > 0 ? '장착 가능 · ' + owned + '개' : '미보유')));
     c.el.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
@@ -4266,15 +4579,43 @@
   if (elShopAd) elShopAd.addEventListener('click', function () { onAdClick(); });
   if (elIapOk) elIapOk.addEventListener('click', function () { Sound.ui(); closeIapModal(); });
   if (elIapModal) elIapModal.addEventListener('click', function (e) { if (e.target === elIapModal) closeIapModal(); });
-  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof closeMissions === 'function') closeMissions(); } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof awkCloseModal === 'function' && awk.step) awkCloseModal(); if (typeof closeMissions === 'function') closeMissions(); } });
   // 📖✨ 스킬 상세 팝업 — 바깥 탭(딤 배경) · ✕ · 장착/해제 · 강화(합성)
   if (elSkd) elSkd.addEventListener('click', function (e) { if (e.target === elSkd || (e.target && e.target.classList && e.target.classList.contains('skd-pos'))) closeSkillDetail(); });
   if (elSkdClose) elSkdClose.addEventListener('click', function () { Sound.ui(); closeSkillDetail(); });
   if (elSkdEquip) elSkdEquip.addEventListener('click', function () { onSkdEquip(); });
+  if (elSkdEnhance) elSkdEnhance.addEventListener('click', function () { onSkdEnhance(); });
   if (elSkdMerge) elSkdMerge.addEventListener('click', function () { onSkdMerge(); });
   if (elClearSkip) elClearSkip.addEventListener('pointerdown', function (e) { e.preventDefault(); skipClearAnim(); });
   if (elEqAuto) elEqAuto.addEventListener('click', function () { doAutoEquip(); });
   if (elEqBulkSynth) elEqBulkSynth.addEventListener('click', function () { doBulkSynth(); });
+  // 🛠️ v3.1 — 여분 장비 일괄 분해: 장착 중·1개 보호(잠금 유지) · 여분(N−1)을 ✨ 별빛 가루로 (등급·단계 비례)
+  const elEqBulkDis = document.getElementById('eqBulkDis');
+  function doBulkDismantle() {
+    if (!E3) return { ok: false, reason: 'noequip' };
+    const V = [6, 15, 40, 100, 260, 600];
+    let total = 0, kinds = 0, n = 0, dust = 0;
+    ['weapon', 'armor', 'ring'].forEach(function (cat) {
+      const own = eqOwnedMap(cat), cur = eqEquippedId(cat);
+      for (const id in own) {
+        const c = own[id] | 0; if (c <= 1 || id === cur) continue;
+        const it = E3.byId(id); if (!it) continue;
+        const ex = c - 1;
+        total += V[Math.max(0, Math.min(5, it.grade | 0))] * Math.max(1, it.stage | 0) * ex;
+        own[id] = 1; kinds += 1; n += ex;
+      }
+    });
+    if (n <= 0) { Sound.deny(); showShopToast('분해할 여분 장비가 없어요 (장착·1개 보호)'); return { ok: false, reason: 'none', count: 0 }; }
+    dust = Math.round(total);
+    S.dust = Math.floor((S.dust || 0) + dust);
+    try { saveEquip(); } catch (e) { /* noop */ }
+    try { saveProgress(); } catch (e) { /* noop */ }
+    try { if (Sound.synth) Sound.synth(); } catch (e) { /* noop */ }
+    showShopToast('♻ 여분 장비 ' + n + '개 분해 · ✨ 별빛 가루 +' + fmtNum(dust) + ' (장착·1개 보호)');
+    refreshEq(); refreshHud();
+    return { ok: true, count: n, kinds: kinds, dust: dust };
+  }
+  if (elEqBulkDis) elEqBulkDis.addEventListener('click', function () { doBulkDismantle(); });
   if (elEqReveal) elEqReveal.addEventListener('click', onRevealClick);
   // ⚔️🛡️💍 장비 탭 서브탭 [무기 | 방어구 | 반지] · 상세 팝업 [강화 | 합성] · ◀ ▶ · 강화/합성/장착
   if (elEqSubWeapon) elEqSubWeapon.addEventListener('click', function () { if (eqCat !== 'weapon') { Sound.ui(); setEqCat('weapon'); } });
@@ -4525,7 +4866,7 @@
         pushKillSfx(); stageGold += e.gold || 0; stageExp += e.exp || 0; if (Missions) { Missions.track('kills', 1); if (e.boss) Missions.track('boss', 1); } saveProgress(); refreshHud();
       }
     }
-    else if (e.type === 'stageClear') { stageGold += e.gold || 0; showClearRibbon(e); showGemGain(e.gems, e.boss); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }
+    else if (e.type === 'stageClear') { stageGold += e.gold || 0; showClearRibbon(e); if (e.gems > 0) showGemGain(e.gems, e.boss); else if (e.firstClear === false) showShopToast('🔁 반복 클리어 · 다이아(💎)는 스테이지 첫 클리어 1회만 지급돼요'); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }
     else if (e.type === 'stageUp') { hideClearRibbon(); resetStageRewards(); hideGolemWarn(); showBanner('STAGE ' + e.stage); Sound.stageUp(); if (Missions) Missions.refresh(); saveProgress(); refreshHud(); if (sg.open) renderStageModal(true); }   // 🗺️ 새 최고층 도달 즉시 v2.missions.all.maxStage 반영 (이동 직전 최고 기록 유실 방지)
     else if (e.type === 'stageMove') {
       // 🗺️✨ 스테이지 이동 완료 — 배너 + 상승음 + 즉시 저장 · 최고 도달 기록(maxStage)은 절대 내려가지 않는다
@@ -4637,6 +4978,22 @@
   function onBossFail(e, kind) {
     Sound.bossTimeout();
     hideGolemWarn();
+    // 🛠️ v3.1 — 실패 한 줄 힌트 (남은 보스 HP 로 원인 추정)
+    (function () {
+      let hint = '';
+      try {
+        const b = combat.S.monsters[0], left = b && b.maxHp ? (b.hp / b.maxHp) : 0;
+        hint = kind === 'death'
+          ? '💡 힌트: 최대 체력·방어구 강화로 먼저 버텨 보세요 (보스 공격은 피할 수 없어요)'
+          : left > 0.6 ? '💡 힌트: 30초 안에 딜이 부족해요 — 스킬 강화·공격력 강화·☀️🌙⭐ 상성을 챙겨 보세요'
+          : left > 0.25 ? '💡 힌트: 거의 다 왔어요! 장비 강화나 스킬 카드 강화로 딜을 조금만 더 올려 보세요'
+          : '💡 힌트: 한 끗 차이! 공격력 +1~2 강화면 넘어갑니다';
+      } catch (err) { hint = '💡 힌트: 장비·스킬을 강화한 뒤 다시 도전해 보세요'; }
+      let el = document.getElementById('bossFailHint');
+      if (!el) { el = document.createElement('div'); el.id = 'bossFailHint'; el.className = 'boss-fail-hint'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+      el.textContent = hint; el.classList.add('on');
+      clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); }, 6000);
+    })();
     showBanner((kind === 'death' ? '💀 보스 실패! ' : '⏱ 보스 시간 초과! ') + 'STAGE ' + e.stage + ' 복귀', 'warn', 2100);
     saveProgress(); refreshHud();
     if (sg.open) renderStageModal(true);
@@ -5106,6 +5463,7 @@
 
   function showTitle() {
     titleOn = true; titleLeaving = false; uiPause = true;
+    document.body.classList.add('title-on');   // 🛠️ v3.1 — 타이틀 뒤에 초기 HUD(Lv.1 · 골드 0)가 비치던 문제 차단
     if (elTitle) { elTitle.classList.remove('leaving'); elTitle.classList.add('show'); }
     hideStoryBtn();
     refreshOfflineBadge();
@@ -5114,6 +5472,7 @@
   function hideTitleInstant() {
     if (elTitle) elTitle.classList.remove('show', 'leaving');
     titleOn = false; titleLeaving = false;
+    document.body.classList.remove('title-on');
   }
   function dismissTitleThen(cb) {
     if (!titleOn || titleLeaving) return false;
@@ -5123,6 +5482,7 @@
     setTimeout(function () {
       elTitle.classList.remove('show', 'leaving');
       titleOn = false; titleLeaving = false;
+      document.body.classList.remove('title-on');
       if (cb) cb();
     }, 460);
     return true;
@@ -7708,7 +8068,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v2.9';   // v2.9 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.1';   // v3.1 통합 대수술 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -7864,21 +8224,24 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v2.9-patch',
-    version: 'v2.9',
-    title: '✨ v2.9 절전·백업·스크롤 업데이트',
+    id: 'v3.1-patch',
+    version: 'v3.1',
+    title: '🛠️ v3.1 통합 대수술 업데이트',
     sub: '핵심 수정사항만 짧게 모았어요',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🌙', title: 'OLED 절전 모드', desc: '≡ 메뉴에서 한 번에 켜는 순검정 절전 화면 · 화면을 꺼도 사냥·보상은 그대로 · 45초마다 표시 이동으로 번인 방지 · 밀어서 잠금 해제' },
-      { icon: '⏱️', title: '절전 자동 진입 설정', desc: '설정에서 끄기 / 1분 / 3분 / 5분 선택 (기본 3분) · 터치·키 입력이 없으면 자동으로 절전 모드 진입' },
-      { icon: '💾', title: '백업·복구 강화', desc: '마지막 백업 시각 표시 · 백업 코드 복사 · 백업 파일(.json) 저장/불러오기 · 깨진 코드·다른 게임 백업 거부 · 덮어쓰기 전 현재/백업 비교 확인' },
-      { icon: '📜', title: '광고 스크롤 각각 하루 2회', desc: '골드·경험치·별빛 가루 스크롤이 공용 2회 → 스크롤마다 각각 하루 2회로 독립 충전 (1회 60분 · 최대 120분 누적)' },
-      { icon: '🛡️', title: '안전 백업 안내', desc: 'Lv.10 · STAGE 10 이상인데 7일 넘게 백업하지 않으면 설정 안에 조용히 백업을 권해 드려요' },
+      { icon: '🛠️', title: '스킬 8종 전용 모션 (ZIP3)', desc: '유성 일섬 사선 낙하 · 초승달 얇게 절단 · 별빛 심판 ↘ 대각 대검 · 성운 폭발 범위 원 수축→폭발 · 은하 소용돌이 · 태양의 창 관통 · 성광 돌진 잔상 · 월식 참격 월식 원+X자 베기 (유성우는 기존 연출 유지)' },
+      { icon: '🪄', title: '시전 예비동작 0.15초', desc: '스킬을 누르면 영웅이 검을 들어올린 뒤 0.15초 후에 이펙트가 터져요 · 평타 흰 플래시가 영웅 실루엣을 덮던 문제 제거(피격만 번쩍)' },
+      { icon: '🎨', title: '데미지 색 구분 · 도트 폰트', desc: '평타 흰색 · 치명타 노랑 · 스킬 파랑 · 제목/버튼은 오프라인 내장 도트 폰트, 본문은 읽기 쉬운 폰트 · 스킬 아이콘 아래 이름 표시' },
+      { icon: '💎', title: '경제 정상화', desc: '스테이지 클리어 다이아는 최초 클리어 1회만 · 보스 러시/광산/일일 미션 다이아 조정 · 필드 드랍 절반(일반몹은 일반/희귀만, 영웅은 보스 드랍) · 초반 강화 비용 곡선 상향' },
+      { icon: '🎁', title: '천장(확정 보상) 상시 표시', desc: '소환 화면에 Lv.5 신화 · Lv.9 성좌 · Lv.10 성좌 T3 확정 보상 배너와 남은 횟수 카운터를 항상 표시 · 확률표에 레벨별·T단계·천장 조건 전부 표기' },
+      { icon: '📊', title: '전투력(CP) · SP 안내 · EXP 표시', desc: '상단 HUD 에 내 전투력(CP) 상시 표시 · 경험치가 가득 차면 "레벨업 가능!" · SP 배지 표시 · 보스 실패 시 한 줄 힌트' },
+      { icon: '🎒', title: '장비 비교 툴팁 · 일괄 분해', desc: '장비 칸에 장착 중인 장비와의 차이를 툴팁으로 표시 · 여분 장비(장착·1개 보호)를 ✨ 별빛 가루로 일괄 분해' },
     ],
   };
+
   const elPatchModal = document.getElementById('patchModal');
   const elPkCard = document.getElementById('pkCard');
   const elPkTitle = document.getElementById('pkTitle');
@@ -10444,6 +10807,23 @@
     });
   }
 
+  // 🛠️ v3.1 — HUD 전투력(CP) 칩: 종합 능력치 팝업과 같은 식 (ATK × 기대배율 × 공속 + 최대 HP × 0.5)
+  function refreshCpChip() {
+    const elCp = document.getElementById('cpNum');
+    if (!elCp) return;
+    try {
+      const st = combat.stats();
+      const critAdd = st.crit * Math.max(0, st.critMult - 1);
+      const nebAdd = st.nebulaUnlocked ? st.nebula * Math.max(0, st.nebulaMult - st.critMult) : 0;
+      const cp = Math.round(st.atk * (1 + critAdd + nebAdd) * st.spd + st.maxHp * 0.5);
+      const txt = fmtBig(cp);
+      if (elCp.textContent !== txt) elCp.textContent = txt;
+      const pill = document.getElementById('cpPill');
+      if (pill) pill.setAttribute('aria-label', '내 전투력 ' + txt);
+    } catch (e) { /* noop */ }
+  }
+  setInterval(refreshCpChip, 800); refreshCpChip();
+
   window.__V2 = {
     combat: combat, renderer: renderer, sound: Sound,
     // 🧭 v2.5 초보자 가이드 검증 훅
@@ -10905,6 +11285,34 @@
       hideReveal: function () { revealHoldSk = false; hideSkReveal(); },
       reveal: function () { return { on: elSkReveal ? elSkReveal.classList.contains('on') : false, text: elSkReveal ? elSkReveal.innerText.replace(/\s+/g, ' ').trim() : '', ids: Array.prototype.slice.call(document.querySelectorAll('#skReveal .rv-item')).map(function (e) { return e.dataset.id; }) }; },
       setGems: function (g) { S.gems = bigN(g); saveProgress(); refreshHud(); refreshSkillGrid(); return S.gems; },
+      // 🌟 v3.0 강화 / 🔄 랜덤 합성 / 🔮 각성 / 🔒 장비 잠금 검증 훅
+      enhance: function (id) { const r = combat.enhanceSkill(id); if (r.ok) { saveSkills(); refreshHud(); refreshSkillGrid(); } return r; },
+      mergeId: function (id) { return combat.mergeSkill(id); },
+      mergePlan: function (limit) { return S10.bulkMergePlan(S.skills.owned, limit == null ? 100000 : limit); },
+      awake: {
+        state: function () {
+          const info = combat.awakenInfo(); const t = awkTargetOf(info); const v = awkValidate(info, t, awk.picked);
+          return { on: awk.on, target: awk.target, picked: awk.picked.slice(), ok: v.ok, dust: info.dust,
+            targets: info.targets, gear: info.gear, gearConst: info.gearConst, gearMyth: info.gearMyth,
+            panelHidden: elSkAwake ? !!elSkAwake.hidden : null, bodyCls: elSkBody ? elSkBody.className : null,
+            modalOn: !!(elAwakeModal && elAwakeModal.classList.contains('on')), modalStep: awk.step, modalText: elAwakeCard ? (elAwakeCard.innerText || '').replace(/\s+/g, ' ').trim() : '',
+            btnOn: elSkAwakeBtn ? elSkAwakeBtn.classList.contains('on') : null, goDisabled: (function () { const b = document.getElementById('awkGo'); return b ? !!b.disabled : null; })(),
+            html: elSkAwake ? elSkAwake.innerHTML.length : 0, docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+        },
+        open: function () { return setAwakePanel(true); },
+        close: function () { return setAwakePanel(false); },
+        pick: function (id) { return awkPickTarget(id); },
+        pickGear: function (id) { return awkToggleGear(id); },
+        lock: function (id) { const r = combat.toggleEquipLock(id); if (r.ok) saveEquip(); if (awk.on) renderAwake(); return r; },
+        confirm: function () { return openAwakeConfirm(); },
+        next: function () { return awakeModalStep(2); },
+        back: function () { return awakeModalStep(1); },
+        cancel: function () { return awkCloseModal(); },
+        run: function () { return doAwakeConfirm(); },
+        runDirect: function (skillId, gearIds) { const r = combat.awakenSkill(skillId, gearIds); if (r.ok) { saveProgress(); saveEquip(); saveSkills(); refreshHud(); refreshSkillGrid(); if (awk.on) renderAwake(); } return r; },
+      },
+      toggleLock: function (id) { const r = combat.toggleEquipLock(id); if (r.ok) { saveEquip(); if (awk.on) renderAwake(); } return r; },
+      locks: function () { return Object.assign({}, S.lock); },
       toast: function () { return elShopToast ? elShopToast.textContent : ''; },
       // ⚔️⚡ 버프 즉시 발동 (검증/캡처용) · triggerBuff('batk' | 'bspd' | 'both')
       triggerBuff: function (fam) { const r = combat.triggerPassive(fam || 'both'); refreshHud(); refreshSkillGrid(); return r; },

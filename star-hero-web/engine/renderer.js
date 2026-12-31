@@ -525,24 +525,26 @@
       const w = gw + pad * 2, h = rows + pad * 2;
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const g = c.getContext('2d');
+      // 🎨 v3.1 데미지 숫자 색 구분 — 평타 흰색(#ffffff) · 치명타 노랑(#facc15) · 스킬 파랑(#38bdf8)
       const cols = {
-        hit: { outline: '#191642', top: '#fffdf4', bot: '#ffe7a6' },
-        crit: { outline: '#3a2306', top: '#fff6c4', bot: '#ffc93c' },
+        hit: { outline: '#0b1030', top: '#ffffff', bot: '#f2f6ff' },
+        crit: { outline: '#3a2306', top: '#fde047', bot: '#facc15' },
         gold: { outline: '#3a2306', top: '#fff3ac', bot: '#ffd24d' },
-        skill: { outline: '#0d1a44', top: '#ffffff', bot: '#9fd9ff' },
-        ult: { outline: '#3a1600', top: '#fff3b4', bot: '#ff9a2e' },
-        nebula: { outline: '#67e8f9', top: '#ffffff', bot: '#c084fc' },
-        g1: { outline: '#191642', top: '#fffdf4', bot: '#ffe7a6' },
-        g2: { outline: '#0d2a6a', top: '#ffffff', bot: '#9fd9ff' },
-        g3: { outline: '#4a1c00', top: '#fff6d0', bot: '#ffab4a' },
-        g4: { outline: '#3a2306', top: '#fff6c4', bot: '#ffc93c' },
-        g5: { outline: '#3a0a5c', top: '#ffffff', bot: '#d59bff' },
-        g6: { outline: '#0b2a6a', top: '#ffffff', bot: '#8cf0ff' },
+        skill: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        ult: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        nebula: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g1: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g2: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g3: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g4: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g5: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
+        g6: { outline: '#082244', top: '#7dd3fc', bot: '#38bdf8' },
         weak: { outline: '#4a2600', top: '#fffbe0', bot: '#ffc93c' },   // ☀️🌙⭐ 상성 유리 WEAK!
         dot: { outline: '#4a1200', top: '#fff0c0', bot: '#ff8a3c' },    // ⑪ 화상 도트 (작게)
         heal: { outline: '#0c3a1c', top: '#ffffff', bot: '#7dffa8' },   // ⑯ 별빛 흡혈 회복
         shield: { outline: '#0b2a6a', top: '#ffffff', bot: '#67e8f9' }, // ⑭ 보호막 흡수
       }[kind] || { outline: '#191642', top: '#fffdf4', bot: '#ffe7a6' };
+      numSprite.colsMap = numSprite.colsMap || {}; numSprite.colsMap[kind] = cols;
       g.fillStyle = cols.outline;
       for (let i = 0; i < text.length; i++) {
         const gl = FONT[text[i]]; if (!gl) continue;
@@ -2988,7 +2990,7 @@
     }
 
     // ── 스킬 명중 1회 — 등급 비례 섬광 · 슬래시 · 별 스파크 · 충격파 링 · 데미지 숫자 ──
-    const SLASH_GEO = { meteor: { dx: 0.78, dy: 0.63 }, crescent: { dx: 0.72, dy: -0.69 }, judgement: { dx: 0.0, dy: 1.0 }, explosion: { dx: 0.78, dy: -0.63 }, galaxy: { dx: 0.72, dy: -0.69 }, time: { dx: 0.0, dy: 1.0 },
+    const SLASH_GEO = { meteor: { dx: 0.78, dy: 0.63 }, crescent: { dx: 0.72, dy: -0.69 }, judgement: { dx: -0.50, dy: 0.866 }, explosion: { dx: 0.78, dy: -0.63 }, galaxy: { dx: 0.72, dy: -0.69 }, time: { dx: 0.0, dy: 1.0 },
       sun_spear: { dx: 1.0, dy: 0.16 }, eclipse_slash: { dx: 0.72, dy: -0.69 }, meteor_shower: { dx: 0.0, dy: 1.0 }, moon_weaken: { dx: 0.72, dy: 0.69 }, star_lifesteal: { dx: 0.0, dy: -1.0 }, holy_dash: { dx: 1.0, dy: 0.0 } };
     function onSkillHit(e, S) {
       const cfg = skCfg(e.id);
@@ -3169,9 +3171,14 @@
       if (!fx16('meteor')) return;
       const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
       const wt = waveTimes(cfg);
-      const y = groundY - 40;
-      const x0 = sk.castX + 34, x1 = Math.max(x0 + 60, fieldLeft + fieldW - 34);
-      const size = 112 + 15 * g;                              // g1 127 → g6 202
+      const gs = z3gs(g);
+      const hy = groundY - 46;
+      // 🛠️ v3.1 ZIP3 meteor — 영웅 기준 (−20,−150) 에서 출발해 오른쪽 아래로 사선 낙하 (p = easeIn(t*1.25))
+      //   · 비균일 스케일 sx 1.55·gs · sy .62·gs (날렵한 혜성) · 긴 불티 꼬리 length 180+g*45 · rot = 하강 각도
+      const sx0 = sk.castX - 20, sy0 = hy - 150;
+      const ex1 = Math.min(fieldLeft + fieldW - 26, sk.castX - 20 + 520), ey1 = Math.min(groundY - 18, hy + 175);
+      const rot = Math.atan2(ey1 - sy0, ex1 - sx0);
+      const base = 118;
       let latest = -1;
       for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - (wt[i] - 0.17); if (tf0 >= 0 && tf0 < M16_METEOR_T[6]) latest = i; }
       for (let i = 0; i < wt.length; i++) {
@@ -3179,38 +3186,48 @@
         const fr = fx16FrameAt(M16_METEOR_T, tFx);
         if (fr < 0) continue;
         const isOld = i < latest;
-        // 0~0.17s: 영웅 앞 → 화면 오른끝 (히트 시각 0.17 에 마지막 적 통과) · 이후 끝점에서 폭발 4→6F
-        const kT = clamp(tFx / 0.17, 0, 1);
-        const px = x0 + (x1 - x0) * Math.pow(kT, 0.72);
-        const aIn = clamp(tFx / 0.025, 0, 1);
-        const aOut = fr === 5 ? clamp(1 - (tFx - M16_METEOR_T[5]) / (M16_METEOR_T[6] - M16_METEOR_T[5]), 0, 1) : 1;
+        const tau = z3cl(tFx / 0.17);
+        const p = z3ei(z3cl(tau * 1.25));
+        const px = sx0 + (ex1 - sx0) * p, py = sy0 + (ey1 - sy0) * p;
+        const aIn = z3cl(tFx / 0.025);
+        const aOut = fr === 5 ? z3cl(1 - (tFx - M16_METEOR_T[5]) / (M16_METEOR_T[6] - M16_METEOR_T[5])) : 1;
         const a = sk.fade * (isOld ? 0.22 : 1) * aIn * aOut;
         if (a <= 0.012) continue;
-        const rot = (hash(i, 11.7 + g) - 0.5) * 0.05;
-        // 가산 빛 꼬리 — 혜성 뒤로 사그라드는 금빛 줄기 (진행 중 프레임 1~4)
+        const w = base * 1.55 * gs, h = base * 0.62 * gs;       // ZIP3 비균일 스케일
+        const isFly = tFx < 0.17;
+        // 긴 불티 꼬리 — ZIP3 tail {dx:−.94, dy:−.34 · length:180+g*45} (비행 중 1~4F)
         if (!isOld && fr >= 1 && fr <= 4) {
+          const TL = (180 + g * 45) * 0.9;
           ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-          const tail = Math.max(x0 - 14, px - size * 0.92);
-          const gr = ctx.createLinearGradient(tail, y, px, y);
+          const tx1 = px - Math.cos(rot) * TL, ty1 = py - Math.sin(rot) * TL;
+          const gr = ctx.createLinearGradient(tx1, ty1, px, py);
           gr.addColorStop(0, 'rgba(' + hexRgb(pal.edge) + ',0)');
-          gr.addColorStop(0.55, 'rgba(' + hexRgb(pal.main) + ',' + (0.22 * a).toFixed(3) + ')');
-          gr.addColorStop(1, 'rgba(255,246,220,' + (0.42 * a).toFixed(3) + ')');
+          gr.addColorStop(0.55, 'rgba(' + hexRgb(pal.main) + ',' + (0.30 * a).toFixed(3) + ')');
+          gr.addColorStop(1, 'rgba(255,246,220,' + (0.55 * a).toFixed(3) + ')');
           ctx.strokeStyle = gr;
-          ctx.globalAlpha = 0.55; ctx.lineWidth = 8 + g * 1.6;
-          ctx.beginPath(); ctx.moveTo(tail, y); ctx.lineTo(px, y); ctx.stroke();
-          ctx.globalAlpha = 1; ctx.lineWidth = 2.4 + g * 0.4;
-          ctx.beginPath(); ctx.moveTo(tail, y); ctx.lineTo(px, y); ctx.stroke();
+          ctx.globalAlpha = 0.6; ctx.lineWidth = 9 + g * 1.8;
+          ctx.beginPath(); ctx.moveTo(tx1, ty1); ctx.lineTo(px, py); ctx.stroke();
+          ctx.globalAlpha = 1; ctx.lineWidth = 2.6 + g * 0.45;
+          ctx.beginPath(); ctx.moveTo(tx1, ty1); ctx.lineTo(px, py); ctx.stroke();
+          // 꼬리 불티 (ZIP3 sparks 14+g*6) — 꼬리 위를 흘러 사라지는 불씨
+          for (let k = 0; k < 14 + g * 6; k++) {
+            const ph = (sk.age * (1.6 + 0.3 * (k % 3)) + hash(k, 2.7)) % 1;
+            const along = ph * TL * 0.92;
+            const ox = -Math.sin(rot), oy = Math.cos(rot);
+            const spread = (hash(k, 5.3) - 0.5) * h * 0.9 * (0.4 + ph);
+            pstar(px - Math.cos(rot) * along + ox * spread, py - Math.sin(rot) * along + oy * spread, 1.8 + hash(k, 3.1) * 2.0, (1 - ph) * 0.85 * a, k % 3 === 0 ? '#ffffff' : (k % 3 === 1 ? '#ffd76a' : pal.main));
+          }
           ctx.restore();
         }
-        // 혜성 본체 — 새 6F 스트립 (lighter 가산)
-        fx16Blit('meteor', fr, px, y, size * (isOld ? 0.8 : 1), a, rot, 'lighter');
+        // 혜성 본체 — 실제 fx16 'meteor' 스트립을 비균일 스케일로 (낙하 0~17s → 착탄 4~6F)
+        fx16BlitWH('meteor', fr, px, py, w * (isFly ? 1 : 1.06), h * (isFly ? 1 : 1.06), a, rot, 'lighter');
         if (!isOld && (fr === 2 || fr === 3)) {
-          // 머리 코어 섬광 — 가산 글로우 + 3등급+ 십자 별 (혜성 끝 = 셀 오른쪽 +0.40·size)
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skGlow(px + size * 0.40, y, 18 + g * 4.2, pal.glow, 0.30 * a);
-          if (g >= 3) pstar(px + size * 0.40, y, 6 + g * 2.0, 0.8 * a, pal.hot);
+          skGlow(px + Math.cos(rot) * w * 0.36, py + Math.sin(rot) * w * 0.36, 18 + g * 4.2, pal.glow, 0.30 * a);
+          if (g >= 3) pstar(px + Math.cos(rot) * w * 0.36, py + Math.sin(rot) * w * 0.36, 6 + g * 2.0, 0.8 * a, pal.hot);
           ctx.restore();
         }
+        z3Note({ skill: 'meteor', i: i, fr: fr, x: Math.round(px), y: Math.round(py), w: Math.round(w), h: Math.round(h), rot: +(rot * 180 / Math.PI).toFixed(1), p: +p.toFixed(3) });
       }
     }
 
@@ -3294,27 +3311,33 @@
       if (!fx16('crescent')) return;
       const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
       const wt = waveTimes(cfg);
-      const cy = groundY - 50;
-      const size = 112 + 15 * g;                             // g1 127 → g6 202
+      const gs = z3gs(g);
+      const hy = groundY - 46;
+      const base = 108;
+      const xEnd = fieldLeft + fieldW + 40;
       let latest = -1;
       for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - wt[i]; if (tf0 >= 0 && tf0 < C16_CRESCENT_T[6]) latest = i; }
       for (let i = 0; i < wt.length; i++) {
         const tFly = sk.age - wt[i];
         const fr = fx16FrameAt(C16_CRESCENT_T, tFly);
         if (fr < 0) continue;
-        const waveX = sk.castX + cfg.waveOffset + cfg.waveSpeed * tFly;
-        const cx = waveX - 22;
+        // 🛠️ v3.1 ZIP3 crescent — 영웅 앞(+45) 작게 발사 → t*445px 날아가며 sx(.85−t*.5) 얇게 · sy(.38+t*(1.05+g*.12)) 넓게 절단
+        const tn = z3cl(tFly / C16_CRESCENT_T[6]);
+        const cx = Math.min(xEnd, sk.castX + 45 + tn * 445);
+        const cy = hy - Math.sin(tn * Math.PI) * 18;
         if (cx < fieldLeft - 170 || cx > fieldLeft + fieldW + 170) continue;
         const isOld = i < latest;
-        const aOut = fr === 5 ? clamp(1 - (tFly - C16_CRESCENT_T[5]) / (C16_CRESCENT_T[6] - C16_CRESCENT_T[5]), 0, 1) : 1;
+        const aOut = fr === 5 ? z3cl(1 - (tFly - C16_CRESCENT_T[5]) / (C16_CRESCENT_T[6] - C16_CRESCENT_T[5])) : 1;
         const a = sk.fade * (isOld ? 0.20 : 1) * aOut;
-        // 꼬리 별가루 — 파동 뒤로 흩어지는 등급색 픽셀 별
+        const sx = (0.85 - tn * 0.5) * gs, sy = (0.38 + tn * (1.05 + g * 0.12)) * gs;
+        const w = base * sx, h = base * sy;
+        // 꼬리 별가루 — 파동 뒤로 흩어지는 등급색 픽셀 별 (얇아진 꼬리 폭에 맞춤)
         if (!isOld) {
           ctx.save();
           for (let k = 0; k < 4 + g * 2; k++) {
             const ph = (time * 4.2 + k * 0.61) % 1;
-            const yy = cy + Math.sin(k * 2.3) * (46 + g * 3);
-            const xx = cx - size * 0.24 - ph * (70 + g * 9) - (k % 3) * 8;
+            const yy = cy + Math.sin(k * 2.3) * Math.min(46 + g * 3, h * 0.42);
+            const xx = cx - w * 0.30 - ph * (70 + g * 9) - (k % 3) * 8;
             ctx.globalAlpha = (1 - ph) * 0.75 * a;
             ctx.fillStyle = g === 6 ? PRISM[k % PRISM.length] : (k % 3 === 0 ? pal.hot : (k % 3 === 1 ? pal.main : pal.edge));
             const sz = 2 + (k % 2) + (g >= 5 ? 1 : 0);
@@ -3323,60 +3346,325 @@
           ctx.restore();
         }
         if (a <= 0.012) continue;
-        // 본체 — 새 6F 스트립 (lighter 가산)
-        fx16Blit('crescent', fr, cx, cy, size * (isOld ? 0.84 : 1), a, 0, 'lighter');
+        // 본체 — 실제 fx16 'crescent' 스트립을 비균일 스케일(점점 얇고 길게)로
+        fx16BlitWH('crescent', fr, cx, cy, w * (isOld ? 0.84 : 1), h * (isOld ? 0.84 : 1), a, 0, 'lighter');
         if (!isOld && g >= 3) {
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skGlow(cx + 6, cy, 22 + g * 4, pal.glow, 0.22 * a * (fr <= 3 ? 1 : 0.45));
-          if (g >= 5) skSpiral(cx - 44, cy, 10, 50 + g * 4, 2.2, sk.age * 5 + i, 2.2, pal.edge, 0.40 * a);
+          skGlow(cx + 6, cy, Math.min(22 + g * 4, h * 0.5), pal.glow, 0.22 * a * (fr <= 3 ? 1 : 0.45));
+          if (g >= 5) skSpiral(cx - w * 0.5, cy, 10, 50 + g * 4, 2.2, sk.age * 5 + i, 2.2, pal.edge, 0.40 * a);
           ctx.restore();
+        }
+        z3Note({ skill: 'crescent', i: i, fr: fr, x: Math.round(cx), y: Math.round(cy), w: Math.round(w), h: Math.round(h), tn: +tn.toFixed(3) });
+      }
+    }
+
+    // ③ 별빛 심판 v3.0 — 사용자 손그림 스토리보드 그대로:
+    //   영웅(왼쪽 아래)이 검을 위로 치켜들면, 오른쪽 위 하늘에서 고대 룬이 새겨진 거대 대검이 대각선으로 내려꽂혀
+    //   적 줄을 한 번에 관통한다 (하늘 균열 → 대각선 낙하 → 착탄 → 지면 충격파 → 별빛 폭발 → 룬 파편)
+    //   · 등급 1~6 크기: L = 130 × feel.scale × (1 + 0.16(g−1)) · 검신 반폭 HW = 10.5 × feel.scale × (1 + 0.13(g−1))
+    //   · 룬 각인 수 = 2 + g · 등급 6 성좌 = 오로라 리본 + 브리프 암전 + 컷인 띠 + 강한 충격 (전부 코드 드로잉 = 에셋 0)
+    // 🛠️ v3.1 — 사용자 콘티대로 대검 방향 ↘ 반전: 왼쪽 위 → 오른쪽 아래로 내려꽂힌다 (ZIP3 judgement 와 동일)
+    //   b = 팁→자루(왼쪽 위) · n = 검신 법선 (하늘 균열·잔상·검신이 모두 이 벡터를 따르므로 한 곳만 바꾸면 전부 일치)
+    const JDIR = { bx: -0.50, by: -0.866, nx: -0.866, ny: 0.50 };
+    function jdBladePoly(tx, ty, bl, HW) {
+      const B = JDIR, px = B.bx * bl, py = B.by * bl, sh = 0.10 * bl;
+      return [
+        [tx, ty],
+        [tx + B.bx * sh + B.nx * HW * 0.62, ty + B.by * sh + B.ny * HW * 0.62],
+        [tx + px + B.nx * HW, ty + py + B.ny * HW],
+        [tx + px - B.nx * HW, ty + py - B.ny * HW],
+        [tx + B.bx * sh - B.nx * HW * 0.62, ty + B.by * sh - B.ny * HW * 0.62],
+      ];
+    }
+    function jdPoly(pts) {
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i++) { if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]); else ctx.lineTo(pts[i][0], pts[i][1]); }
+      ctx.closePath();
+    }
+    // 룬 문자 1개 — 마름모 + 고리 + 십자 획 (가산 합성으로 빛난다)
+    function jdRune(x, y, rot, s, col, a, t) {
+      if (a <= 0.01) return;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, a); ctx.strokeStyle = col; ctx.fillStyle = col;
+      ctx.lineWidth = Math.max(1, s * 0.16);
+      ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s * 0.72, 0); ctx.lineTo(0, s); ctx.lineTo(-s * 0.72, 0); ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.30, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -s * 1.35); ctx.lineTo(0, s * 1.35); ctx.moveTo(-s * 0.95, 0); ctx.lineTo(s * 0.95, 0); ctx.stroke();
+      const tw = 0.65 + 0.35 * Math.sin(t * 9 + rot * 3);
+      ctx.globalAlpha = Math.min(1, a * tw); ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, Math.max(1, s * 0.12), 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    // 거대 룬 대검 본체 — (tx,ty)=검끝 · L=전체 길이 · HW=검신 반폭 · a=알파 · g=등급
+    function jdDrawSword(tx, ty, L, HW, g, a, pal, runeT, crackK) {
+      if (a <= 0.008) return;
+      const B = JDIR, bl = L * 0.80, hiltL = L * 0.145;
+      const gx = tx + B.bx * bl, gy = ty + B.by * bl;
+      const poly = jdBladePoly(tx, ty, bl, HW);
+      ctx.save();
+      // ① 바깥 글로우 (희귀+ — 등급 비례) — 검신 실루엣을 굵게 덧칠한 가산 빛무리
+      if (g >= 2) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        jdPoly(poly); ctx.globalAlpha = Math.min(1, a * (0.16 + 0.045 * g));
+        ctx.fillStyle = pal.glow; ctx.lineJoin = 'round'; ctx.lineWidth = HW * 0.9; ctx.strokeStyle = pal.glow;
+        ctx.stroke(); ctx.fill();
+        ctx.restore();
+      }
+      // ② 검신 — 끝(edge) → 가드(main → 흰빛) 그라디언트 + 가장자리 하이라이트
+      const gr = ctx.createLinearGradient(tx, ty, gx, gy);
+      gr.addColorStop(0, pal.edge); gr.addColorStop(0.35, pal.main); gr.addColorStop(1, '#ffffff');
+      ctx.globalAlpha = Math.min(1, a);
+      jdPoly(poly); ctx.fillStyle = gr; ctx.fill();
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.4, HW * 0.16); ctx.strokeStyle = pal.edge; ctx.globalAlpha = Math.min(1, a * 0.95); ctx.stroke();
+      // ③ 혈홈(fuller) — 가운데 어두운 홈
+      ctx.globalAlpha = Math.min(1, a * 0.55); ctx.strokeStyle = 'rgba(30,34,70,1)';
+      ctx.lineWidth = Math.max(1.2, HW * 0.22); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tx + B.bx * bl * 0.16, ty + B.by * bl * 0.16); ctx.lineTo(gx - B.bx * bl * 0.06, gy - B.by * bl * 0.06); ctx.stroke();
+      // ④ 룬 각인 — 검신 중심선을 따라 2 + g 개 (별빛 가산)
+      const nR = 2 + g;
+      for (let r = 0; r < nR; r++) {
+        const u = 0.24 + 0.68 * (r / (nR - 1));
+        const rx = tx + B.bx * bl * u, ry = ty + B.by * bl * u;
+        const rs = Math.min(HW * 0.66, bl * 0.05) * (0.85 + 0.25 * hash(r, g));
+        const flick = 0.55 + 0.45 * Math.sin(runeT * 7.5 + r * 1.7);
+        jdRune(rx, ry, Math.atan2(B.by, B.bx) + Math.PI / 4, rs, (r % 3 === 0) ? '#ffffff' : (g >= 5 ? pal.glow : pal.edge), a * (0.55 + 0.45 * flick), runeT + r);
+      }
+      // ⑤ 가드(십자 코등이) + 보석 + 자루 + 폼멜 — 자루 방향(로컬 +x)으로 회전
+      ctx.save(); ctx.translate(gx, gy); ctx.rotate(Math.atan2(B.by, B.bx));
+      ctx.globalAlpha = Math.min(1, a);
+      const gl = HW * 2.15, gt = HW * 0.46;
+      const gg = ctx.createLinearGradient(0, -gl, 0, gl);
+      gg.addColorStop(0, pal.edge); gg.addColorStop(0.5, '#fff6d0'); gg.addColorStop(1, pal.edge);
+      ctx.fillStyle = gg; ctx.strokeStyle = 'rgba(28,24,60,0.85)'; ctx.lineWidth = Math.max(1, gt * 0.28);
+      ctx.beginPath(); ctx.moveTo(0, -gl); ctx.lineTo(gt, -gl * 0.82); ctx.lineTo(gt, gl * 0.82); ctx.lineTo(0, gl); ctx.lineTo(-gt, gl * 0.82); ctx.lineTo(-gt, -gl * 0.82); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // 자루
+      ctx.fillStyle = pal.deep || '#4a4f7a'; ctx.globalAlpha = Math.min(1, a * 0.95);
+      ctx.beginPath(); ctx.rect(0, -HW * 0.30, hiltL, HW * 0.60); ctx.fill(); ctx.stroke();
+      // 폼멜
+      ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(hiltL, 0, HW * 0.66, 0, TAU); ctx.fill(); ctx.stroke();
+      // 중앙 보석 (가산)
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a * (0.7 + 0.3 * Math.sin(runeT * 8)));
+      ctx.fillStyle = pal.glow; ctx.beginPath(); ctx.arc(0, 0, HW * 0.42, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, HW * 0.20, 0, TAU); ctx.fill();
+      ctx.restore();
+      // ⑥ 성좌 — 가드 뒤 별자리 룬 원 (회전하는 별 원)
+      if (g >= 6) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(gx, gy);
+        const Rc = HW * 2.9, rot = runeT * 0.9;
+        ctx.globalAlpha = Math.min(1, a * 0.7);
+        ctx.strokeStyle = pal.glow; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, Rc, 0, TAU); ctx.stroke();
+        for (let s = 0; s < 8; s++) {
+          const an = rot + (s / 8) * TAU, rr = s % 2 ? Rc : Rc * 0.82;
+          pstar(Math.cos(an) * rr, Math.sin(an) * rr, 3.2 + 1.4 * Math.sin(runeT * 5 + s), 0.95 * a, s % 2 ? '#ffffff' : PRISM[s % PRISM.length]);
+        }
+        ctx.restore();
+      }
+      // ⑦ 착탄 뒤 균열선 — 검신이 바스러지기 시작할 때 금 가는 선
+      if (crackK > 0.01) {
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a * crackK * 0.9);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1, HW * 0.10); ctx.lineCap = 'round';
+        for (let c = 0; c < 4; c++) {
+          const u = 0.2 + 0.17 * c + 0.06 * hash(c, 4.4);
+          const bx0 = tx + B.bx * bl * u, by0 = ty + B.by * bl * u;
+          const side = c % 2 ? 1 : -1;
+          ctx.beginPath(); ctx.moveTo(bx0 - B.nx * HW * 0.7 * side, by0 - B.ny * HW * 0.7 * side);
+          ctx.lineTo(bx0 + B.nx * HW * 0.2 * side + B.bx * 6, by0 + B.ny * HW * 0.2 * side + B.by * 6);
+          ctx.lineTo(bx0 + B.nx * HW * 0.8 * side, by0 + B.ny * HW * 0.8 * side);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    const J16_T = [0.00, 0.05, 0.095, 0.16, 0.235, 0.31, 0.40, 0.50, 0.64];   // (v2.9 8F 타이밍 — 하위 호환 상수)
+    function drawJudgementFx(sk, S) {
+      const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
+      const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 110];
+      const wt = waveTimes(cfg);
+      const F = cfg.swordFall || 0.16;
+      const sc = cfg.scale || (cfg.feel && cfg.feel.scale) || 1;
+      const L = 130 * sc * (1 + 0.16 * (g - 1));        // 전체 검 길이 — 일반 130 → 성좌 약 398 (화면을 가로지르는 거대 대검)
+      const HW = 10.5 * sc * (1 + 0.13 * (g - 1));      // 검신 반폭 — 일반 10.5 → 성좌 약 29
+      const B = JDIR;
+      let latest = -1;
+      for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - wt[i]; if (tf0 >= 0 && tf0 < F + 0.72) latest = i; }
+      for (let i = 0; i < wt.length; i++) {
+        const tf = sk.age - wt[i];
+        if (tf < 0 || tf > F + 0.78) continue;
+        const ax = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
+        const isOld = i < latest;
+        const base = sk.fade * (isOld ? 0.42 : 1);
+        const tx0 = ax, ty0 = groundY - 5;
+        // ① 성좌 — 브리프 암전 + 오로라 리본 (낙하 직전 ~ 착탄 후)
+        if (g >= 6) {
+          const kd = clamp(tf / 0.07, 0, 1) * clamp(1 - (tf - (F + 0.26)) / 0.24, 0, 1);
+          if (kd > 0.01) {
+            ctx.save(); ctx.globalAlpha = 0.30 * kd * base; ctx.fillStyle = '#05091e';
+            ctx.fillRect(fieldLeft - 4, 0, fieldW + 8, groundY + 8); ctx.restore();
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            for (let rb = 0; rb < 3; rb++) {
+              const y0 = 70 + rb * 30;
+              for (let s = 0; s < 18; s++) {
+                const x1 = fieldLeft + (s / 17) * fieldW, x2 = fieldLeft + ((s + 1) / 17) * fieldW;
+                const yy1 = y0 + Math.sin(s * 0.9 + sk.age * 3.4 + rb) * 16, yy2 = y0 + Math.sin((s + 1) * 0.9 + sk.age * 3.4 + rb) * 16;
+                skSeg(ctx, x1, yy1, x2, yy2, 3.4, PRISM[(s + rb) % PRISM.length], 0.34 * kd * base);
+              }
+            }
+            ctx.restore();
+          }
+        }
+        // ② 낙하 전 — 오른쪽 위 하늘 균열 번쩍 + 대각선 빛줄기
+        const p = clamp(tf / F, 0, 1);
+        const offStart = L * 1.15;
+        if (tf <= F + 0.12) {
+          const off = offStart * (1 - Math.pow(p, 2.3));
+          const sx = tx0 + B.bx * off, sy = ty0 + B.by * off;    // 대검 자루(하늘) 쪽
+          const ra = (1 - clamp(tf / (F + 0.10), 0, 1)) * base;
+          if (ra > 0.01) {
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            skGlow(sx, sy, 40 + 16 * g, pal.glow, 0.5 * ra);
+            skSeg(ctx, sx, sy, sx - 70 * sc, sy - 42 * sc, 3.2 + g * 0.5, pal.main, 0.85 * ra);
+            skSeg(ctx, sx, sy, sx - 70 * sc, sy - 42 * sc, 1.4, '#ffffff', 0.95 * ra);
+            skSeg(ctx, sx, sy, tx0 + B.bx * off, ty0 + B.by * off, 2.4 + g * 0.4, pal.glow, 0.30 * ra);
+            ctx.restore();
+          }
+        }
+        // ③ 대검 대각선 낙하 (0..F) — 잔상 2겹 + 본체
+        if (tf < F) {
+          const off = offStart * (1 - Math.pow(p, 2.3));
+          for (let gh = 2; gh >= 1; gh--) {
+            const pp = Math.max(0, p - gh * 0.055);
+            const off2 = offStart * (1 - Math.pow(pp, 2.3));
+            jdDrawSword(tx0 + B.bx * off2, ty0 + B.by * off2, L, HW, g, base * (gh === 1 ? 0.34 : 0.16), pal, sk.age, 0);
+          }
+          jdDrawSword(tx0 + B.bx * off, ty0 + B.by * off, L, HW, g, base * clamp(p * 6, 0, 1), pal, sk.age, 0);
+          // 🛠️ v3.1 검증 — 대검 방향 ↘: 검끝(tip)이 착탄점(tx0,ty0) 보다 왼쪽 위에서 내려온다
+          z3Note({ skill: 'judgement', i: i, tf: +tf.toFixed(3), bx: B.bx, by: B.by, tipX: Math.round(tx0 + B.bx * off), tipY: Math.round(ty0 + B.by * off), tx: Math.round(tx0), ty: Math.round(ty0), dir: ((B.bx * off) < 0 && (B.by * off) < 0) ? 'se' : 'sw' });
+        } else {
+          // ④ 착탄 후 (F..F+0.78) — 대검은 꽂힌 채 잠시 남고 → 룬 파편으로 바스러지며 페이드
+          const ti = tf - F;
+          const stay = 0.14 + 0.02 * g;
+          const sa = clamp(1 - Math.max(0, ti - stay) / 0.30, 0, 1);
+          if (sa > 0.01) jdDrawSword(tx0, ty0 + Math.min(10, ti * 40), L, HW, g, base * sa, pal, sk.age, clamp((ti - stay) / 0.30, 0, 1));
+          // ④-a 착탄 플래시 — 별빛 폭발 (0.26s · 등급 비례)
+          const kf = clamp(ti / 0.26, 0, 1);
+          if (kf < 1) {
+            const fa = Math.pow(1 - kf, 1.6) * base;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            skGlow(tx0, ty0 - 26, 54 + 16 * g, pal.glow, 0.62 * fa);
+            skGlow(tx0, ty0 - 26, 26 + 8 * g, '#ffffff', 0.70 * fa);
+            const nR = 10 + 2 * g;
+            for (let r = 0; r < nR; r++) {
+              const ang = (r / nR) * TAU + hash(r, g + 1) * 0.4, len = (40 + 16 * g + 24 * kf) * (0.6 + 0.6 * hash(r, 3.3));
+              skRay(tx0, ty0 - 26, ang, len, 1.6 + g * 0.25, r % 3 === 0 ? '#ffffff' : pal.main, 0.75 * fa);
+            }
+            ctx.restore();
+          }
+          // ④-b 대각선 충격 자국 — 검 방향으로 길게 번지는 일격 자국 (0.22s)
+          const ks = clamp(ti / 0.22, 0, 1);
+          if (ks < 1) {
+            const sA = Math.pow(1 - ks, 1.8) * base;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            const sx0 = tx0 - B.bx * (30 + 90 * ks) * sc * 0.8, sy0 = ty0 - B.by * (30 + 90 * ks) * sc * 0.8;
+            const ex0 = tx0 + B.bx * (16 + 44 * ks), ey0 = ty0 + B.by * (16 + 44 * ks);
+            skSeg(ctx, sx0, sy0, ex0, ey0, 5 + g * 1.1, pal.edge, 0.55 * sA);
+            skSeg(ctx, sx0, sy0, ex0, ey0, 1.8 + g * 0.3, '#ffffff', 0.9 * sA);
+            ctx.restore();
+          }
+          // ④-c 지면 충격파 링 (타원 2겹)
+          const kr = clamp(ti / 0.36, 0, 1);
+          if (kr < 1) {
+            const rr = 24 + (34 + 12 * g) * easeOutCubic(kr) + 12 * sc;
+            const aR = Math.pow(1 - kr, 1.4) * base;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            skRing(tx0, groundY - 1, rr, rr * 0.30, pal.edge, 0.85 * aR, 2.0 + g * 0.35);
+            if (g >= 2) skRing(tx0, groundY - 1, rr * 0.62, rr * 0.19, '#ffffff', 0.55 * aR, 1.4 + g * 0.2);
+            ctx.restore();
+          }
+          // ④-d 별가루 파편 — 위로 튀는 4각 별
+          if (ti < 0.62) {
+            const nP = 10 + 5 * g;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            for (let s = 0; s < nP; s++) {
+              const ang = -Math.PI * (0.08 + 0.84 * hash(s, 2.7 + g)), sp = (70 + 34 * g) * (0.45 + 0.75 * hash(s, 4.1));
+              const dx = Math.cos(ang) * sp * ti, dy = Math.sin(ang) * sp * ti + 180 * ti * ti;
+              const life = clamp(1 - ti / (0.36 + 0.24 * hash(s, 9.1)), 0, 1);
+              if (life <= 0.01) continue;
+              pstar(tx0 + dx, ty0 - 18 + dy, 2.2 + 3.2 * hash(s, 6.6) * life + g * 0.3, 0.9 * life * base, s % 3 === 0 ? '#ffffff' : (s % 3 === 1 ? pal.main : pal.edge));
+            }
+            ctx.restore();
+          }
         }
       }
     }
 
-    // 별빛 심판(모든 등급) — 8F 아트(fx_falling_sword_1..8, 192×256)를 착탄 지점마다 재생
-    const SWORD_FX_T = [0.00, 0.05, 0.09, 0.13, 0.16, 0.21, 0.27, 0.34, 0.43];
-    // ③ 별빛 심판 — v2.4 ✨ 새 8F 스트립(judgement · 하늘 낙하 별빛 대검 → 착탄 폭발 → 링 → 별가루)
-    //   · 파동 i: wt[i] 낙하 시작 · 0.16s(SWORD_FALL) 뒤 착탄(히트 시각 그대로) — 1~3F 낙하(하늘에서 내려옴) → 4~8F 착탄 폭발
-    const J16_T = [0.00, 0.05, 0.095, 0.16, 0.235, 0.31, 0.40, 0.50, 0.64];
-    function drawJudgementFx(sk, S) {
-      if (!fx16('judgement')) return;
-      const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
-      const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 110];
-      const wt = waveTimes(cfg);
-      const size = 126 + 13 * g;                             // g1 139 → g6 204
-      const cyBase = groundY - 68;                           // 착탄 중심 (검끝이 지면에 닿도록)
-      // 실제 몬스터 x — 추가 낙하검은 앵커 ±46px 안의 몬스터 위에만 (빈 땅·화면 밖 금지)
-      const mxs = (S && S.monsters ? S.monsters : []).map(function (m) { return m.x + (m.kx || 0); })
-        .filter(function (x) { return x >= fieldLeft + 36 && x <= 360; });
-      let latest = -1;
-      for (let i = 0; i < wt.length; i++) { const tf0 = sk.age - wt[i]; if (tf0 >= 0 && tf0 < J16_T[8]) latest = i; }
-      for (let i = 0; i < wt.length; i++) {
-        const tf = sk.age - wt[i];
-        const fr = fx16FrameAt(J16_T, tf);
-        if (fr < 0) continue;
-        const ax = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
-        const isOld = i < latest;
-        // 낙하(F0~2)는 하늘에서 내려오는 오프셋 — 착탄 프레임(F3)부터 제자리
-        const fallOff = fr === 0 ? -86 : (fr === 1 ? -46 : (fr === 2 ? -14 : 0));
-        const aIn = clamp(tf / 0.03, 0, 1);
-        const aOut = fr === 7 ? clamp(1 - (tf - J16_T[7]) / (J16_T[8] - J16_T[7]), 0, 1) : 1;
-        const a = sk.fade * (isOld ? 0.18 : 1) * aIn * aOut;
-        if (a <= 0.012) continue;
-        const extra = g >= 6 ? 4 : (g >= 4 ? 2 : 0);
-        const near = extra > 0 ? mxs.filter(function (x) { return Math.abs(x - ax) > 2 && Math.abs(x - ax) <= 46; })
-          .sort(function (a2, b2) { return Math.abs(a2 - ax) - Math.abs(b2 - ax); }).slice(0, extra) : [];
-        const pos = [ax].concat(near);
-        for (let e = 0; e < pos.length; e++) {
-          const fi = Math.max(0, Math.min(7, fr - (e % 2 ? 1 : 0)));
-          fx16Blit('judgement', fi, pos[e], cyBase + fallOff * (e === 0 ? 1 : 0.8), size * (e === 0 ? 1 : 0.82), a * (e === 0 ? 1 : 0.85), 0, 'lighter');
-        }
-        // 착탄 순간(F3·F4) — 지면 충격파 링 + 등급색 빛무리 (가산)
-        if (!isOld && (fr === 3 || fr === 4)) {
-          const kK = clamp((tf - J16_T[3]) / (J16_T[5] - J16_T[3]), 0, 1);
+    // ✨ v3.0 등급 차별화 — 모든 스킬 공통 등급 레이어 (일반 → 성좌 · 전부 코드 드로잉)
+    //  · 희귀+ 잔광 · 영웅+ 외곽 광채 · 전설+ 황금 스파크 · 신화+ 보랏·황금 플래시 · 성좌 오로라 + 컷인 띠
+    function drawGradeTierFx(sk, time) {
+      if (!sk || !sk.cfg) return;
+      const cfg = sk.cfg, g = sk.grade | 0, f = cfg.feel || {};
+      const t0 = (cfg.startT != null ? cfg.startT : 0.2);
+      const age = sk.age, cx = sk.castX + 12, cy = groundY - 54;
+      const col = f.flashCol || '#ffffff', sparkC = f.sparkCol || '#ffffff';
+      // ① 희귀+ 잔광 — 시전 시작 뒤 0.55s 동안 시전 자리에 남는 빛
+      if ((f.afterglow | 0) >= 1) {
+        const k = clamp(1 - (age - t0) / 0.55, 0, 1) * clamp(age / 0.06, 0, 1) * sk.fade;
+        if (k > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlowSoft(cx, cy, 26 + g * 5, col, 0.20 * k); ctx.restore(); }
+      }
+      // ② 영웅+ 외곽 광채 — 등급 비례 2겹 광휘
+      if (g >= 3) {
+        const k = clamp(1 - (age - t0) / (cfg.dur + 0.2), 0, 1) * sk.fade;
+        if (k > 0.01) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(cx, cy, 30 + g * 7, sparkC, 0.13 * (f.glow || 0.6) * k); skGlow(cx, cy, 16 + g * 3, '#ffffff', 0.10 * k); ctx.restore(); }
+      }
+      // ③ 전설+ 황금 스파크 — 시전 자리 주변을 도는 별 스파크
+      if (g >= 4) {
+        const n = 6 + g * 2, k = clamp(age / 0.1, 0, 1) * sk.fade;
+        if (k > 0.01) {
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skGlow(ax, groundY - 34, 30 + g * 5 + 18 * kK, pal.glow, 0.26 * (1 - kK) * a);
-          skRing(ax, groundY - 1, 20 + 46 * easeOutCubic(kK), (20 + 46 * easeOutCubic(kK)) * 0.30, pal.edge, Math.pow(1 - kK, 1.3) * 0.7 * a, 2.2);
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * TAU + age * (1.4 + 0.2 * g), rr = 28 + g * 5 + 10 * Math.sin(age * 5 + i);
+            const tw = 0.5 + 0.5 * Math.sin(age * 11 + i * 1.9);
+            pstar(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.62, 2.2 + 1.4 * tw + g * 0.2, 0.85 * k * (0.5 + 0.5 * tw), i % 2 ? sparkC : '#ffffff');
+          }
+          ctx.restore();
+        }
+      }
+      // ④ 신화+ 보랏·황금 플래시 — 시전 시작 순간 화면 위 번쩍 (0.2s)
+      if (g >= 5) {
+        const k = clamp(1 - Math.abs(age - t0) / 0.20, 0, 1) * sk.fade;
+        if (k > 0.01) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const gr = ctx.createLinearGradient(0, 0, W, groundY);
+          gr.addColorStop(0, 'rgba(201,139,255,' + (0.16 * k).toFixed(3) + ')');
+          gr.addColorStop(0.5, 'rgba(255,208,74,' + (0.10 * k).toFixed(3) + ')');
+          gr.addColorStop(1, 'rgba(201,139,255,0)');
+          ctx.fillStyle = gr; ctx.fillRect(0, 0, W, groundY + 20);
+          ctx.restore();
+        }
+      }
+      // ⑤ 성좌 오로라 + 컷인 띠 — 하늘에 커튼처럼 흔들리는 프리즘 리본 · 위를 사선으로 스치는 별빛 컷인
+      if (g >= 6) {
+        const k = clamp(age / 0.12, 0, 1) * clamp(1 - (age - cfg.dur * 0.7) / 0.4, 0, 1) * sk.fade;
+        if (k > 0.01) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (let rb = 0; rb < 3; rb++) {
+            const y0 = 54 + rb * 34;
+            for (let s = 0; s < 20; s++) {
+              const x1 = fieldLeft + (s / 19) * fieldW, x2 = fieldLeft + ((s + 1) / 19) * fieldW;
+              const yy1 = y0 + Math.sin(s * 0.7 + age * 2.6 + rb * 1.4) * 14, yy2 = y0 + Math.sin((s + 1) * 0.7 + age * 2.6 + rb * 1.4) * 14;
+              skSeg(ctx, x1, yy1, x2, yy2, 4.5, PRISM[(s + rb * 2) % PRISM.length], 0.30 * k);
+            }
+          }
+          const kc = clamp(1 - Math.abs(age - t0) / 0.26, 0, 1);
+          if (kc > 0.01) {
+            const yband = 86 + (1 - kc) * 22;
+            ctx.globalAlpha = 0.42 * kc * sk.fade;
+            ctx.fillStyle = '#dffcff';
+            ctx.beginPath(); ctx.moveTo(0, yband + 12); ctx.lineTo(W, yband - 20); ctx.lineTo(W, yband - 6); ctx.lineTo(0, yband + 28); ctx.closePath(); ctx.fill();
+            pstar(W - 66, yband - 8, 12 + 4 * kc, 0.95 * kc * sk.fade, '#ffffff');
+          }
           ctx.restore();
         }
       }
@@ -3395,35 +3683,73 @@
       const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
       const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 120];
       const wt = waveTimes(cfg);
+      const gs = z3gs(g);
       const spd = g >= 5 ? 0.86 : (g >= 3 ? 0.93 : 1.0);
       const span = EX16_T[8] * spd;
+      // 🛠️ v3.1 ZIP3 explosion — 보스/타겟 '몸통 중앙' 에 범위 원(AoE ring): 0~45% 수축 → 이후 폭발하며 확산
+      const tgt = (S && S.monsters) ? (S.monsters[0] || null) : null;
+      const mt = tgt ? monMetrics(tgt) : null;
+      const cy = mt ? Math.round((mt.top + groundY) / 2) : (groundY - 46);
       let latest = -1;
       for (let i = 0; i < wt.length; i++) { const t0 = sk.age - wt[i]; if (t0 >= 0 && t0 <= span) latest = i; }
-      const baseSize = 104 + 16 * g;                         // g1 120 → g6 200
+      const baseSize = 125;
       for (let i = 0; i < wt.length; i++) {
         const t = sk.age - wt[i];
         if (t < 0 || t > span) continue;
-        let fr = 0; for (let k = 1; k < 8; k++) if (t >= EX16_T[k] * spd) fr = k;
+        const tn = z3cl(t / span);
         const isOld = i < latest;
-        const grow = easeOutCubic(clamp(t / 0.09, 0, 1));
-        const aOut = fr === 7 ? clamp(1 - (t - EX16_T[7] * spd) / (EX16_T[8] * spd - EX16_T[7] * spd), 0, 1) : 1;
-        const a = sk.fade * (isOld ? 0.24 : 1) * clamp(t / 0.02, 0, 1) * aOut;
+        const fr = Math.min(7, Math.floor(tn * 8));
+        const ax = (i === 0 && tgt) ? (tgt.x + (tgt.kx || 0)) : A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
+        const cx = ax;
+        let size, rot, ringR, ringMode, a;
+        if (tn < 0.45) {                                  // ① 수축 — 범위 원이 몸통 중앙으로 조여든다
+          const p = tn / 0.45;
+          size = baseSize * gs * (1.25 - 0.75 * p);
+          rot = tn * 120 * Math.PI / 180;
+          ringR = (120 + g * 10) * (1 - p) + 16;
+          ringMode = 'contract';
+          a = sk.fade * (isOld ? 0.24 : 1) * z3cl(t / 0.03);
+        } else {                                          // ② 폭발 — 커지며 확산, 범위 원도 바깥으로 퍼진다
+          const p = (tn - 0.45) / 0.55;
+          size = baseSize * gs * (0.5 + 1.1 * p);
+          rot = -p * 20 * Math.PI / 180;
+          ringR = p * (90 + g * 22);
+          ringMode = 'burst';
+          a = sk.fade * (isOld ? 0.24 : 1) * Math.max(0, 0.95 - p * 0.4);
+        }
         if (a <= 0.012) continue;
-        const ax = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
-        const cx = ax, cy = groundY - 46;
-        const size = baseSize * (0.62 + 0.38 * grow) * (isOld ? 0.78 : 1);
-        const rot = (hash(i, 3.7 + g) - 0.5) * 0.7 + t * (0.9 + 0.12 * g) * (i % 2 ? -1 : 1) * 0.5;
+        // 범위 원(AoE ring) — 수축(점선 청록) / 확산(굵은 파랑 충격파)
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        if (ringMode === 'contract') {
+          const ra = z3cl(t / 0.05) * (isOld ? 0.3 : 0.9);
+          ctx.globalAlpha = ra * 0.16; ctx.fillStyle = '#38bdf8';
+          ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, TAU); ctx.fill();
+          ctx.globalAlpha = ra * 0.85; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2.4;
+          ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 90;
+          ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, TAU); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const p2 = (tn - 0.45) / 0.55;
+          ctx.globalAlpha = Math.max(0, 1 - p2) * (isOld ? 0.3 : 0.95);
+          ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3.2 - 1.6 * p2;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, ringR), 0, TAU); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, ringR * 0.9), 0, TAU); ctx.stroke();
+        }
+        ctx.restore();
         if (!isOld) {
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
           skGlowSoft(cx, cy, Math.min(size * 0.62, 120), pal.glow, 0.16 * a);
           ctx.restore();
         }
-        fx16Blit('explosion', fr, cx, cy, size, a, rot, 'lighter');
-        if (!isOld && fr >= 3 && fr <= 6) {
+        // 실제 fx16 'explosion' 스트립 — ZIP3 등급 계수 gs · 수축/확산 스케일 · 회전
+        fx16BlitWH('explosion', fr, cx, cy, size, size, a, rot, 'lighter');
+        if (!isOld && ringMode === 'burst') {
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skRing(cx, groundY - 1, size * 0.52, size * 0.16, pal.edge, 0.34 * a * (fr <= 5 ? 1 : 0.5), 2.0);
+          skRing(cx, groundY - 1, size * 0.52, size * 0.16, pal.edge, 0.34 * a, 2.0);
           ctx.restore();
         }
+        z3Note({ skill: 'explosion', i: i, fr: fr, x: Math.round(cx), y: cy, size: Math.round(size), ringR: Math.round(ringR), mode: ringMode, tn: +tn.toFixed(3) });
       }
     }
 
@@ -3533,9 +3859,21 @@
         skGlow(tx, cy, gr, pal.glow, gA);
         skGlow(tx, cy, gr * 0.62, pal.main, gA * 0.8);
         ctx.restore();
-        // 원화 색 보존(source-over) + 가산 빛(lighter) 2중 — 은하 쇄도 8F 스트립
-        const rot = (idx >= 1 ? (idx - 1) * 0.20 * (idx % 2 ? 1 : -1) : 0) + Math.sin(tt * 7) * 0.03;
+        // 🛠️ v3.1 ZIP3 galaxy_rush — 중앙 소용돌이(vortex) + 회전 (t*540°) 하며 연속 타격
+        const tnG = z3cl(tt / Math.max(0.12, cfg.dur));
+        const vortexK = sk.fade * z3cl(1 - (tnG - 0.78) / 0.24);
+        if (vortexK > 0.01) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (let arm = 0; arm < 3; arm++) {
+            skSpiral(tx, cy, 8 + arm * 5, sz * (0.34 + 0.06 * arm), 2.6 - arm * 0.4, tt * 9 + arm * 2.1, 2.4, arm % 2 ? '#67e8f9' : '#a78bfa', 0.42 * vortexK);
+          }
+          skGlow(tx, cy, sz * 0.22, '#c4b5fd', 0.20 * vortexK);
+          ctx.restore();
+        }
+        // 원화 색 보존(source-over) + 가산 빛(lighter) 2중 — 은하 쇄도 8F 스트립 · ZIP3 회전 (t*540)%360
+        const rot = (tnG * 540) * Math.PI / 180;
         fx16Blit('galaxy_rush', idx, tx, cy, sz, aK, rot, 'dual');
+        z3Note({ skill: 'galaxy_rush', idx: idx, x: Math.round(tx), y: Math.round(cy), sz: Math.round(sz), rot: Math.round(tnG * 540 % 360), vortex: vortexK > 0.01 });
       }
       // ③ 막타 2.0× 폭발 — 보라·청록 별 폭풍 + 지면 충격파 링 (기존 유지)
       const t7 = last;
@@ -3812,6 +4150,40 @@
       if (fx16Drawn.log.length < 64) fx16Drawn.log.push(fx16Drawn.last);
       return true;
     }
+    // 🛠️ v3.1 — 비균일(non-uniform) 스케일 blit: ZIP3 skills-dynamic.js 의 sx/sy (예: 유성 1.55×0.62 · 창 1.9×0.45 · 초승달 얇게) 이식용
+    function fx16BlitWH(id, frame, cx, cy, w, h, alpha, rot, mode, flipX) {
+      const o = fx16(id);
+      if (!o || !(alpha > 0.004) || !(w > 0.5) || !(h > 0.5)) return false;
+      const fr = Math.max(0, Math.min(o.frames - 1, frame | 0));
+      const sz = o.size, a = Math.max(0, Math.min(1, alpha)), px = Math.round(cx), py = Math.round(cy);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.translate(px, py);
+      if (rot) ctx.rotate(rot);
+      ctx.scale(flipX ? -1 : 1, 1);
+      if (mode === 'dual') {
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a * 0.94;
+        ctx.drawImage(o.img, fr * sz, 0, sz, sz, -w / 2, -h / 2, w, h);
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.52;
+        ctx.drawImage(o.img, fr * sz, 0, sz, sz, -w / 2, -h / 2, w, h);
+      } else if (mode === 'over') {
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
+        ctx.drawImage(o.img, fr * sz, 0, sz, sz, -w / 2, -h / 2, w, h);
+      } else {
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+        ctx.drawImage(o.img, fr * sz, 0, sz, sz, -w / 2, -h / 2, w, h);
+      }
+      ctx.restore();
+      fx16Drawn.last = { id: id, frame: fr, x: px, y: py, w: Math.round(w), h: Math.round(h), a: +a.toFixed(2), mode: mode || 'lighter', wh: true };
+      if (fx16Drawn.log.length < 64) fx16Drawn.log.push(fx16Drawn.last);
+      return true;
+    }
+    // ZIP3 skills-dynamic.js 등급 계수·이징 이식 (gs = .72 + g*.13 · easeIn · clamp01)
+    function z3gs(g) { return 0.72 + g * 0.13; }
+    function z3cl(v) { return Math.max(0, Math.min(1, v)); }
+    function z3ei(t) { return t * t; }
+    const z3Drawn = { last: null, log: [] };
+    function z3Note(o) { z3Drawn.last = o; z3Drawn.log.push(o); if (z3Drawn.log.length > 90) z3Drawn.log.shift(); }   // 롤링 90개 (최신 유지)
     // 시간 → 프레임 인덱스 (times = N+1 경계 배열 · 범위 밖 -1)
     function fx16FrameAt(times, t) {
       const n = times.length - 1;
@@ -3957,8 +4329,11 @@
       const tHit = Math.max(tLaunch + 0.05, st0 + 0.02 * Math.max(0, n - 1));   // 마지막 적 명중 시각
       const size = 112 + 14 * g;                              // 파열·잔불 크기 (g4 → 168)
       const hsz = 74 + 8 * g;                                 // 날아가는 창날 크기 (g4 → 106) — 장창 실루엣 + 긴 꼬리
-      const TIPF = 0.385;                                     // 창끝 = 셀 중심 +0.385·hsz (내용 최우측 170/192)
-      const tailMax = 150 + 14 * g;                           // 빛줄기 꼬리 최대 길이 (g4 → 206)
+      const TIPF = 0.385;                                     // 창끝 = 셀 중심 +0.385·가로폭 (내용 최우측 170/192)
+      // 🛠️ v3.1 ZIP3 sun_spear — 비균일 스케일 sx 1.9·gs · sy .45·gs (가늘고 긴 장창) · 직선 화염 궤적 길이 300+g*25
+      const gsS = z3gs(g);
+      const sw = 70 * 1.9 * gsS, sh = 70 * 0.45 * gsS;
+      const tailMax = 300 + 25 * g;                           // ZIP3 flameTrail.length — 직선 화염 궤적
       const wOut = 7.5 + 1.25 * g;                            // 꼬리 겉불꽃 반높이 (g4 → 12.5)
 
       // ── ① 점화(빛 응축) — 손끝으로 불티가 모여 창이 맺힌다
@@ -4013,7 +4388,7 @@
         const dur = Math.max(0.05, tHit - tLaunch);
         if (t <= tHit) {
           const u = clamp((t - tLaunch) / dur, 0, 1);
-          headX = xStart + (xEnd - xStart) * Math.pow(u, 1.32);          // 던지듯 점점 빨라지는 가속
+          headX = xStart + (xEnd - xStart) * z3ei(z3cl(u * 1.45));     // ZIP3 p = easeIn(t*1.45) — 고속 관통
         } else {
           const xT = Math.min(fieldLeft + fieldW - 6, xEnd + 20);
           headX = xEnd + (xT - xEnd) * easeOutCubic(clamp((t - tHit) / 0.05, 0, 1));   // 뚫고 나가며 스르륵
@@ -4119,8 +4494,9 @@
             }
             ctx.restore();
           }
-          // (c) 창날 스프라이트 (뒤쪽은 좌측 테이퍼가 적용된 스트립)
-          fx16Blit('sun_spear', fr, tipX - cs * hsz * TIPF, tipY - sn * hsz * TIPF, hsz, flyA * fade, rot, 'dual');
+          // (c) 창날 스프라이트 — 실제 fx16 'sun_spear' 스트립을 ZIP3 비균일 스케일(sx 1.9gs · sy .45gs)로
+          fx16BlitWH('sun_spear', fr, tipX - cs * sw * TIPF, tipY - sn * sw * TIPF, sw, sh, flyA * fade, rot, 'dual');
+          z3Note({ skill: 'sun_spear', fr: fr, x: Math.round(tipX), y: Math.round(tipY), w: Math.round(sw), h: Math.round(sh), tail: Math.round(tailLen || 0), u: +u.toFixed(3) });
           // (d) 창끝 별 반짝 — 뾰족한 창날 앞끝
           ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
           const tw = 0.75 + 0.25 * Math.sin(t * 90);
@@ -4177,21 +4553,64 @@
       const x1 = xs.length ? Math.min(fieldLeft + fieldW - 18, Math.max.apply(null, xs) + 14) : Math.min(fieldLeft + fieldW - 18, sk.castX + 150);
       const span = Math.max(36, x1 - x0);
       const cxM = (x0 + x1) / 2;
-      const base = 120 + 11 * g;                             // g4 → 164
-      // ① 메인 — 맞은 범위 중앙에 큰 7F 초승달 (회전하며 1→4F 커지고 5→7F 흩어짐)
+      // 🛠️ v3.1 ZIP3 eclipse_slash — 어두운 월식 원(dark disc r 62+g*9) + X자 교차 베기(1st t>.25 · 2nd t>.5 · ext 78+g*14)
+      //   · 본체는 t*180° 회전 · 등급 계수 gs 반영(.95·gs) · 월식 원 중심 = 맞은 범위 몸통 중앙
+      const gsE = z3gs(g);
+      const mE = (S && S.monsters && S.monsters[0]) ? S.monsters[0] : null;
+      const mtE = mE ? monMetrics(mE) : null;
+      const cyE = mtE ? Math.round((mtE.top + groundY) / 2) : y;
+      const base = (120 + 11 * g) * (0.95 * gsE);             // ZIP3 sx/sy .95*gs 반영
+      const tnE = z3cl(t / EC16_T[7]);
+      // ③ 메인 — 맞은 범위 중앙에 큰 7F 초승달 (ZIP3 t*180° 회전하며 1→4F 커지고 5→7F 흩어짐)
       const fr = fx16FrameAt(EC16_T, t);
       if (fr >= 0) {
         const grow = easeOutCubic(clamp(t / 0.20, 0, 1));
-        const mainSize = Math.max(base, span * 0.98) * (0.64 + 0.36 * grow);
+        const mainSize = Math.min(base * 1.9, Math.max(base, span * 0.98 * (0.95 * gsE))) * (0.64 + 0.36 * grow);
         const aOut = fr === 6 ? clamp(1 - (t - EC16_T[6]) / (EC16_T[7] - EC16_T[6]), 0, 1) : 1;
         const a = fade * clamp(t / 0.03, 0, 1) * aOut;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        skGlow(cxM, y, mainSize * 0.42, '#e0457f', 0.20 * a);
-        skGlow(cxM, y, mainSize * 0.26, '#ffd0e0', 0.14 * a);
+        skGlow(cxM, cyE, mainSize * 0.42, '#e0457f', 0.20 * a);
+        skGlow(cxM, cyE, mainSize * 0.26, '#ffd0e0', 0.14 * a);
         ctx.restore();
-        const rot = -0.42 + 0.30 * easeOutCubic(clamp(t / 0.34, 0, 1)) + Math.sin(t * 9) * 0.03;
-        fx16Blit('eclipse_slash', fr, cxM, y, mainSize, a, rot, 'dual');
+        const rot = tnE * Math.PI;                            // ZIP3 (t*180)%360
+        if (fx16Blit('eclipse_slash', fr, cxM, cyE, mainSize, a, rot, 'dual')) {
+          z3Note({ skill: 'eclipse_slash', fr: fr, x: Math.round(cxM), y: cyE, size: Math.round(mainSize), rot: Math.round(tnE * 180), disc: 62 + g * 9, x1: t > 0.25, x2: t > 0.5 });
+        }
       }
+      // ① 어두운 월식 원 — 검은 달이 범위 중앙에 떠오르고 가장자리 코로나가 번쩍
+      const discA = fade * clamp(t / 0.06, 0, 1) * clamp(1 - (t - EC16_T[6]) / (EC16_T[7] - EC16_T[6]), 0, 1);
+      if (discA > 0.012) {
+        const er = 62 + g * 9;
+        ctx.save();
+        const eg = ctx.createRadialGradient(cxM, cyE, er * 0.12, cxM, cyE, er);
+        eg.addColorStop(0, 'rgba(6,4,18,' + (0.80 * discA).toFixed(3) + ')');
+        eg.addColorStop(0.70, 'rgba(14,8,34,' + (0.66 * discA).toFixed(3) + ')');
+        eg.addColorStop(1, 'rgba(40,16,70,0)');
+        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(cxM, cyE, er, 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = discA * 0.9; ctx.strokeStyle = '#b79bff'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(cxM, cyE, er, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = discA * 0.55; ctx.strokeStyle = '#cdeaff'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.arc(cxM, cyE, er * 0.86, 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
+      // ② X자 교차 베기 — t>.25 첫 번째 · t>.5 두 번째가 몸통 중앙을 가로지른다
+      const xSlash = function (t0, dir) {
+        const dt = t - t0;
+        if (dt < 0 || dt > 0.26) return;
+        const k = clamp(dt / 0.26, 0, 1), a = Math.pow(1 - k, 1.2) * fade;
+        const ext = (78 + g * 14) * (0.72 + 0.28 * Math.min(1, dt / 0.03));
+        const an = dir > 0 ? Math.PI / 4 : -Math.PI / 4;
+        const dx = Math.cos(an), dy = Math.sin(an);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = a * 0.55; ctx.fillStyle = '#a78bfa';
+        needle(ctx, cxM, cyE, dx, dy, ext * 2.1, 6.5 + g * 0.5); ctx.fill();
+        ctx.globalAlpha = a; ctx.fillStyle = '#ffffff';
+        needle(ctx, cxM, cyE, dx, dy, ext * 2.0, 2.2 + g * 0.16); ctx.fill();
+        ctx.restore();
+      };
+      xSlash(0.25, -1);
+      xSlash(0.50, 1);
       // ② 대상별 미니 초승달 — 왼쪽 적부터 차례로 회전 검기가 감긴다 (최대 5마리)
       eclipseEndDrawn = null;
       const list = xs.slice(0, 5);
@@ -4706,7 +5125,29 @@
           // 임팩트 스탑 순간 — 화살이 살짝 눌렸다가(가로 압축) 도로 펴지며 꽂힌다
           const squash = hold ? 1 - 0.05 * Math.sin(Math.PI * clamp((t - dE) / HD_STOP, 0, 1)) : 1;
           const sc2 = size * (t < dE ? 0.84 + 0.16 * kd : (hold ? 1.0 : 1.0 + 0.05 * clamp(tR / 0.42, 0, 1))) * squash;
-          const cx = headX - sc2 * TIPF;
+          // 🛠️ v3.1 ZIP3 holy_dash — 화살 스프라이트를 비균일 스케일 sx 1.8·gs · sy .6·gs 로 (길고 납작한 성광 화살)
+          const gsH = z3gs(g);
+          const wD = 92 * 1.8 * gsH * (sc2 / size), hD = 92 * 0.6 * gsH * (sc2 / size);
+          const cx = headX - wD * TIPF;
+          // 영웅 '본체' 잔상 — ZIP3 afterimages 2+g*2 · 돌진 궤적을 따라 영웅 실루엣이 남는다 (실제 영웅 스프라이트 실루엣)
+          const nGi = 2 + g * 2, hSil = silhouette(sk.gender, 'run_1', '#8ff4ff');
+          if (hSil && t < EN + 0.10) {
+            const HSg = window.V2.HERO.scale, HMg = window.V2.HERO;
+            const dwG = Math.round(HMg.w * HSg), dhG = Math.round(HMg.h * HSg);
+            const anc = anchorFor(sk.gender, 'idle') * HSg;
+            const fyG = Math.round(groundY - HMg.footY * HSg);
+            for (let k = 1; k <= nGi; k++) {
+              const kk = clamp(kd - k * 0.055, 0, 1);
+              const gx = sk.castX + dash * easeOutCubic(kk) - anc;
+              const ga = aOut * fade * (0.34 - 0.06 * (k % 2)) * (1 - k / (nGi + 2));
+              if (ga <= 0.012) continue;
+              ctx.save(); ctx.imageSmoothingEnabled = false;
+              ctx.globalAlpha = ga * 0.8; ctx.drawImage(hSil, gx, fyG, dwG, dhG);
+              ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga * 0.55;
+              ctx.drawImage(hSil, gx, fyG, dwG, dhG);
+              ctx.restore();
+            }
+          }
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
           skGlow(cx + sc2 * 0.34, y - 2, 42 + 5 * g, '#67e8f9', 0.26 * aOut * fade);
           skGlow(cx + sc2 * 0.42, y - 2, 22, '#e0fcff', 0.30 * aOut * fade);
@@ -4725,7 +5166,16 @@
             pstar(px, py, (2.0 + hash(k, 8.3) * 2.2) * (1 - ph * 0.6), (1 - ph) * 0.85 * aOut * fade, k % 3 === 0 ? '#ffffff' : (k % 3 === 1 ? '#a5f3fc' : '#38bdf8'));
           }
           ctx.restore();
-          fx16Blit('holy_dash', idx, cx, y, sc2, aOut * fade, 0, 'lighter');
+          fx16BlitWH('holy_dash', idx, cx, y, wD, hD, aOut * fade, 0, 'lighter');
+          z3Note({ skill: 'holy_dash', idx: idx, x: Math.round(cx), y: y, w: Math.round(wD), h: Math.round(hD), after: nGi, kd: +kd.toFixed(3) });
+        } else if (tR >= 0 && tR < 0.42) {
+          // 복귀(returning) — ZIP3: direction −1 · 화살을 좌우 반전해 뒤로 물러나며 잦아든다
+          const rk = clamp(tR / 0.42, 0, 1), ra = Math.pow(1 - rk, 1.3) * fade;
+          const gsH2 = z3gs(g);
+          const wR = 92 * 1.8 * gsH2, hR = 92 * 0.6 * gsH2;
+          const backX = endX + headOff - 120 * easeOutCubic(rk);
+          fx16BlitWH('holy_dash', 4, backX, y, wR, hR, ra * 0.8, 0, 'lighter', true);
+          z3Note({ skill: 'holy_dash', idx: 4, x: Math.round(backX), y: y, w: Math.round(wR), h: Math.round(hR), returning: true, flipX: true });
         }
         // ③ 임팩트 스탑 — 돌진이 끝선에 닿는 순간(0.06s): 묵직한 시안 플래시 + 사방으로 튀는 방사 스파크
         const ts = t - dE;
@@ -4989,6 +5439,7 @@
       ctx.imageSmoothingEnabled = false;
 
       if (sk) {
+        drawGradeTierFx(sk, time);
         drawConstellationSky(sk);
         if (sk.family === 'judgement') drawJudgementFx(sk, S);
         else if (sk.family === 'meteor') drawMeteorFx(sk, S);
@@ -5799,6 +6250,11 @@
         if (m.state === 'walk') bob = -Math.abs(Math.sin(m.walkT * 7.2)) * Math.max(1.1, ch * 0.045);
         else if (m.state === 'idle') bob = -(Math.sin(m.idleT * 2.6) + 1) * 0.5 * Math.max(1.0, ch * 0.02);
       }
+      // 🛠️ v3.1 — 가벼운 걷기 바운스(발딛을 때 살짝 눌렸다 튀는 스쿼시) + 공격 런지(앞으로 쿵) + 보스 도착 포효(부풀림)
+      let lungeDx = 0, roarSc = 1;
+      if (!gfr && m.state === 'walk') { const wb = Math.abs(Math.sin(m.walkT * 7.2)); sy *= 1 - 0.045 * (1 - wb); sx *= 1 + 0.03 * (1 - wb); }
+      if (m.lungeT > 0) { const lk = 1 - m.lungeT / 0.26; lungeDx = Math.sin(Math.PI * Math.min(1, lk * 1.35)) * (m.boss ? 16 : 9); }
+      if (m.roarT > 0) { const rk = 1 - m.roarT / 0.55; roarSc = 1 + 0.07 * Math.sin(Math.PI * rk) * (1 - rk * 0.3); }
       // 🚶✨ ZIP(31) — anim.idle 4F 가 없는 보스(슬라임 킹·늑대 왕·드래곤·서리 드래곤)는 전투 대기(state idle · 정지 1프레임)에서
       //   y 스케일 1.00~1.02 미세 숨쉬기 (발바닥 피벗 · 고정틱 moT 만 사용 → 1× === 2× · 머리 위로 2% 만큼만 올라옴)
       const idleListB = (gfr && img.golem && img.golem[m.id] && img.golem[m.id].idle) || null;
@@ -5891,13 +6347,22 @@
         ctx.restore();
       }
 
+      // 🛠️ v3.1 보스 도착 포효 — 발밑에서 퍼지는 굵은 충격파 링 2겹 + 머리 위 포효 기침
+      if (m.roarT > 0) {
+        const rk0 = 1 - m.roarT / 0.55;
+        const rr0 = (m.boss ? 46 : 26) * (0.5 + 1.1 * easeOutCubic(Math.min(1, rk0 * 1.2)));
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        skRing(mxx, groundY - 1, rr0, rr0 * 0.30, '255,236,170', Math.max(0, 1 - rk0) * 0.85, 3.0);
+        skRing(mxx, groundY - 1, rr0 * 0.62, rr0 * 0.19, '255,255,255', Math.max(0, 1 - rk0) * 0.55, 1.8);
+        ctx.restore();
+      }
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.imageSmoothingEnabled = false;
       const gy = groundY - (m.ky || 0);
-      ctx.translate(Math.round(mxx), Math.round(gy));   // 수직 넉백 홉(별빛 심판) — 그림자는 지면에 그대로
+      ctx.translate(Math.round(mxx) + Math.round(lungeDx), Math.round(gy));   // 수직 넉백 홉(별빛 심판) · v3.1 공격 런지 전진 — 그림자는 지면에 그대로
       const esq = m.sqx || 0;                                              // JUICE MAX — 탄성 스쿼시-스트레치 리코일 (발바닥 피벗)
-      ctx.scale(sx * (1 + esq), sy * (1 - esq * 0.86));
+      ctx.scale(sx * (1 + esq) * roarSc, sy * (1 - esq * 0.86) * roarSc);
       const dx = -MM.anchorX * MS + dxShake, dy = -MM.footY * MS + bob - hover;
       // 🐾🎬 ZIP(25) 프리뷰 제안 모드 1 — 현재 프레임의 흰 실루엣을 따뜻한 색으로 물들여 가는 윤곽(0.5px)만 얹는다
       if (mobs16GlowOn && MOBS16_GLOW === 1) {
@@ -6234,6 +6699,30 @@
 
     // v3 월드 오버레이 — 고스트 블레이드(먼저) → 검기 FX → 컷 라인 → 글린트 → 스파크 → 코인
     //  txDev/tyDev: 씬 변위(셰이크 + 3타 카메라 펀치)를 device px 로 받아 같은 만큼 민다.
+    // 🛠️ v3.1 — 평타 순백 검기 아크(2S)를 '영웅 뒤' 레이어로 분리: 공격할 때마다 하얀 아크가 영웅 실루엣을 덮어 지우던 문제 제거
+    //   (피격 시의 흰 피드백 heroHurtT 는 drawHero 안에 그대로 남는다 — 피격만 명확하게 번쩍)
+    function drawHeroSlashArcs(S) {
+      const V = v3cfg();
+      if (!(slashes.length && V && V.SLASH)) return;
+      ctx.save();
+      applyWorld(true);
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < slashes.length; i++) {
+        const sl = slashes[i];
+        const P = V.SLASH[sl.kind];
+        if (!P) continue;
+        const f = Math.floor(sl.age / 0.02 + 1e-6);
+        if (f >= P.ticks) continue;
+        const hx = sl.hx != null ? sl.hx : sl.x;
+        const sc = sl.sc || 1;
+        if (P.arrow) { drawArrowThrust(P, f, hx, sc); continue; }
+        if (P.shapes) for (let j = 0; j < P.shapes.length; j++) drawCrescentShape(P.shapes[j], f, hx, sc);
+      }
+      ctx.restore();
+    }
+
     function drawV3World(txDev, tyDev, S) {
       const HM = window.V2.HERO, swObj = swordFor(S), SW = swObj.geo, sImg = swObj.im, FX = window.V2.FX;
       const V = v3cfg();
@@ -6299,26 +6788,7 @@
         ctx.globalAlpha = 1;
       }
 
-      // 2S) v7 순백 초승달 대원호 — ① ) 앞을 감싸는 세로 아크 ② 고공 커브→저공 가로 링 ③ 270° 대원호
-      //   source-over · 순백 #FFFFFF 레이저 엣지 + #DDF2FF 반투명 안쪽 페이드(0.55→0) + 차가운 남빛 테두리
-      //   lighter/블러 없음 — 적 실루엣·데미지 숫자를 하얗게 태우지 않는다.
-      if (slashes.length && V && V.SLASH) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = 1;
-        for (let i = 0; i < slashes.length; i++) {
-          const sl = slashes[i];
-          const P = V.SLASH[sl.kind];
-          if (!P) continue;
-          const f = Math.floor(sl.age / 0.02 + 1e-6);
-          if (f >= P.ticks) continue;
-          const hx = sl.hx != null ? sl.hx : sl.x;
-          const sc = sl.sc || 1;
-          if (P.arrow) { drawArrowThrust(P, f, hx, sc); continue; }      // 3타 찌르기 화살촉 관통
-          if (P.shapes) for (let j = 0; j < P.shapes.length; j++) drawCrescentShape(P.shapes[j], f, hx, sc);
-        }
-        ctx.restore();
-      }
+      // 2S) 평타 순백 검기 아크는 v3.1 부터 drawHero 보다 먼저(drawHeroSlashArcs) — 영웅 실루엣을 가리지 않는다
 
       // 2T) v6 3타 발도 가로 일섬 — 관통 니들 버스트 (lighter · 6틱=120ms · 몬스터 몸을 가로지르는 넓은 라인)
       if (pierce.length && V && V.THRUST_FLASH && V.THRUST_FLASH.ticks > 0) {
@@ -6445,10 +6915,15 @@
         const dx = Math.round(x * DPR - wpx / 2), dy = Math.round(y * DPR - hpx / 2);
         ctx.globalAlpha = a;
         if (n.kind === 'nebula') {
-          // 🌌 성운 일격 — 청보라 이중 글로우(바이올렛 #c084fc → 시안 #67e8f9) 위에 픽셀 숫자
-          ctx.shadowColor = '#c084fc'; ctx.shadowBlur = Math.round(13 * DPR);
+          // 🌌 성운 일격 — v3.1 스킬 파랑 글로우(#38bdf8) 위에 픽셀 숫자
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(11 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = Math.round(6 * DPR);
+          ctx.shadowColor = '#bae6fd'; ctx.shadowBlur = Math.round(5 * DPR);
+          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
+          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+        } else if (n.kind === 'crit') {
+          // 💥 치명타 — 노랑 글로우(#facc15)
+          ctx.shadowColor = '#facc15'; ctx.shadowBlur = Math.round(7 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'weak') {
@@ -6463,23 +6938,25 @@
           ctx.shadowColor = '#67e8f9'; ctx.shadowBlur = Math.round(7 * DPR); ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'g5') {
-          // 5 신화 — 보랏빛 글로우
-          ctx.shadowColor = '#c98bff'; ctx.shadowBlur = Math.round(11 * DPR);
+          // 5 신화 — v3.1 스킬 파랑 글로우
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(11 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#ff8ad8'; ctx.shadowBlur = Math.round(5 * DPR);
+          ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = Math.round(5 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'g6') {
-          // 6 성좌 — 시안 + 분홍 프리즘 이중 글로우
-          ctx.shadowColor = '#7cf5ff'; ctx.shadowBlur = Math.round(14 * DPR);
+          // 6 성좌 — v3.1 스킬 파랑 이중 글로우
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(14 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#ff8ad8'; ctx.shadowBlur = Math.round(8 * DPR);
-          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
-          ctx.shadowColor = '#ffffff'; ctx.shadowBlur = Math.round(3 * DPR);
+          ctx.shadowColor = '#bae6fd'; ctx.shadowBlur = Math.round(8 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else if (n.kind === 'g4') {
-          ctx.shadowColor = '#ffd04a'; ctx.shadowBlur = Math.round(7 * DPR);
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(7 * DPR);
+          ctx.drawImage(sp.c, dx, dy, wpx, hpx);
+          ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+        } else if (n.kind === 'ult' || n.kind === 'skill' || n.kind === 'g1' || n.kind === 'g2' || n.kind === 'g3') {
+          ctx.shadowColor = '#38bdf8'; ctx.shadowBlur = Math.round(4 * DPR);
           ctx.drawImage(sp.c, dx, dy, wpx, hpx);
           ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
         } else {
@@ -6683,6 +7160,7 @@
       drawSkillBack(S, time);     // 스킬 1탄 백패스 — 유성 일섬 잔상·대시 속도선 (영웅·몬스터 뒤 · 은하 쇄도 포커스 비네트)
       drawMonsters(S, time);
       drawPassiveAura('back', S, time);   // 버프 오라(황금·청록·듀얼) — 영웅 몸 뒤
+      drawHeroSlashArcs(S);       // 🛠️ v3.1 — 평타 검기 아크를 영웅 뒤에 (공격 시 흰 플래시가 실루엣을 덮지 않게)
       drawHero(S, time);
       drawPassiveAura('front', S, time);  // 앞면 입자 + 별빛 가속 청록 잔상
       drawV3World(txDev, tyDev, S);   // v3 고스트·검기·컷·글린트·스파크·코인
@@ -6733,7 +7211,7 @@
         theme: { index: builtTheme, key: THEMES[builtTheme].key, name: THEMES[builtTheme].name, label: THEMES[builtTheme].label } }; },
       syncStage: syncStage,
       themeInfo: function () { return { index: builtTheme, key: THEMES[builtTheme].key, name: THEMES[builtTheme].name, label: THEMES[builtTheme].label, accent: THEMES[builtTheme].accent, ambient: ambient.length }; },
-      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0;
+      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
         jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; },
       // 검증용 — 지금 마지막 render 에서 실제로 그린 무기(장착 id · geo · 이미지 로드 여부)
       debugSword: function () { return { id: activeSword.id, geo: activeSword.geo, hasImg: !!activeSword.im }; },
@@ -6864,6 +7342,8 @@
         c.drawImage(im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
         return true;
       },
+      z3State: function () { return { last: z3Drawn.last, log: z3Drawn.log.slice() }; },
+      numCols: function (k) { try { numSprite('1', k); return numSprite.colsMap[k] || null; } catch (e) { return null; } },
       fxState: function () { return { ghosts: ghosts.length, slashFx: slashFx.length, pierce: pierce.length, slashes: slashes.length, cuts: cuts.length, glints: glints.length, sparks: sparks.length, coins: coins.length, nums: nums.length, numList: nums.map(function (n) { return { k: n.kind, t: n.text }; }), dusts: dusts.length,
         juice: { rings: jRings.length, bursts: jBursts.length, debris: jDebris.length, shards: jShards.length, cross: jCross.length, rim: juiceDrawn.rim || 0, dome: jDome.length,
           zoom: +juiceDrawn.zoom.toFixed(4), zoomCenter: [juiceDrawn.cx, juiceDrawn.cy], tx: juiceDrawn.tx, ty: juiceDrawn.ty,

@@ -7015,3 +7015,198 @@ body.bk-open #shopToast { z-index: 70; }
 .ps-knob { transition: transform 0.16s ease; }
 .ps-slide-fill { transition: width 0.16s ease; }
 .ps-overlay.dragging .ps-knob, .ps-overlay.dragging .ps-slide-fill { transition: none; }
+
+/* ══════════════════════════════════════════════════════════════════
+   v3.0 스킬 대개편 — 🌟 카드 강화 · 🔄 랜덤 합성 · 🔮 각성(장비 제물) · 확률표 v3.0
+   ══════════════════════════════════════════════════════════════════ */
+/* 스킬 상세 [장착 | 🌟 강화 | 🔄 합성] 3버튼 */
+.skd-actions { grid-template-columns: 1fr 1.1fr 1fr; gap: 5px; }
+.skd-btn.enhance { background: linear-gradient(180deg, #2fb98a, #157a63); color: #ecfff8; border: 1px solid rgba(110, 231, 190, 0.66); box-shadow: 0 2px 0 #0a4638, inset 0 1px 0 rgba(255, 255, 255, 0.22); font-size: 13px; }
+.skd-btn.enhance.can { background: linear-gradient(180deg, #9bffd8, #19c993); color: #05301f; border: 0; box-shadow: 0 2px 0 #0a5540, 0 0 12px rgba(60, 220, 160, 0.58), inset 0 1px 0 #fff; animation: skdEnhPulse 1.1s ease-in-out infinite; }
+.skd-btn.enhance.off { background: linear-gradient(180deg, #22334a, #162236); color: #8fa7c2; border: 1px solid rgba(110, 150, 190, 0.4); box-shadow: 0 2px 0 #0b1522; animation: none; }
+@keyframes skdEnhPulse { 50% { filter: brightness(1.13); transform: translateY(-1px); } }
+.skd-btn.merge.can { animation-name: skdMergePulse; }
+@media (max-width: 400px) {
+  .skd-actions { gap: 4px; }
+  .skd-btn { font-size: 12.5px; }
+  .skd-actions .skd-merge-tag { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .skd-btn.enhance.can { animation: none; } }
+
+/* 스킬 탭 헤더의 🔮 각성 토글 */
+.s10-awake-btn {
+  flex: 0 0 auto; height: 24px; padding: 0 6px; border-radius: 9px;
+  border: 1px solid rgba(190, 150, 255, 0.62);
+  background: linear-gradient(180deg, rgba(78, 48, 148, 0.94), rgba(36, 22, 88, 0.96));
+  color: #f1e6ff; font-family: inherit; font-size: 10px; font-weight: 700; line-height: 1;
+  white-space: nowrap; cursor: pointer; box-shadow: 0 1px 0 rgba(10, 6, 32, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.s10-awake-btn.on { color: #1c0b3a; border-color: #e6c8ff; background: linear-gradient(180deg, #ecd6ff, #a877ff); box-shadow: 0 0 10px rgba(180, 130, 255, 0.62), inset 0 1px 0 #fff; }
+.s10-awake-btn:active { transform: translateY(1px); }
+
+/* 🔮 각성 패널 — 스킬 그리드 자리를 대신한다 */
+.sk-body.awake-on .s10-load, .sk-body.awake-on .s10-grid, .sk-body.awake-on .s10-swapbar { display: none !important; }
+.awk-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 5px; padding: 1px 1px 3px; }
+.awk-body[hidden] { display: none !important; }
+.awk-head { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 11px; border: 1px solid rgba(190, 150, 255, 0.5); background: radial-gradient(120% 120% at 0% 0%, rgba(120, 70, 220, 0.32), rgba(10, 12, 44, 0.72)); }
+.awk-head b { font-size: 13px; color: #efe2ff; }
+.awk-head span { font-size: 9.5px; line-height: 1.4; color: #b9b8e8; word-break: keep-all; }
+.awk-head span b { font-size: 9.5px; color: #ffe27a; }
+.awk-dust { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 10px; color: #cfd0f5; }
+.awk-dust b { font-family: 'Galmuri11', 'Jua', monospace; font-size: 12px; color: #8ef0ff; }
+.awk-dust em { margin-left: auto; font-style: normal; font-size: 9px; color: #9fa2d4; white-space: nowrap; }
+.awk-sec { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px 6px; border-radius: 11px; border: 1px solid rgba(118, 122, 232, 0.4); background: rgba(12, 14, 46, 0.62); }
+.awk-sec-h { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.awk-sec-h i { flex: none; width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #5a4fc4; color: #fff; font-style: normal; font-size: 9px; font-weight: 700; }
+.awk-sec-h b { font-size: 11px; color: #ffe9a8; }
+.awk-sec-h span { font-size: 8.5px; color: #9fa2d4; line-height: 1.3; }
+.awk-empty { padding: 6px; text-align: center; font-size: 10px; line-height: 1.5; color: #9fa2d4; border-radius: 8px; border: 1px dashed rgba(118, 122, 232, 0.45); }
+.awk-empty b { color: #ffe27a; }
+.awk-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.awk-target { display: flex; align-items: center; gap: 4px; min-width: 0; height: 40px; padding: 2px 4px; border-radius: 9px; border: 1px solid rgba(118, 122, 232, 0.45); background: linear-gradient(180deg, rgba(32, 36, 92, 0.86), rgba(16, 18, 56, 0.95)); color: #dfe0ff; font-family: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.awk-target img { flex: none; width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.awk-target span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.awk-target b { font-size: 10.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.awk-target em { font-style: normal; font-size: 8.5px; color: #a9abdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.awk-target.on { border-color: var(--tc, #ffd04a); background: linear-gradient(180deg, rgba(70, 60, 140, 0.96), rgba(30, 26, 86, 0.96)); box-shadow: 0 0 0 1px var(--tc, #ffd04a), 0 0 10px var(--tg, transparent); }
+.awk-gears { display: flex; flex-direction: column; gap: 3px; }
+.awk-gear { display: flex; align-items: center; gap: 5px; min-width: 0; height: 36px; padding: 2px 5px; border-radius: 9px; border: 1px solid rgba(118, 122, 232, 0.42); background: linear-gradient(180deg, rgba(30, 34, 88, 0.86), rgba(14, 16, 52, 0.95)); cursor: pointer; overflow: hidden; }
+.awk-gear.on { border-color: #ff7a7a; background: linear-gradient(180deg, rgba(88, 36, 60, 0.92), rgba(40, 18, 48, 0.96)); box-shadow: 0 0 0 1px rgba(255, 120, 120, 0.7), 0 0 10px rgba(255, 90, 90, 0.4); }
+.awk-gear.prot { opacity: 0.58; cursor: not-allowed; background: linear-gradient(180deg, rgba(26, 26, 58, 0.8), rgba(12, 12, 40, 0.9)); }
+.awk-gear.dim { opacity: 0.4; cursor: not-allowed; }
+.awk-gimg { flex: none; width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.awk-gimg.ph { display: inline-flex; align-items: center; justify-content: center; color: #ffe9a8; font-size: 15px; }
+.awk-gmain { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
+.awk-gmain b { font-size: 10.5px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.awk-gmain em { font-style: normal; font-size: 8.5px; color: #a9abdd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.awk-tag { flex: none; font-style: normal; font-size: 8px; font-weight: 700; padding: 2px 3px; border-radius: 5px; white-space: nowrap; }
+.awk-tag.eq { background: rgba(124, 245, 255, 0.2); color: #8ef0ff; border: 1px solid rgba(124, 245, 255, 0.45); }
+.awk-tag.lk { background: rgba(255, 211, 92, 0.18); color: #ffe27a; border: 1px solid rgba(255, 211, 92, 0.45); }
+.awk-lock { flex: none; width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(118, 122, 232, 0.5); background: rgba(8, 10, 34, 0.7); color: #cfd0f5; font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
+.awk-lock.on { border-color: rgba(255, 211, 92, 0.7); background: rgba(60, 46, 10, 0.7); }
+.awk-result { border-color: rgba(255, 211, 92, 0.5); background: linear-gradient(180deg, rgba(26, 24, 70, 0.86), rgba(12, 12, 42, 0.95)); }
+.awk-preview { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 4px 6px; border-radius: 9px; background: rgba(8, 10, 34, 0.62); font-size: 11px; font-weight: 700; }
+.awk-preview i { font-style: normal; color: #ffe27a; }
+.awk-pv-from { color: #dfe0ff; }
+.awk-pv-to { color: #8ef0ff; text-shadow: 0 0 10px rgba(124, 245, 255, 0.55); }
+.awk-pv-to[data-grade="6"] { color: #ffe27a; text-shadow: 0 0 12px rgba(255, 208, 74, 0.65); }
+.awk-cost { display: flex; flex-direction: column; gap: 1px; font-size: 9.5px; color: #b9b8e8; line-height: 1.4; }
+.awk-cost b { color: #ffe9a8; font-weight: 700; }
+.awk-cost b.lack { color: #ff7a7a; }
+.awk-go { height: 38px; border-radius: 11px; border: 0; font-family: inherit; font-size: 13.5px; font-weight: 800; color: #1c0b3a; background: linear-gradient(180deg, #f0d8ff, #a877ff 70%, #8a56f0); box-shadow: 0 2px 0 #3c1c86, 0 0 14px rgba(168, 119, 255, 0.55), inset 0 1px 0 #fff; cursor: pointer; }
+.awk-go:disabled { background: linear-gradient(180deg, #2a2a5c, #1a1a44); color: #8f8fc4; box-shadow: 0 2px 0 #0b0b26; border: 1px solid rgba(118, 122, 232, 0.4); cursor: default; }
+.awk-go:active:not([disabled]) { transform: translateY(1px); box-shadow: none; }
+.awk-note { font-size: 9px; color: #9fa2d4; text-align: center; line-height: 1.4; word-break: keep-all; }
+
+/* 🔮 각성 2단계 확인 모달 */
+#awakeModal { position: fixed; inset: 0; z-index: 39; display: none; background: radial-gradient(120% 80% at 50% 38%, rgba(10, 12, 44, 0.66) 0%, rgba(4, 5, 20, 0.84) 68%, rgba(2, 3, 12, 0.92) 100%); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+#awakeModal.on { display: flex; align-items: center; justify-content: center; animation: gmFade 0.16s ease-out; }
+.awk-pos { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px); pointer-events: none; }
+.awk-card { pointer-events: auto; width: min(360px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 18px; border: 1.5px solid rgba(190, 150, 255, 0.66); background: radial-gradient(120% 70% at 50% 0%, rgba(190, 150, 255, 0.16) 0%, rgba(190, 150, 255, 0) 55%), linear-gradient(180deg, rgba(30, 26, 86, 0.99) 0%, rgba(14, 14, 54, 0.995) 52%, rgba(8, 8, 32, 0.998) 100%); box-shadow: 0 0 24px rgba(168, 119, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 14px 34px rgba(0, 0, 0, 0.65); overflow: hidden; animation: gmPop 0.2s cubic-bezier(0.2, 1.35, 0.4, 1) both; }
+.awk-m-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 11px 12px 8px; }
+.awk-m-step { flex: none; font-family: 'Galmuri11', 'Jua', monospace; font-size: 10px; font-weight: 700; color: #1c0b3a; background: #e6c8ff; padding: 2px 6px; border-radius: 7px; }
+.awk-m-title { margin: 0; font-size: 15px; color: #f4ecff; letter-spacing: -0.2px; }
+.awk-m-body { display: flex; flex-direction: column; gap: 5px; padding: 0 12px 12px; overflow-y: auto; }
+.awk-m-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(118, 122, 232, 0.4); background: rgba(10, 12, 42, 0.68); font-size: 10px; color: #9fa2d4; }
+.awk-m-row > span { font-size: 9px; color: #9fa2d4; }
+.awk-m-row > span em { font-style: normal; color: #ff8a8a; }
+.awk-m-row > b { font-size: 11.5px; color: #ffe9a8; line-height: 1.35; word-break: keep-all; }
+.awk-m-gear { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.awk-m-gear li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 5px; border-radius: 6px; background: rgba(70, 26, 40, 0.6); border: 1px solid rgba(255, 120, 120, 0.4); }
+.awk-m-gear li b { font-size: 10.5px; color: #ffd7d7; }
+.awk-m-gear li span { font-size: 9px; color: #c7a7c7; white-space: nowrap; }
+.awk-m-desc { margin: 2px 0 0; font-size: 9.5px; line-height: 1.45; color: #b9b8e8; word-break: keep-all; }
+.awk-m-desc.warn { color: #ffc27a; text-align: center; }
+.awk-m-desc b { color: #ff8a8a; }
+.awk-m-foot { display: grid; grid-template-columns: 1fr 1.3fr; gap: 6px; margin-top: 4px; }
+.awk-m-btn { height: 40px; border-radius: 11px; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; border: 0; }
+.awk-m-btn.cancel { background: linear-gradient(180deg, #34346c, #1e1e4c); color: #c9c8f2; border: 1px solid rgba(118, 122, 232, 0.5); box-shadow: 0 2px 0 #0b0b26; }
+.awk-m-btn.next { background: linear-gradient(180deg, #8ef0ff, #38bdf8); color: #052238; box-shadow: 0 2px 0 #0c4a6e, inset 0 1px 0 #fff; }
+.awk-m-btn.go { background: linear-gradient(180deg, #ffb0b0, #ff5a6a 70%, #d63c4c); color: #2a0508; box-shadow: 0 2px 0 #6a1018, 0 0 14px rgba(255, 90, 106, 0.55), inset 0 1px 0 #fff; }
+.awk-m-btn:active { transform: translateY(1px); }
+
+/* 확률표 v3.0 강조 줄 */
+.so-note.so-v3-key { border: 1px solid rgba(180, 130, 255, 0.6); background: rgba(46, 26, 92, 0.62); color: #e9dcff; }
+.so-note.so-v3-key b { color: #ffe27a; }
+.so-indiv li.so-const-out { color: #c8c9f0; }
+.so-indiv li.so-const-out b { color: #ffb0d8; }
+/* v3.0: 🔮 각성 버튼이 들어가며 좁은 화면(≤430px)에서는 장식용 '프리셋' 캡션을 숨겨 한 줄 넘침 0 */
+@media (max-width: 430px) {
+  .s10-presets .s10-pre-cap { display: none; }
+}
+/* v3.0 표지: 짧은 화면(≤680px 높이)에서도 새 표지가 가로 꽉 차게 (좌우 여백 없이 풀블리드 cover) */
+@media (max-height: 680px) {
+  #v2Title .tt-frame { width: 100%; height: 100%; aspect-ratio: auto; }
+}
+/* v3.0: 짧은 화면(≤680px 높이)에서 스킬 상세 카드가 화면 안에 깔끔히 들어오도록 헤더·여백 압축 (본문 스크롤 유지) */
+@media (max-height: 680px) {
+  .skd-card { gap: 4px; padding: 7px 10px; }
+  .skd-ico-box { width: 54px; height: 54px; border-radius: 11px; }
+  .skd-ico { width: 46px; height: 46px; }
+  .skd-name { font-size: 17px; }
+  .skd-desc, .skd-foot { display: none; }
+  .skd-btn { height: 36px; font-size: 12px; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   🛠️ v3.1 통합 대수술 — 오프라인 내장 도트 폰트(Galmuri11) · HUD·배지·천장·정책 안내
+   ═══════════════════════════════════════════════════════════════════════ */
+@font-face {
+  font-family: 'Galmuri11';
+  font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url('assets/fonts/Galmuri11.woff2') format('woff2');
+}
+:root { --font-dot: 'Galmuri11', 'Jua', 'Malgun Gothic', sans-serif; }
+/* 제목·버튼만 도트 느낌 — 본문·수치는 읽기 쉬운 Jua 유지 (오프라인 안전 fallback 포함) */
+.um-title, .shop-tab, .shop-subtab, .sum-lv-odds, .sum-pool, .lv-up, .boss-tag, .dgh-title,
+.up-name, .lv-top b, .dock-cap, .auto-txt, .speed-txt, .pack-name, .um-btn, .up-buy b, .sf-name,
+.tt-hint-main, .tt-sub, .skd-btn, .eq-tool, .pk-btn, .gb-go, .set-sec-title, .gb-title {
+  font-family: var(--font-dot), 'Jua', sans-serif !important; letter-spacing: .2px;
+}
+/* 타이틀·프롤로그 중 초기 HUD(Lv.1·골드 0) 노출 차단 */
+body.title-on #hud, body.title-on #skillBar, body.title-on #shop, body.title-on #adScrollBtn,
+body.title-on #offBadge, body.title-on #buffChips, body.title-on #dungeonHud, body.title-on #bossHud,
+body.title-on #guideBar, body.title-on #shopToast { visibility: hidden !important; }
+/* 내 전투력(CP) 칩 */
+.cp-pill { flex: none; gap: 4px; padding: 0 9px 0 7px; font-size: 12px; color: #ffe9a8; border-color: rgba(255,209,102,.45); background: rgba(30,20,6,.72); }
+.cp-pill .cp-ico { font-size: 11px; opacity: .9; }
+.cp-pill b { font-family: var(--font-dot), 'Jua', sans-serif; font-size: 13px; font-weight: 700; color: #ffd35c; }
+.cp-pill em { font-style: normal; font-size: 9px; letter-spacing: .5px; color: #c9a85a; }
+/* SP 배지 + EXP '레벨업 가능!' */
+.sp-badge { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-style: normal; font-weight: 700; font-size: 10.5px; color: #08203a; background: linear-gradient(180deg,#7df0ff,#38bdf8); box-shadow: 0 0 8px rgba(56,189,248,.55); white-space: nowrap; }
+.sp-badge[hidden] { display: none !important; }
+.sp-badge.pulse { animation: spPulse 1s ease-in-out infinite; }
+@keyframes spPulse { 0%,100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.08); filter: brightness(1.25); } }
+#lvPct.ready { color: #ffe066; font-weight: 700; text-shadow: 0 0 8px rgba(255,224,102,.6); }
+#lvFill.ready { background: linear-gradient(90deg,#ffe066,#ffb84a); }
+/* 스킬 도크 — 아이콘 아래 이름 */
+.skill { overflow: visible !important; }
+.skill .sk-name { position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%); max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: 8px; line-height: 10px; font-weight: 700; color: #eaf2ff; text-shadow: 0 1px 2px rgba(0,0,0,.85); pointer-events: none; }
+.skill .sk-ico { margin-bottom: 9px; }
+#skillBar { height: 48px; }
+/* 소환 확정 보상(천장) 배너 + 상시 카운터 */
+.sum-pity { margin: 4px 0 2px; padding: 6px 8px; border-radius: 10px; border: 1px solid rgba(255,209,102,.42); background: linear-gradient(180deg, rgba(60,42,10,.55), rgba(30,20,6,.55)); font-size: 11px; line-height: 1.35; color: #ffe9b8; overflow-wrap: anywhere; }
+.sum-pity .sp-gifts b { color: #ffd35c; margin-right: 4px; }
+.sum-pity .sp-g { display: inline-block; padding: 0 4px; border-radius: 6px; background: rgba(255,209,102,.14); margin: 1px 2px; white-space: nowrap; }
+.sum-pity .sp-g i { font-style: normal; color: #fff6d0; font-weight: 700; }
+.sum-pity .sp-g.got { opacity: .62; text-decoration: line-through; }
+.sum-pity .sp-cnt { margin-top: 2px; color: #cfe3ff; font-size: 11px; }
+.sum-pity .sp-cnt b { color: #7df0ff; }
+.sum-pity .sp-cnt em { font-style: normal; color: #9aa4cc; font-size: 10px; }
+/* 상점 — 광고 제거 평생권 정책 안내 */
+.store-policy { margin: 6px 2px 2px; padding: 7px 9px; border-radius: 10px; border: 1px solid rgba(140,150,255,.32); background: rgba(16,20,56,.62); font-size: 11px; line-height: 1.4; color: #cfd6ff; }
+.store-policy b { display: block; color: #ffd35c; font-size: 11.5px; margin-bottom: 2px; }
+/* 확률표 — 글씨 잘림 0 (줄바꿈 허용 · 표는 화면 폭 안에서 고정 레이아웃) */
+#soBody { overflow-x: hidden; max-width: 100%; }
+#soBody .so-note, #soBody .so-meta, #soBody .so-gifts li, #soBody .so-indiv li, #soBody .so-now, #soBody .so-indiv-h, #soBody .so-gift-h { overflow-wrap: anywhere; word-break: keep-all; white-space: normal; }
+#soBody table.so-tbl { width: 100%; table-layout: fixed; }
+#soBody table.so-tbl th, #soBody table.so-tbl td { white-space: nowrap; font-size: 10px; padding-left: 1px; padding-right: 1px; }
+/* 보스 실패 한 줄 힌트 */
+.boss-fail-hint { position: fixed; left: 50%; top: 92px; transform: translate(-50%, -6px); z-index: 60; max-width: 92vw; padding: 7px 12px; border-radius: 12px; border: 1px solid rgba(255,209,102,.55); background: rgba(24,16,44,.94); color: #ffe9b8; font-size: 12px; font-weight: 700; text-align: center; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+.boss-fail-hint.on { opacity: 1; transform: translate(-50%, 0); }
+/* 스킬 탭 — 그리드 촘촘하게(스크롤 허용) */
+body[data-tab="skill"] .sk-body, body[data-tab="skill"] #skBody { overflow-y: auto; }
+/* 상단 HUD 글씨 확대(겹침 방지) */
+#hud .pill { font-size: 13px; }
+#hud #goldNum, #hud #gemNum { font-size: 15px; }
+#hud .mp-top b { font-size: 13px; }

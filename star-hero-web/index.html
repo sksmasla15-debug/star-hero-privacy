@@ -61,6 +61,11 @@
     </span>
   </button>
 
+  <!-- 🛠️ v3.1 — 내 전투력(CP) 칩 (종합 능력치 CP 와 같은 식 · HUD 상시 표시) -->
+  <div class="pill cp-pill" id="cpPill" role="status" aria-label="내 전투력">
+    <span class="cp-ico" aria-hidden="true">⚔</span><b id="cpNum">0</b><em>CP</em>
+  </div>
+
   <span class="hud-spring"></span>
 
   <div class="pill gold-pill" aria-label="골드">
@@ -283,7 +288,7 @@
   <div class="lv-strip" id="lvStrip">
     <canvas id="lvPortrait" class="lv-portrait" width="40" height="40" aria-hidden="true"></canvas>
     <div class="lv-main">
-      <div class="lv-top"><b id="lvNum">Lv.1</b><span id="lvPct">0.0%</span></div>
+      <div class="lv-top"><b id="lvNum">Lv.1</b><span id="lvPct">0.0%</span><i class="sp-badge" id="spBadge" hidden aria-label="보유 SP">SP 0</i></div>
       <div class="lv-bar" role="progressbar" aria-label="경험치"><i id="lvFill"></i></div>
     </div>
     <button class="lv-up" id="lvUpBtn" type="button" aria-label="레벨 업">LEVEL UP!</button>
@@ -414,6 +419,7 @@
       <button class="s10-pre" id="skPre1" type="button" role="tab" aria-selected="false" data-preset="1"><b>2</b><span>쇄도·왜곡</span></button>
       <button class="s10-pre" id="skPre2" type="button" role="tab" aria-selected="false" data-preset="2"><b>3</b><span>수확·가속</span></button>
       <button class="eq-tool auto mini sk-auto-btn" id="skAuto" type="button" aria-label="보유 최강 스킬 자동 장착">최강 자동 장착</button>
+      <button class="s10-awake-btn" id="skAwakeBtn" type="button" aria-pressed="false" aria-label="스킬 각성 — 장비 제물로 신화·성좌 확정">🔮 각성</button>
       <span class="s10-loadcap" aria-hidden="true">장착 <b id="s10LoadNum">6/6</b></span>
     </div>
     <div class="s10-load" id="s10Load" role="list" aria-label="장착 6슬롯 (탭하여 해제)"></div>
@@ -423,6 +429,8 @@
       <button class="swap-cancel" id="swapCancel" type="button" aria-label="교체 취소">취소</button>
     </div>
     <div class="s10-grid" id="s10Grid" role="list" aria-label="스킬 17종 4열 (탭하여 상세 · 장착·해제)"></div>
+    <!-- 🔮 v3.0 스킬 각성 패널 — 장비 제물로 신화(전설+신화 장비+가루) · 성좌(신화+성좌 장비+가루) 100% 확정 -->
+    <div class="awk-body" id="skAwake" hidden></div>
   </div>
 
   <!-- 장비(⚔️ 무기 24종 · 🛡️ 방어구 24종 · 💍 반지 24종 = 6등급 × T1→T4) 드로어 — 강화 탭과 같은 하단 패널 안에서 내용만 바뀐다
@@ -438,6 +446,7 @@
       <div class="eq3-acts">
         <button class="eq-tool auto mini" id="eqAuto" type="button" aria-label="보유 최강 장비 자동 장착">최강 자동 장착</button>
         <button class="eq-tool bulk mini" id="eqBulkSynth" type="button" aria-label="보유 장비 일괄 합성">일괄 합성</button>
+        <button class="eq-tool bulk mini" id="eqBulkDis" type="button" aria-label="여분 장비 일괄 분해 · 장착·1개 보호">일괄 분해</button>
       </div>
     </div>
     <!-- 🆕 2026-12-26: '총 보유 효과' 띠는 프로필 팝업(#statsModal)으로 이동 · ✨ 별빛 가루 칩은 탭바 오른쪽(#eqSumDust)으로 → 장비 그리드가 8칸(2줄) 온전히 보인다 -->
@@ -501,6 +510,11 @@
       </button>
     </div>
     <div class="shop-packs" id="shopPacks" role="list" aria-label="별빛 다이아 패키지"></div>
+    <!-- 🛠️ v3.1 — 광고 제거 평생권(₩5,500) 정책 명시 (상품 신설 아님 · 안내 문구만) -->
+    <div class="store-policy" id="storePolicy" role="note" aria-label="광고 제거 평생권 안내">
+      <b>🚫📺 광고 제거 평생권 (₩5,500)</b>
+      <span>보유 시 <b>무료 소환 5회</b>·<b>버프 스크롤</b>을 광고 없이 <b>즉시 지급</b>해요. (일일 횟수 제한은 그대로 유지 · 1일 1회 무료 보급 50💎 · 스크롤 종류별 하루 2회)</span>
+    </div>
     </div>
   </div>
 
@@ -542,6 +556,11 @@
   </div>
 </div>
 
+<!-- 🔮 v3.0 스킬 각성 2단계 확인 모달 — 제물 장비 · 획득 스킬 이름을 정확히 명시 -->
+<div id="awakeModal" role="dialog" aria-modal="true" aria-labelledby="awkTitle" aria-hidden="true">
+  <div class="awk-pos"><div class="awk-card" id="awakeCard"></div></div>
+</div>
+
 <!-- 📖✨ 스킬 상세 팝업 — 스킬 카드·장착 슬롯 탭 → 설명 · 데미지 % · 다음 레벨 · 장착/해제 · 강화(합성) -->
 <div id="skillDetailModal" role="dialog" aria-modal="true" aria-labelledby="skdName" aria-hidden="true">
   <div class="skd-pos">
@@ -569,7 +588,8 @@
       </div>
       <div class="skd-actions">
         <button class="skd-btn equip" id="skdEquip" type="button" aria-pressed="false">장착하기</button>
-        <button class="skd-btn merge" id="skdMerge" type="button">강화(합성)<i class="skd-merge-tag" id="skdMergeTag">0/5</i></button>
+        <button class="skd-btn enhance" id="skdEnhance" type="button">🌟 강화<i class="skd-merge-tag" id="skdEnhTag">0/1</i></button>
+        <button class="skd-btn merge" id="skdMerge" type="button">🔄 합성<i class="skd-merge-tag" id="skdMergeTag">0/5</i></button>
       </div>
     </div>
   </div>
@@ -641,7 +661,7 @@
 <!-- ═══════════ 🎬 타이틀 화면 (ZIP(28) 움직이는 표지 · 48F 심리스 루프 Animated WebP · 화면 아무 데나 탭하면 시작) ═══════════ -->
 <div id="v2Title" class="hero-off" role="dialog" aria-modal="true" aria-label="타이틀 화면 — 화면을 터치해서 시작">
   <div class="tt-frame">
-    <img class="tt-art" src="title/title_art.webp" alt="별빛 아래 별을 바라보는 용사" draggable="false">
+    <img class="tt-art" src="title/title_hero.webp" alt="별빛 아래 홀로 검을 들고 서 있는 용사 — 별빛 용사 키우기" draggable="false">
     <div class="tt-shade" aria-hidden="true"></div>
     <div class="tt-inner">
       <div class="tt-emblem" aria-hidden="true">
@@ -994,7 +1014,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v2</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.1</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>

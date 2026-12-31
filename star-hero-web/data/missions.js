@@ -17,18 +17,19 @@ window.V2Missions = (function () {
   const COUNTERS = ['kills', 'boss', 'casts', 'upLv', 'enh', 'clears', 'daily', 'summons', 'merges'];
 
   // ── 일일 미션 (매일 로컬 YYYY-MM-DD 바뀌면 리셋) ──
-  const DAILY_BONUS = { id: 'd_all', name: '일일 올클리어 보너스', reward: 100 };
+  // v3.1 P0 — 일일 미션 다이아 총량 260 → 150 (개별 100 + 올클리어 50) · 장기 보상은 주간으로 이동
+  const DAILY_BONUS = { id: 'd_all', name: '일일 올클리어 보너스', reward: 50 };
   const DAILY = [
-    { id: 'd_kill_50',  name: '몬스터 처치 50마리',   key: 'kills',   goal: 50,  reward: 20 },
-    { id: 'd_kill_200', name: '몬스터 처치 200마리',  key: 'kills',   goal: 200, reward: 40 },
-    { id: 'd_cast_20',  name: '스킬 시전 20회',       key: 'casts',   goal: 20,  reward: 25 },
-    { id: 'd_enh_5',    name: '장비 강화 5회',        key: 'enh',     goal: 5,   reward: 25 },
-    { id: 'd_clear_3',  name: '스테이지 클리어 3회',  key: 'clears',  goal: 3,   reward: 30 },
-    { id: 'd_daily_1',  name: '무료 보급 받기 1회',   key: 'daily',   goal: 1,   reward: 20 },
+    { id: 'd_kill_50',  name: '몬스터 처치 50마리',   key: 'kills',   goal: 50,  reward: 12 },
+    { id: 'd_kill_200', name: '몬스터 처치 200마리',  key: 'kills',   goal: 200, reward: 24 },
+    { id: 'd_cast_20',  name: '스킬 시전 20회',       key: 'casts',   goal: 20,  reward: 14 },
+    { id: 'd_enh_5',    name: '장비 강화 5회',        key: 'enh',     goal: 5,   reward: 14 },
+    { id: 'd_clear_3',  name: '스테이지 클리어 3회',  key: 'clears',  goal: 3,   reward: 20 },
+    { id: 'd_daily_1',  name: '무료 보급 받기 1회',   key: 'daily',   goal: 1,   reward: 16 },
   ];
 
   // ── 주간 미션 (매주 월요일 로컬 00:00 · ISO 주 YYYY-Www 바뀌면 리셋) ──
-  const WEEKLY_BONUS = { id: 'w_all', name: '주간 올클리어 보너스', reward: 300 };
+  const WEEKLY_BONUS = { id: 'w_all', name: '주간 올클리어 보너스', reward: 380 };   // v3.1 — 일일 축소분 일부를 주간 보너스로 보강(300→380)
   const WEEKLY = [
     { id: 'w_kill_1000', name: '몬스터 처치 1,000마리', key: 'kills',   goal: 1000, reward: 150 },
     { id: 'w_boss_10',   name: '보스 처치 10마리',      key: 'boss',    goal: 10,   reward: 120 },

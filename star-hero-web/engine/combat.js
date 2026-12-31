@@ -223,7 +223,7 @@
     // ── 🎰 사냥 몬스터 장비 드랍 (PREVIEW 2026-12-27) — 일반 처치 3.0% · 스테이지 보스 처치 30% (3부위 중 1개)
     //   · 등급 분포 일반 78% · 희귀 18% · 영웅 4% (전설 이상 절대 없음) · 단계 T1~T2 위주 (T1 60 · T2 32 · T3 8 · T4 0%)
     //   · 드랍 장비는 실제 인벤토리(v2.weapons / v2.equip3) 보유 수량에 +1 지급 → 저장 후 새로고침 유지
-    FIELD_DROP: { normal: 0.030, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0], cats: ['weapon', 'armor', 'ring'] },
+    FIELD_DROP: { normal: 0.015, boss: 0.30, grades: [0.82, 0.18, 0.00], gradesBoss: [0.62, 0.30, 0.08], tiers: [60, 32, 8, 0], cats: ['weapon', 'armor', 'ring'] },   // v3.1 P1 - normal drop halved, normal/rare only; epic moved to boss drop
     // ── 💀 영웅 사망 (PREVIEW 2026-12-27) — ZIP(23) 6프레임 쓰러짐 [220,220,300,300,260ms] + 짧은 정지(0.45s) = 1.75s
     //   · 부활 카운트다운 × → 연출 직후 즉시 Math.max(1, S.stage − 1) 일반 사냥으로 풀피 복귀 (보스층이면 [보스 도전] 노출)
     //   · ⚔️🛡️ 2026-12-28 생존 난이도(정석 밸런스): 일일 던전 3종(황금 금고·별빛 광산·보스 러시) + 승급 시험도 HP 0 사망 허용
@@ -257,7 +257,7 @@
     //   · 버프(전장의 기세·별빛 가속) · 광역(성운 폭발 · 별빛 심판 · 유성우 · 달의 약화) · 마법(시간 왜곡) 시전 시 재생
     //   · 스킬 지속시간이 1.40s 보다 짧으면 4프레임 비율을 유지한 채 압축(ts = dur/1.40) · 기본 평타/스킬 종료/사망 시 즉시 해제
     HERO_CAST: { frames: ['cast_1', 'cast_2', 'cast_3', 'cast_4'], frameDur: [0.25, 0.25, 0.30, 0.60], dur: 1.40, feetY: 189,
-                 families: ['explosion', 'judgement', 'meteor_shower', 'time', 'moon_weaken', 'sun_shield'],
+                 families: ['explosion', 'meteor_shower', 'time', 'moon_weaken', 'sun_shield'],   // v3.0: 별빛 심판은 빈손 시전 대신 attack3 '대검을 위로 치켜든' 자세를 쓴다 (손그림 스토리보드)
                  buffFams: ['batk', 'bspd'] },
 
     // ── v6 슬레이어 키우기식 베기 3연타 (2026-12-23 15:56 · tmp_v2_new_basic) ──
@@ -487,13 +487,14 @@
   const S10_CFGFAM = { galaxy_rush: 'galaxy', time_distortion: 'time' };
   const SKILL_ALIAS = { meteor: 'meteor_1', crescent: 'crescent_1', starfall: 'judgement_1' };
   const WAVE_OFFSET = 40, SWORD_FALL = 0.16, SPLASH_R = 46;
+  const CAST_LEAD = 0.15;   // v3.1 - skill cast pre-animation (sword raise) before the FX fires
 
   function buildSkillConfigs() {
     const out = {};
     const D = window.V2Skills10;
     if (!D) return out;
-    const KNOCK = [2.4, 3.0, 3.6, 4.4, 5.4, 6.6];
-    const UP = [0, 0, 2.0, 2.4, 3.0, 4.0];
+    const KNOCK = [2.4, 3.2, 4.0, 5.0, 6.2, 7.8];
+    const UP = [0, 0, 1.8, 2.4, 3.2, 4.2];
     const DASH = [26, 34, 42, 50, 58, 66];
     D.LIST.forEach(function (it) {
       if (it.role !== 'active' && it.role !== 'special') return;      // 버프·패시브는 시전 타임라인 없음
@@ -506,7 +507,9 @@
         feel: it.feel, knock: KNOCK[gi],
         up: (fam === 'judgement' || fam === 'explosion' || fam === 'galaxy') ? UP[gi] : 0,
         punchSeq: [it.feel.punch, +(it.feel.punch * 0.55).toFixed(2), +(it.feel.punch * 0.2).toFixed(2)],
-        splash: SPLASH_R, swordFall: SWORD_FALL, waveOffset: WAVE_OFFSET, waveSpeed: 720 + it.grade * 18,
+        // v3.0 등급 차별화: 착탄 반경(별빛 심판 46 + 5×gi · 성운 폭발 80 + 6×gi) · 크기 계수(feel.scale ×1.00→×1.70)
+        splash: SPLASH_R + 5 * gi, radius: 80 + 6 * gi, scale: it.feel.scale, gradeGlow: it.feel.glow, gradeFlash: it.feel.flashCol || '#ffffff', gradeSpark: it.feel.sparkCol || '#ffffff',
+        swordFall: SWORD_FALL, waveOffset: WAVE_OFFSET, waveSpeed: 720 + it.grade * 18,
         // 신규 7종 (2026-12-26)
         fxKey: it.fxKey || null, fxPrefix: it.fxPrefix || '', fxFrames: it.fxFrames || 0,
         burnTick: it.burnTick || 0, burnDur: it.burnDur || 0, burnMult: it.burnMult || 0,
@@ -533,10 +536,11 @@
       } else if (fam === 'judgement') {
         // ③ 하늘 낙하 대검 — 8F 아트(fx_falling_sword) 0.16s 낙하 뒤 착탄
         cfg.firstLaunch = 0.24; cfg.startT = cfg.firstLaunch; cfg.feelAt = cfg.firstLaunch + SWORD_FALL;
+        // v3.0 연출: 영웅이 대검을 하늘 위로 높이 치켜드는 자세(attack3) — 손그림 스토리보드의 '검을 위로 든 영웅'
         cfg.poses = [
-          { t: 0.00, frame: 'windup' }, { t: 0.24, seq: 'attack1', f: 2 }, { t: 0.30, seq: 'attack1', f: 3 },
-          { t: cfg.dur * 0.42, seq: 'attack1', f: 4 }, { t: cfg.dur * 0.60, seq: 'attack1', f: 6 },
-          { t: cfg.dur * 0.78, seq: 'attack1', f: 7 }, { t: cfg.dur * 0.92, frame: 'idle' },
+          { t: 0.00, frame: 'windup' }, { t: 0.12, seq: 'attack3', f: 1 }, { t: 0.22, seq: 'attack3', f: 3 },
+          { t: 0.30, seq: 'attack3', f: 4 }, { t: cfg.dur * 0.58, seq: 'attack3', f: 6 },
+          { t: cfg.dur * 0.80, seq: 'attack3', f: 7 }, { t: cfg.dur * 0.94, frame: 'idle' },
         ];
       } else if (fam === 'galaxy') {
         // ⑦ 은하 쇄도 — 전방 단일 다연타 (등급별 7→9→11→13→15→20타 · 사용자 8F 투명 아트 · 막타 2.0× 폭발)
@@ -796,7 +800,9 @@
     if (key === 'crit') return critCost(lv);
     if (key === 'nebula') return nebulaCost(lv);
     const u = UP_BY_KEY[key];
-    return Math.round(u.base * Math.pow(u.grow, lv));
+    // v3.1 P1 - early (Lv.1~35) upgrade cost curve up: Lv.0 x1.55 -> Lv.42 x1.00 (linear); Lv.42+ unchanged
+    const early = (key === 'crit' || key === 'nebula' || key === 'spd') ? 1 : 1 + 0.55 * Math.max(0, 1 - (lv | 0) / 42);
+    return Math.round(u.base * Math.pow(u.grow, lv) * early);
   }
   // ── 1~100 스테이지 · 보스 밸런스 곡선 (2026-12-25 HP 곡선 리밸런스 PREVIEW) ──
   //  · 구(2차식 18×s²)는 40층 ×1.051/층 · 50층 ×1.040 · 60층 ×1.034 로 증가율이 급감해,
@@ -1193,6 +1199,8 @@
       // 💰 대형 세이브(int32 2.1억 돌파 — 실사용자 v2.gold 27.75억) 오버플로 방지: `| 0` 대신 Math.floor(+n || 0)
       gold: Math.max(0, Math.floor(+saved.gold || 0)),
       gems: Math.max(0, Math.floor(+saved.gems || 0)),   // 💎 별빛 다이아 — 무기 소환 전용 유료 재화 (v2.gems)
+      // v3.1 P0 — 최초 클리어 다이아 지급을 마친 최고 층. 구세이브는 이미 도달한 층(현재 stage−1) 이하를 클리어 완료로 안전 초기화
+      clearHi: Math.max(readClearHi(), Math.max(0, (Math.max(1, Math.floor(+saved.stage || 1) | 0)) - 1)),
       dust: Math.max(0, Math.floor(+saved.dust || 0)),   // ✨ 별빛 가루 — 장비 72종 강화 전용 재화 (v2.dust · 첫 부팅 500 은 app.js 가 1회 지급)
       // 📜 광고 버프 스크롤 (PREVIEW 2026-12-27 · v2.adScrolls) — { gold, exp, dust: 만료 시각 ms } · 0 = 비활성
       //   · 순수 파밍 보너스 전용 — ATK·HP·치확·치피·성운·공속·스킬 계수 등 전투 스펙에는 절대 쓰지 않는다
@@ -1218,6 +1226,8 @@
       enh: initEq.enh,                  // { itemId: +N } — 72종 공통 강화 레벨
       armorOwned: initEq.armorOwned, armor: initEq.armor,
       ringOwned: initEq.ringOwned, ring: initEq.ring,
+      // 🔒 장비 잠금 (v3.0 스킬 각성 제물 보호) — { itemId: 1 } · 장착 장비와 함께 각성 제물 선택에서 항상 제외
+      lock: (function () { const o = {}; const L = EQ0.lock; if (L && typeof L === 'object') for (const id in L) { if (L[id] && E3 && E3.byId(id)) o[id] = 1; } return o; })(),
       field: { left: 0, w: 390, groundY: 461, vw: 390, vh: 844, uiBottom: 160 },
       hero: {
         x: CFG.HOME_X, state: 'march', frame: 'walk_1',
@@ -1687,6 +1697,9 @@
     function gemClearReward(stage) {
       return isBossStage(stage) ? CFG.GEM_BOSS : CFG.GEM_CLEAR;
     }
+    // v3.1 P0 - stage clear gems paid only on FIRST clear (key v2.clearHi = highest stage already rewarded); old saves migrate as cleared up to reached stage
+    function readClearHi() { try { const n = parseInt(localStorage.getItem('v2.clearHi'), 10); return Number.isFinite(n) && n > 0 ? n : 0; } catch (e) { return 0; } }
+    function writeClearHi(v) { try { localStorage.setItem('v2.clearHi', String(v | 0)); } catch (e) { /* noop */ } }
 
     // 최강 자동 장착 — 해당 부위에서 보유 중 '장착 효과'가 가장 높은 장비로 (동률이면 높은 등급)
     function autoEquipBest(cat) {
@@ -1892,8 +1905,8 @@
     const DGN = {
       order: ['gold', 'gem', 'boss', 'dust'],
       gold: { dur: 30, batch: 12, pause: 0.45, hpMul: 0.55, goldMul: 3, mobs: ['slime', 'mushroom', 'goblin', 'mushroom_king', 'skeleton', 'stone_golem'] },
-      gem:  { dur: 30, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 30, step: 10, maxStages: 10, goldMul: 0.5 },
-      boss: { dur: 45, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 10, gemStep: 5, goldMul: 1.5, expPct: 0.05 },   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
+      gem:  { dur: 30, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 16, step: 4, maxStages: 10, goldMul: 0.5 },   // v3.1 P0: stage 10 = 52 gem (old 120)
+      boss: { dur: 45, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 4, gemStep: 1.6, goldMul: 1.5, expPct: 0.05 },   // v3.1 P0: Lv.10 112 gem, Lv.20 384 gem (old 325 / 1,150)   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
       // ✨ 별빛 가루 성소 — 죽지 않는 보스 '별빛 가루 수호자' (드래곤 스프라이트) · 무한 구간 게이지
       //   · hits[k-1] = 구간 ×k 게이지 = 내 평균 한 방 × hits[k-1] (k>20 이면 hitGrow 배씩 · 후반엔 자연히 한 구간이 길어진다)
       //   · 보상 단위 U = round(unit0 × unitGrow^(STAGE-1)) ✨ — STAGE 31 이면 8 × 1.10^30 = 140
@@ -2545,8 +2558,9 @@
       // 🚀🌌 쾌속 곡선: 일반몹 드랍 확률 × paceRewardMul — 스테이지당 기대 드랍 수는 100마리 시절과 동일
       const rate = isBoss ? FC.boss : FC.normal * paceRewardMul(stage == null ? S.stage : stage);
       if (!(Math.random() < rate)) return null;
+      const GT = (isBoss && FC.gradesBoss) ? FC.gradesBoss : FC.grades;   // v3.1 - normal: normal/rare only, boss: epic included
       const rG = Math.random() * 100; let gi = 0, acc = 0;
-      for (let k = 0; k < FC.grades.length; k++) { acc += FC.grades[k] * 100; if (rG < acc) { gi = k; break; } gi = FC.grades.length - 1; }
+      for (let k = 0; k < GT.length; k++) { acc += GT[k] * 100; if (rG < acc) { gi = k; break; } gi = GT.length - 1; }
       const rT = Math.random() * 100; let st = 1, acc2 = 0;
       for (let k = 0; k < FC.tiers.length; k++) { acc2 += FC.tiers[k]; if (rT < acc2) { st = k + 1; break; } st = 1; }
       const cat = FC.cats[Math.floor(Math.random() * FC.cats.length) % FC.cats.length];
@@ -2699,12 +2713,15 @@
         // 100번째 처치(또는 보스 처치) → '스테이지 클리어' 리본 + 💎 드립(일반 +10 · 보스 +50) → CLEAR_T 뒤 다음 스테이지
         // ⏱ 보스 시간 초과·사망 후 파밍 고정(bossGate.from) 중에는 다음 층으로 올라가지 않고 같은 스테이지를 반복한다
         S.phase = 'clear'; S.clearT = 0;
-        const gem = gemClearReward(S.stage);
+        // v3.1 P0 - diamonds only on the FIRST clear of this stage (repeat clear: 0 gem)
+        const firstClear = (S.stage | 0) > (S.clearHi | 0);
+        const gem = firstClear ? gemClearReward(S.stage) : 0;
+        if (firstClear) { S.clearHi = S.stage | 0; writeClearHi(S.clearHi); }
         S.gems += gem;
         const cg = Math.round(clearGold(S.stage) * adScrollMul('gold'));   // 📜 골드 스크롤 — 스테이지 클리어 보너스 골드에도 ×2.0
         S.gold += cg;
         const loopGate = !!(S.bossGate && S.bossGate.from === S.stage);
-        ev.push({ type: 'stageClear', stage: S.stage, gems: gem, gold: cg, boss: isBossStage(S.stage), goldMul: stageGoldMult(S.stage), loop: loopGate });
+        ev.push({ type: 'stageClear', stage: S.stage, gems: gem, firstClear: firstClear, gold: cg, boss: isBossStage(S.stage), goldMul: stageGoldMult(S.stage), loop: loopGate });
       } else if (S.monsters.length === 0 && S.spawned < need) {
         // 한 배치 전멸 → 호흡 (BATCH_PAUSE) 뒤 다음 배치가 새 줄로 걸어 들어온다
         S.pauseT = CFG.BATCH_PAUSE;
@@ -2747,6 +2764,8 @@
       for (const q of S.monsters) {
         q.flash = Math.max(0, q.flash - dt);
         q.hurtT = Math.max(0, q.hurtT - dt);
+        if (q.lungeT > 0) q.lungeT = Math.max(0, q.lungeT - dt);   // 🛠️ v3.1 몬스터 공격 런지 잔여 시간
+        if (q.roarT > 0) q.roarT = Math.max(0, q.roarT - dt);      // 🛠️ v3.1 보스 도착 포효 잔여 시간
         springStep(q, dt);
         if (D.kind === 'dust' && q.moMode) continue;        // 성소 골렘 — 96F 모션 시계(moT/moAtkT)를 따로 누적
         if (q.state === 'idle') q.idleT += dt;
@@ -3248,6 +3267,8 @@
       const poses = cfg.poses;
       let p = poses[0];
       for (let i = 0; i < poses.length; i++) if (poses[i].t <= t + 1e-9) p = poses[i];
+      // 🛠️ v3.1 — cast 0.15초 예비동작(t<0): 어떤 스킬이든 검을 위로 들어올린 windup 자세로 먼저 켜진 뒤 이펙트
+      if (t < -1e-9) p = { frame: 'windup' };
       if (p.frame) {
         h.frame = p.frame;
         h.angle = p.frame === 'windup' ? CFG.ARM[g].windup : CFG.A_IDLE_BY_G[g];
@@ -3435,7 +3456,7 @@
         // 성운 폭발 — 폭발 그림(앵커 1곳)과 히트박스를 일치: 앵커 x ± 80px 안의 몬스터만 맞는다 (화면 전체 12마리 X)
         const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 120];
         const cx = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
-        const snap = S.monsters.filter(function (m) { return Math.abs(m.x - cx) <= 80; }).slice(0, cfg.cap);
+        const snap = S.monsters.filter(function (m) { return Math.abs(m.x - cx) <= (cfg.radius || 80); }).slice(0, cfg.cap);
         for (let j = 0; j < snap.length; j++) sk.sched.push({ t: wt + j * cfg.stagger, q: sk.q++, m: snap[j], idx: j, wave: i, first: (i === 0 && j === 0), numKind: numKind });
         ev.push({ type: 'skillFx', id: sk.id, sub: 'nova', i: i, x: cx });
       }
@@ -3544,8 +3565,9 @@
       h.beats = null; h.beatIdx = 0; h.beatT = 0; h.lsBeat = 0; h.lsName = null; h.u = 0; h.hitDone = false;
       h.dashX = 0; h.dashV = 0; h.state = 'skill'; h.skillId = id; h.trail = null;
       const lv = Math.max(1, Math.min((window.V2Skills10 ? window.V2Skills10.LV_MAX : 10), (S.skills.lv[id] | 0) || 1));
+      // v3.1 - cast 0.15s pre-animation: skill clock starts at -CAST_LEAD so hero raises sword (windup) first; waves/hits shift +0.15s automatically
       S.skill = {
-        id: id, t: 0, lv: lv, lvMul: 1 + (window.V2Skills10 ? window.V2Skills10.LV_STEP : 0.08) * (lv - 1),
+        id: id, t: -CAST_LEAD, lv: lv, lvMul: 1 + (window.V2Skills10 ? window.V2Skills10.LV_STEP : 0.08) * (lv - 1),
         family: cfg.family, grade: cfg.grade,
         planned: false, waveT: null, endT: cfg.dur, wi: 0, sched: [], q: 0, feelDone: false,
         castX: h.x, anchors: (function () {
@@ -3776,11 +3798,29 @@
     }
     function addSkillCopy(id) {
       const D = window.V2Skills10;
+      // v3.0: 중복 획득 = 카드 +1 (Lv 는 자동으로 오르지 않는다 — 같은 스킬 중복 카드를 소모해 [강화] 버튼으로 레벨업!)
       const isNew = !((S.skills.owned[id] | 0) > 0);
       S.skills.owned[id] = Math.min(9999, (S.skills.owned[id] | 0) + 1);
-      if (isNew) S.skills.lv[id] = 1;
-      else S.skills.lv[id] = Math.min(D ? D.LV_MAX : 10, (S.skills.lv[id] | 0) + 1);
+      if (isNew || !(S.skills.lv[id] >= 1)) S.skills.lv[id] = 1;
       return { isNew: isNew, lv: S.skills.lv[id], count: S.skills.owned[id] };
+    }
+    // 🌟 v3.0 [강화] — 같은 스킬 '중복 카드'를 소모해 Lv +1 (요구 카드: 1·2·3·5·7·10·14·19·25 · Lv.1→10 = ×3.25)
+    //  · 기본 카드 1장은 항상 남긴다 — 소모 가능한 중복 = owned − 1 (마지막 한 장은 소멸하지 않는다)
+    function enhanceSkill(id) {
+      const D = window.V2Skills10, it = D && D.byId(id);
+      if (!it) return { ok: false, reason: 'unknown' };
+      const owned = S.skills.owned[id] | 0;
+      if (!(owned > 0)) return { ok: false, reason: 'locked', id: id };
+      const lv = Math.max(1, Math.min(D.LV_MAX, S.skills.lv[id] | 0 || 1));
+      if (lv >= D.LV_MAX) return { ok: false, reason: 'max', id: id, lv: lv };
+      const need = D.enhNeed(lv);
+      if (!(need > 0)) return { ok: false, reason: 'max', id: id, lv: lv };
+      const have = owned - 1;
+      if (have < need) return { ok: false, reason: 'cards', id: id, lv: lv, need: need, have: have };
+      S.skills.owned[id] = owned - need;
+      S.skills.lv[id] = lv + 1;
+      initPbRuntime(true);
+      return { ok: true, id: id, family: it.family, from: lv, to: lv + 1, spent: need, owned: S.skills.owned[id], lv: lv + 1, lvMul: D.lvMul(lv + 1), mult: D.totalMult(id, lv + 1) };
     }
     // 💎 소환 — 1회 100 · 5연차 450 · 10종 균등 · 상위 등급을 뽑으면 그 계열이 장착 중일 때 슬롯이 바로 진화
     //  · opts.free = true → 📺 ▶ 무료 소환 (0💎 · 다이아 차감/부족 검사 없이 1회)
@@ -3811,25 +3851,34 @@
       if (eqChanged) { syncPreset(); initPbRuntime(true); }
       return { ok: true, count: cnt, cost: cost, gems: S.gems, results: results, free: free };
     }
-    // 합성 — 같은 스킬 중복 5장 → 다음 등급 1장 (성좌는 불가) · 슬롯에 있으면 새 등급으로 자동 진화
+    // 🔄 v3.0 합성 = 상위 등급 랜덤 — 같은 스킬 중복 5장 → 다음 등급 전체 풀에서 100% 균등 무작위 1장 (계열 고정 아님!)
+    //  · 신화(5) → 성좌(6) 는 합성 불가 (reason 'awaken_only' — 성좌는 🔮 각성 전용)
+    //  · 장착 슬롯에 그 스킬이 있었는데 5장을 다 써서 0장이 되면, 새로 받은 상위 등급 카드로 슬롯을 이어 준다(같은 계열이 이미 다른 슬롯에 있으면 해제)
     function mergeSkill(id) {
       const D = window.V2Skills10, it = D && D.byId(id);
       if (!it) return { ok: false, reason: 'unknown' };
-      const nid = D.nextId(id);
-      if (!nid) return { ok: false, reason: 'max', id: id };
+      if (!D.canMergeGrade(it.grade)) return { ok: false, reason: 'awaken_only', id: id, grade: it.grade };
       if ((S.skills.owned[id] | 0) < D.MERGE_NEED) return { ok: false, reason: 'count', need: D.MERGE_NEED, have: S.skills.owned[id] | 0 };
+      const nid = D.randomMergeTarget(it.grade + 1);
+      if (!nid) return { ok: false, reason: 'nopool', id: id };
       S.skills.owned[id] = (S.skills.owned[id] | 0) - D.MERGE_NEED;
       if (S.skills.owned[id] <= 0) { delete S.skills.owned[id]; delete S.skills.lv[id]; }
       const r = addSkillCopy(nid);
+      const nit = D.byId(nid);
       let equipped = false;
-      for (let k = 0; k < S.skills.slots.length; k++) if (S.skills.slots[k] === id) { S.skills.slots[k] = nid; equipped = true; }
-      if (equipped) syncPreset();
+      if (S.skills.owned[id] == null) {
+        for (let k = 0; k < S.skills.slots.length; k++) {
+          if (S.skills.slots[k] !== id) continue;
+          let dupFam = false;
+          for (let j = 0; j < S.skills.slots.length; j++) { const sid = S.skills.slots[j]; if (j !== k && sid && D.byId(sid) && D.byId(sid).family === nit.family) { dupFam = true; break; } }
+          if (!dupFam) { S.skills.slots[k] = nid; equipped = true; } else S.skills.slots[k] = null;
+        }
+        syncPreset();
+      }
       initPbRuntime(true);
-      return { ok: true, from: id, to: nid, family: it.family, grade: D.gradeOf(nid), isNew: r.isNew, lv: r.lv, count: r.count, equipped: equipped };
+      return { ok: true, from: id, to: nid, toFamily: nit.family, toName: nit.fullName, family: it.family, grade: D.gradeOf(nid), isNew: r.isNew, lv: r.lv, count: r.count, equipped: equipped, random: true };
     }
-    // 🔄 스킬 일괄 합성 (2026-12-30 v2.1) — 중복 5장 이상인 스킬을 낮은 등급(일반→희귀→영웅→전설→신화)부터 연쇄 합성
-    //   · 기존 mergeSkill 과 100% 같은 규칙 재사용 (5장→다음 등급 1장 · 슬롯에 있으면 자동 진화 · 성좌/신규 고정 등급 제외)
-    //   · 장착 슬롯은 mergeSkill 이 그대로 진화시키므로 안전 — 반환: { ok, count, results:[{from,to,family,grade,isNew,lv,equipped}] }
+    // 🔄 스킬 일괄 합성 (v3.0 랜덤 상위 등급) — 일반~전설 중복 5장 이상을 낮은 등급부터 연쇄 합성 · 신화→성좌는 불가
     function synthAllSkills() {
       const D = window.V2Skills10;
       if (!D || !D.bulkMergePlan) return { ok: false, reason: 'noskills' };
@@ -3839,9 +3888,111 @@
         if (!plan.length) break;
         const r = mergeSkill(plan[0].from);
         if (!r.ok) break;
-        results.push({ from: plan[0].from, to: r.to, family: r.family, grade: r.grade, isNew: r.isNew, lv: r.lv, equipped: r.equipped });
+        results.push({ from: plan[0].from, to: r.to, toFamily: r.toFamily, toName: r.toName, family: r.family, grade: r.grade, isNew: r.isNew, lv: r.lv, equipped: r.equipped });
       }
       return { ok: true, count: results.length, results: results };
+    }
+    // ── 🔮 v3.0 스킬 각성 (장비 제물 — 성좌 유일 루트) ──
+    //  · 신화 각성: 전설 스킬 1장 + 신화 장비 1개 + ✨ 별빛 가루 100,000 → 같은 계열 신화 스킬 100% 확정
+    //  · 성좌 각성: 신화 스킬 1장 + 성좌 장비 1개(또는 신화 장비 2개) + ✨ 별빛 가루 500,000 → 같은 계열 성좌 스킬 100% 확정
+    //  · 장착 중인 장비(S.weapon/armor/ring)와 🔒 잠금 장비(S.lock)는 제물 목록에서 항상 제외되고 함수에서도 거부한다
+    const AWAKEN = {
+      myth: { dust: 100000, gearGrade: 4, gearCount: 1, fromGrade: 4, toGrade: 5, label: '신화 각성' },
+      const: { dust: 500000, gearGrade: 5, gearCount: 1, altGrade: 4, altCount: 2, fromGrade: 5, toGrade: 6, label: '성좌 각성' },
+    };
+    function gearOwnedCat(id) { const it = window.V2Equip3 && window.V2Equip3.byId(id); return it ? it.cat : null; }
+    function gearEquippedId(cat) { return cat === 'armor' ? S.armor : cat === 'ring' ? S.ring : S.weapon; }
+    function gearOwnedMap(cat) { return cat === 'armor' ? S.armorOwned : cat === 'ring' ? S.ringOwned : S.weapons; }
+    function gearCount(id) { const c = gearOwnedCat(id); return c ? (gearOwnedMap(c)[id] | 0) : 0; }
+    function gearProtected(id) {
+      const c = gearOwnedCat(id); if (!c) return true;
+      if (gearEquippedId(c) === id) return true;        // 장착 장비 — 항상 보호
+      if (S.lock && S.lock[id]) return true;            // 🔒 잠금 장비 — 항상 보호
+      return false;
+    }
+    function toggleEquipLock(id) {
+      const it = window.V2Equip3 && window.V2Equip3.byId(id);
+      if (!it) return { ok: false, reason: 'unknown' };
+      const c = it.cat;
+      if ((gearOwnedMap(c)[id] | 0) <= 0) return { ok: false, reason: 'locked' };
+      if (S.lock[id]) delete S.lock[id]; else S.lock[id] = 1;
+      return { ok: true, id: id, locked: !!S.lock[id] };
+    }
+    function awakenInfo() {
+      const D = window.V2Skills10, E = window.V2Equip3;
+      const targets = [], gear = [], gearConst = [], gearMyth = [];
+      if (D) {
+        D.LIST.forEach(function (it) {
+          if (it.grade !== 4 && it.grade !== 5) return;
+          if (!((S.skills.owned[it.id] | 0) > 0)) return;
+          const nid = it.family + '_' + (it.grade + 1);
+          if (!D.byId(nid)) return;
+          targets.push({ id: it.id, family: it.family, name: it.familyName, fullName: it.fullName, grade: it.grade, gradeName: it.gradeName, nextId: nid, nextName: D.byId(nid).fullName,
+            kind: it.grade === 4 ? 'myth' : 'const', dust: it.grade === 4 ? AWAKEN.myth.dust : AWAKEN.const.dust, count: S.skills.owned[it.id] | 0, lv: (S.skills.lv[it.id] | 0) || 1, icon: D.byId(nid).icon });
+        });
+      }
+      if (E) {
+        E.ALL.forEach(function (id) {
+          const it = E.byId(id); if (!it || it.grade < 4) return;
+          const owned = gearCount(id); if (owned <= 0) return;
+          const prot = gearProtected(id), eq = gearEquippedId(it.cat) === id, lk = !!(S.lock && S.lock[id]);
+          const row = { id: id, name: it.name, full: it.full, cat: it.cat, catName: E.catInfo(it.cat).name, grade: it.grade, gradeName: it.gradeName, stage: it.stage, sub: it.sub, img: it.img, col: it.col, glow: it.glow, owned: owned, equipped: eq, locked: lk, protected: prot };
+          gear.push(row);
+          if (it.grade === 5) gearConst.push(row); else gearMyth.push(row);
+        });
+      }
+      return { dust: S.dust, myth: AWAKEN.myth, const: AWAKEN.const, targets: targets, gear: gear, gearConst: gearConst, gearMyth: gearMyth };
+    }
+    function awakenSkill(skillId, gearIds) {
+      const D = window.V2Skills10, E = window.V2Equip3;
+      if (!D || !E) return { ok: false, reason: 'nosystem' };
+      const it = D.byId(skillId);
+      if (!it) return { ok: false, reason: 'unknown' };
+      if (it.grade !== 4 && it.grade !== 5) return { ok: false, reason: 'grade' };
+      if (!((S.skills.owned[skillId] | 0) > 0)) return { ok: false, reason: 'locked' };
+      const nid = it.family + '_' + (it.grade + 1), nit = D.byId(nid);
+      if (!nit) return { ok: false, reason: 'nonext' };
+      const conf = it.grade === 4 ? AWAKEN.myth : AWAKEN.const;
+      const ids = Array.isArray(gearIds) ? gearIds.filter(function (v, i, a) { return typeof v === 'string' && a.indexOf(v) === i; }) : [];
+      // 제물 검증 — 개수 + 잠금/장착 보호(항상 거부)
+      const picked = [];
+      const cnt = {};
+      for (let i = 0; i < ids.length; i++) {
+        const gid = ids[i], gi = E.byId(gid);
+        if (!gi) return { ok: false, reason: 'badgear', id: gid };
+        if (gi.grade !== conf.gearGrade && !(conf.altGrade && gi.grade === conf.altGrade)) return { ok: false, reason: 'gear_grade', id: gid };
+        if (gearProtected(gid)) return { ok: false, reason: gearEquippedId(gi.cat) === gid ? 'gear_equipped' : 'gear_locked', id: gid };
+        cnt[gid] = (cnt[gid] | 0) + 1;
+        if (cnt[gid] > gearCount(gid)) return { ok: false, reason: 'gear_count', id: gid };
+        picked.push(gid);
+      }
+      let gearOk = false;
+      if (it.grade === 4) {
+        gearOk = picked.length === 1 && E.byId(picked[0]).grade === conf.gearGrade;
+      } else {
+        const hasConst = picked.some(function (id) { return E.byId(id).grade === 5; });
+        if (hasConst) gearOk = picked.length === 1 && E.byId(picked[0]).grade === 5;
+        else gearOk = picked.length === conf.altCount;
+      }
+      if (!gearOk) return { ok: false, reason: 'gear_need', need: conf };
+      if ((S.dust || 0) < conf.dust) return { ok: false, reason: 'dust', need: conf.dust, have: S.dust || 0 };
+      // 소모 — 별빛 가루 · 제물 장비 · 대상 스킬 카드 1장
+      S.dust -= conf.dust;
+      for (let i = 0; i < picked.length; i++) {
+        const gid = picked[i], gi = E.byId(gid), own = gearOwnedMap(gi.cat);
+        own[gid] = (own[gid] | 0) - 1;
+        if (own[gid] <= 0) delete own[gid];
+      }
+      const keepLv = Math.max(1, Math.min(D.LV_MAX, S.skills.lv[skillId] | 0 || 1));
+      S.skills.owned[skillId] = (S.skills.owned[skillId] | 0) - 1;
+      if (S.skills.owned[skillId] <= 0) { delete S.skills.owned[skillId]; delete S.skills.lv[skillId]; }
+      const r = addSkillCopy(nid);
+      S.skills.lv[nid] = Math.max(S.skills.lv[nid] | 0 || 1, keepLv);   // 각성 = 같은 스킬의 승격 — 강화 레벨을 그대로 이어받는다
+      let equipped = false;
+      for (let k = 0; k < S.skills.slots.length; k++) if (S.skills.slots[k] === skillId) { S.skills.slots[k] = nid; equipped = true; }
+      if (equipped) syncPreset();
+      initPbRuntime(true);
+      return { ok: true, from: skillId, to: nid, toName: nit.fullName, toFamily: nit.family, grade: nit.grade, gear: picked.slice(), gearNames: picked.map(function (id) { return E.byId(id).full; }), dust: conf.dust, lv: S.skills.lv[nid], isNew: r.isNew, equipped: equipped, kind: it.grade === 4 ? 'myth' : 'const' };
     }
     function castSlot(slot) {
       const id = S.skills.slots[slot | 0];
@@ -4129,6 +4280,7 @@
     }
     // 보스·일반몹 공격의 임팩트 프레임 — 영웅 피격(플래시·미세 넉백·HP 감소) + VFX/셰이크 이벤트
     function enemyStrike(ev, m, frameIdx, st) {
+      if (m) m.lungeT = 0.26;   // 🛠️ v3.1 — 몬스터 공격 런지(앞으로 쿵 밀려들었다 복귀)
       if (m && m.ap && m.ap.on) return;                // 🎬🔥 보스 등장 연출(ap.on) 중 — 보스 공격 없음(영웅 무적 대기)
       const def = m.def || {};
       const theme = m.theme || def.theme || themeKeyOf(S.stage);
@@ -4271,7 +4423,8 @@
       if (ending) {
         // 연출 종료 → 도착(bossArrive) → WARNING 해제·퀵슬롯/BOSS HP 바 복귀·정식 교전 시작
         ap.on = false; m.x = ap.x1; m.state = 'idle'; m.idleT = 0; m.moMode = 'walk'; m.moT = 0; m.moIdx = 0; m.moWait = 0; m.moAtkT = 0; m.moAtkIdx = -1;
-        S.shake = Math.max(S.shake, 3.4);
+        m.roarT = 0.55;   // 🛠️ v3.1 — 등장 연출 끝 포효
+        S.shake = Math.max(S.shake, 5.0);
         ev.push({ type: 'bossArrive', id: m.id, name: m.name, boss: true, theme: m.theme || def.theme, x: +m.x.toFixed(2), intro: true });
       }
     }
@@ -4300,8 +4453,9 @@
         }
         if (ap.t >= ap.dur - 1e-6) {
           ap.on = false; m.x = ap.x1; m.state = 'idle'; m.idleT = 0; m.moMode = 'walk'; m.moT = 0; m.moIdx = 0; m.moWait = 0;
-          S.shake = Math.max(S.shake, 3.4);
-          ev.push({ type: 'bossArrive', id: m.id, name: m.name, boss: true, theme: m.theme || def.theme, x: +m.x.toFixed(2) });
+          m.roarT = 0.55;   // 🛠️ v3.1 — 도착 포효(몸 부풀림 + 굵은 충격파 + 강한 셰이크)
+          S.shake = Math.max(S.shake, 5.0);
+          ev.push({ type: 'bossArrive', id: m.id, name: m.name, boss: true, theme: m.theme || def.theme, x: +m.x.toFixed(2), roar: true });
         }
       }
     }
@@ -4519,7 +4673,7 @@
         lvAtk: S.lv.atk, lvHp: S.lv.hp, lvSpd: S.lv.spd, lvCritDmg: S.lv.critDmg, lvCrit: S.lv.crit, lvNebulaDmg: S.lv.nebulaDmg, lvNebula: S.lv.nebula, gender: S.gender,
         lv: S.level, exp: S.exp, sp: S.sp, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold,
         weapon: S.weapon, weapons: S.weapons,
-        equip3: { enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring },
+        equip3: { enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring, lock: S.lock },
         s10Owned: S.skills.owned, s10Lv: S.skills.lv, s10Presets: S.skills.presets, s10ActivePreset: S.skills.activePreset,
       };
     }
@@ -4701,6 +4855,7 @@
       castSkill: castSkill, castSlot: castSlot, setAuto: setAuto,
       autoRangeInfo: autoRangeInfo, autoCastable: autoCastable, autoCanCast: autoCanCast,
       equipSkill: equipSkill, replaceSkillSlot: replaceSkillSlot, autoEquipSkills: autoEquipSkills, summonSkills: summonSkills, mergeSkill: mergeSkill, synthAllSkills: synthAllSkills,
+      enhanceSkill: enhanceSkill, awakenSkill: awakenSkill, awakenInfo: awakenInfo, toggleEquipLock: toggleEquipLock, gearCount: gearCount, gearProtected: gearProtected,
       skillState: skillState, grantSkill: grantSkill, addSkillCopy: addSkillCopy, setEquipMap: setEquipMap,
       setSlots: setSlots, setActivePreset: setActivePreset, resetPreset: resetPreset,
       triggerPassive: triggerPassive, initPbRuntime: initPbRuntime,

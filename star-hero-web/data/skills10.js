@@ -39,22 +39,38 @@ window.V2Skills10 = (function () {
     { ix: 6, key: 'constellation', name: '성좌', col: '#7cf5ff', deep: '#2a5fd6', glow: 'rgba(124,245,255,0.75)' },
   ];
 
-  // 등급별 타격감 (기존 4계열×6등급 그대로)
+  // 등급별 타격감 — v3.0 등급 차별화: 일반 → 성좌
+  //   크기(scale) ×1.00 → ×1.12 → ×1.25 → ×1.38 → ×1.52 → ×1.70
+  //   잔광(afterglow): 희귀+ · 외곽 광채(glow 0.30→1.24): 영웅+ · 금빛 스파크(sparkCol): 전설+ · 보랏·황금 플래시: 신화+ · 성좌 오로라(aurora)+브리프 암전·컷인(cutin)
   const FEEL = {
-    1: { hitstop: 0.035, punch: 1.5, slam: 0.0, shake: 1.2, flashA: 0.10, skyDim: 0.00, sparks: 4,  rings: 0, scale: 0.80, numKind: 'g1', pop: 2.8 },
-    2: { hitstop: 0.045, punch: 2.2, slam: 0.0, shake: 1.8, flashA: 0.15, skyDim: 0.00, sparks: 9,  rings: 0, scale: 0.94, numKind: 'g2', pop: 3.2 },
-    3: { hitstop: 0.055, punch: 3.2, slam: 0.0, shake: 2.4, flashA: 0.22, skyDim: 0.16, sparks: 14, rings: 1, scale: 1.18, numKind: 'g3', pop: 3.7 },
-    4: { hitstop: 0.068, punch: 4.5, slam: 0.0, shake: 3.0, flashA: 0.30, skyDim: 0.28, sparks: 18, rings: 1, scale: 1.30, numKind: 'g4', pop: 4.3 },
-    5: { hitstop: 0.080, punch: 4.2, slam: 5.8, shake: 3.6, flashA: 0.38, skyDim: 0.38, sparks: 26, rings: 2, scale: 1.42, numKind: 'g5', pop: 4.9 },
-    6: { hitstop: 0.090, punch: 4.5, slam: 7.0, shake: 4.5, flashA: 0.44, skyDim: 0.48, sparks: 36, rings: 3, scale: 1.55, numKind: 'g6', pop: 5.6 },
+    1: { hitstop: 0.028, punch: 1.4, slam: 0.0, shake: 0.7, flashA: 0.10, skyDim: 0.00, sparks: 4,  rings: 0, scale: 1.00, numKind: 'g1', pop: 2.8, glow: 0.30, afterglow: 0, aurora: 0, cutin: 0, flashCol: '#c8cede', sparkCol: '#e6ebf5' },
+    2: { hitstop: 0.040, punch: 2.0, slam: 0.0, shake: 1.2, flashA: 0.16, skyDim: 0.00, sparks: 8,  rings: 0, scale: 1.12, numKind: 'g2', pop: 3.2, glow: 0.46, afterglow: 1, aurora: 0, cutin: 0, flashCol: '#56b6ff', sparkCol: '#bfe4ff' },
+    3: { hitstop: 0.054, punch: 2.8, slam: 0.0, shake: 1.9, flashA: 0.24, skyDim: 0.10, sparks: 14, rings: 1, scale: 1.25, numKind: 'g3', pop: 3.7, glow: 0.64, afterglow: 1, aurora: 0, cutin: 0, flashCol: '#ff9447', sparkCol: '#ffc98a' },
+    4: { hitstop: 0.070, punch: 3.8, slam: 0.0, shake: 2.8, flashA: 0.32, skyDim: 0.22, sparks: 20, rings: 1, scale: 1.38, numKind: 'g4', pop: 4.3, glow: 0.84, afterglow: 1, aurora: 0, cutin: 0, flashCol: '#ffd04a', sparkCol: '#ffd76a' },
+    5: { hitstop: 0.086, punch: 4.4, slam: 5.6, shake: 4.2, flashA: 0.40, skyDim: 0.34, sparks: 28, rings: 2, scale: 1.52, numKind: 'g5', pop: 4.9, glow: 1.02, afterglow: 1, aurora: 0, cutin: 0, flashCol: '#c98bff', sparkCol: '#e0b3ff' },
+    6: { hitstop: 0.104, punch: 4.8, slam: 7.6, shake: 5.8, flashA: 0.48, skyDim: 0.48, sparks: 40, rings: 3, scale: 1.70, numKind: 'g6', pop: 5.6, glow: 1.24, afterglow: 1, aurora: 1, cutin: 1, flashCol: '#7cf5ff', sparkCol: '#9ff8ff' },
   };
+  // v3.0 등급별 대상 수 보너스 — 일반 0 · 희귀 +1 · 영웅 +2 · 전설 +3 · 신화 +4 · 성좌 +6(사실상 전부)
+  const TGT_ADD = [0, 1, 2, 3, 4, 6];
+  // v3.0 등급별 피해 배율 — 일반 ×1.00 → 성좌 ×2.02 (등급이 오를 때 대상·타격 수뿐 아니라 한 방도 커진다)
+  const GRADE_DMG = [1.00, 1.15, 1.32, 1.52, 1.75, 2.02];
+  function _gm(base, caps) {
+    const out = []; for (let i = 0; i < 6; i++) out.push(+(base * GRADE_DMG[i]).toFixed(2));
+    // caps = 등급별 최대 대상 수 (상한)
+    return caps ? out.map(function (v, i) { return Math.min(v, caps); }) : out;
+  }
 
   // 기존 액티브 4계열 밸런스 (skills24.js TUNE 그대로)
+  // ══════════ v3.0 등급 차별화 (일반 → 성좌) — 4계열 핵심 액티브 ══════════
+  //  · 대상 수: cap = 기본 + TGT_ADD[g-1] (일반 0 · 희귀 +1 · 영웅 +2 · 전설 +3 · 신화 +4 · 성좌 +6)
+  //  · 타격/파동: 일반 1 → 전설 +1타(2) → 신화 +1파동(3) → 성좌 +2파동(5)
+  //  · 피해 배율: 기본 × GRADE_DMG[g-1] (×1.00 → ×1.15 → ×1.32 → ×1.52 → ×1.75 → ×2.02)
   const TUNE = {
-    meteor:    { cd: [5.0, 5.0, 5.5, 6.0, 6.5, 7.0],   hits: [1, 2, 3, 4, 6, 8], cap: [2, 3, 4, 4, 5, 6],  mult: [1.8, 1.8, 1.9, 2.0, 2.1, 2.2], dur: [0.62, 0.72, 0.84, 0.98, 1.15, 1.32], step: [0, 0.06, 0.06, 0.06, 0.055, 0.05], stagger: 0.014 },
-    crescent:  { cd: [7.0, 7.0, 7.5, 8.0, 8.5, 9.0],   hits: [1, 2, 3, 4, 6, 8], cap: [3, 4, 5, 6, 8, 10], mult: [1.6, 1.6, 1.7, 1.8, 1.9, 2.0], dur: [0.85, 1.00, 1.15, 1.32, 1.50, 1.70], step: [0, 0.10, 0.10, 0.10, 0.095, 0.09], stagger: 0.0 },
-    judgement: { cd: [10.0, 10.0, 10.5, 11.0, 11.5, 12.0], hits: [1, 2, 3, 5, 6, 9], cap: [2, 3, 3, 3, 4, 4],  mult: [2.0, 2.0, 2.1, 2.2, 2.3, 2.4], dur: [1.00, 1.15, 1.30, 1.50, 1.70, 1.95], step: [0, 0.16, 0.15, 0.14, 0.13, 0.12], stagger: 0.012 },
-    explosion: { cd: [12.0, 12.0, 12.5, 13.0, 13.5, 14.0], hits: [1, 2, 3, 5, 7, 10], cap: [4, 5, 6, 8, 10, 12], mult: [1.8, 1.8, 1.9, 2.0, 2.1, 2.2], dur: [0.95, 1.08, 1.22, 1.40, 1.60, 1.85], step: [0, 0.12, 0.11, 0.10, 0.09, 0.085], stagger: 0.03 },
+    // v3.1 4코어 액티브 기본 배율 상향 — 별빛 심판 2.6→3.6 기준 비례(×1.375): 유성 2.4→3.3 · 초승달 2.1→2.9 · 성운 2.2→3.0
+    meteor:    { cd: [5.0, 5.0, 5.5, 6.0, 6.5, 7.0],   hits: [1, 1, 1, 2, 3, 5], cap: [2, 3, 4, 5, 6, 8],  mult: _gm(3.3, 0), dur: [0.62, 0.62, 0.70, 0.86, 0.96, 1.10], step: [0, 0, 0, 0.18, 0.15, 0.12], stagger: 0.014 },
+    crescent:  { cd: [7.0, 7.0, 7.5, 8.0, 8.5, 9.0],   hits: [1, 1, 1, 2, 3, 5], cap: [3, 4, 5, 6, 8, 10], mult: _gm(2.9, 0), dur: [0.85, 0.85, 0.95, 1.15, 1.32, 1.55], step: [0, 0, 0, 0.20, 0.16, 0.13], stagger: 0.0 },
+    judgement: { cd: [10.0, 10.0, 10.5, 11.0, 11.5, 12.0], hits: [1, 1, 1, 2, 3, 5], cap: [2, 3, 4, 5, 6, 8],  mult: _gm(3.6, 0), dur: [1.00, 1.00, 1.10, 1.36, 1.55, 1.85], step: [0, 0, 0, 0.22, 0.18, 0.15], stagger: 0.012 },
+    explosion: { cd: [12.0, 12.0, 12.5, 13.0, 13.5, 14.0], hits: [1, 1, 1, 2, 3, 5], cap: [4, 5, 6, 7, 8, 10], mult: _gm(3.0, 0), dur: [0.95, 0.95, 1.05, 1.25, 1.45, 1.70], step: [0, 0, 0, 0.24, 0.19, 0.16], stagger: 0.03 },
   };
   // 은하 쇄도 — 전방 단일 다연타 (CD 11s 고정 · 등급별 7→9→11→13→15→20연타 · 막타 2.0× 폭발)
   //  · 사용자 ZIP(7) galaxy_rush: 등급마다 8프레임 투명 210×210 RGBA 애니메이션 + 64×64 전용 아이콘
@@ -96,18 +112,17 @@ window.V2Skills10 = (function () {
     },
   };
 
-  // 타격 대상 수 (실제 전투 판정 1:1 — engine/combat.js fireWave)
-  //  · meteor/crescent/judgement : 파동 1회당 slice(0, cap) → cap 그대로
-  //  · explosion : cap 은 [4,5,6,8,10,12] 지만 판정 필터 |m.x − cx| ≤ 80px 안에 최대로 들어오는 몬스터 수는
-  //      최소 간격 23px(spacingFor 하한) 기준 160/23 + 1 = 7마리 → 등급별 실제 최대 = min(cap, 7) = [4,5,6,7,7,7]
-  //      (실측: stage 1~12·23 전수 — sp23/26 에서 7, sp32~36 에서 5)
-  //  · galaxy_rush : S.monsters[0] 단일 1마리 (연타 7~20회)
-  const EXPLOSION_TARGETS = TUNE.explosion.cap.map(function (v) { return Math.min(v, 7); });
+  // 타격 대상 수 — v3.0: 등급별 cap = 기본 + TGT_ADD (일반 0 · 희귀 +1 · 영웅 +2 · 전설 +3 · 신화 +4 · 성좌 +6) · 폭발 반경도 등급 비례(80 + 6×(등급−1)px, engine/combat.js fireWave)
+  //  · 실제 전투 판정: meteor/crescent/judgement/explosion 모두 slice(0, cfg.cap) — judgement 착탄 반경 46 + 5×(등급−1)px
+  //  · galaxy_rush = 맨 앞 적 1마리 단일 다연타(타수 7→20) · 신규 7종 고정 등급은 자기 등급 cap 그대로
+  const EXPLOSION_TARGETS = TUNE.explosion.cap.slice();
+  const JUDGEMENT_RADIUS = function (g) { return 46 + 5 * ((g | 0) - 1); };
+  const EXPLOSION_RADIUS = function (g) { return 80 + 6 * ((g | 0) - 1); };
   const FAMILIES = [
     { id: 'meteor', elem: 'sun',                 name: '유성 일섬',     role: 'active',  roleName: '액티브', sub: '직선 관통', area: '직선 관통', desc: '대검을 앞으로 내지르며 혜성 같은 별빛 빔을 직선으로 쏘아 보내요. 앞줄의 적들을 한 번에 꿰뚫고, 쿨타임이 짧아 자주 터뜨리는 주력기예요.',        glyph: '☄️', icon: 'data/skill10/icon_meteor_slash.png',          color: '#ffb347', deep: '#8a3c10', glow: 'rgba(255,196,90,0.65)', fxPrefix: 'data/skill/fx_meteor_beam_', target: { kind: 'max', per: TUNE.meteor.cap, note: '앞줄부터 관통' } },
     { id: 'crescent', elem: 'moon',               name: '초승달 검파',   role: 'active',  roleName: '액티브', sub: '원거리 관통 파동', area: '원거리 관통 파동', desc: '초승달 모양의 별빛 파동을 멀리 날려 보내요. 파동이 지나가는 길의 적을 차례로 베어서, 줄지어 선 잡몹 무리에 특히 강해요.', glyph: '🌙', icon: 'data/skill10/icon_crescent_wave.png',         color: '#56b6ff', deep: '#1d4ead', glow: 'rgba(86,182,255,0.65)', fxPrefix: 'data/skill/fx_crescent_wave_', target: { kind: 'max', per: TUNE.crescent.cap, note: '앞줄부터 관통' } },
-    { id: 'judgement', elem: 'sun',              name: '별빛 심판',     role: 'active',  roleName: '액티브', sub: '하늘 낙하 대검 폭격', area: '광역 낙하 폭격', desc: '하늘에서 별빛 대검이 쿵쿵 떨어져 착탄 지점을 내리쳐요. 적들이 몰린 자리를 골라 계속 내리찍어서, 뭉쳐 있을수록 화력이 커져요.', glyph: '⚔️', icon: 'data/skill10/icon_starlight_judgement.png', color: '#ffe27a', deep: '#8a5400', glow: 'rgba(255,226,122,0.65)', fxPrefix: 'data/skill/fx_falling_sword_', target: { kind: 'max', per: TUNE.judgement.cap, note: '착탄 ±46px' } },
-    { id: 'explosion', elem: 'star',              name: '성운 폭발',     role: 'active',  roleName: '액티브', sub: '화면 광역 별빛 대폭발', area: '광역 폭발', desc: '화면 가득 별빛 성운을 터뜨려 넓은 범위의 적을 한꺼번에 쓸어요. 잡몹이 많이 몰렸을 때 탭 한 번으로 싹 정리하는 광역기예요.', glyph: '💥', icon: 'data/skill10/icon_nebula_explosion.png',   color: '#ff7ab8', deep: '#8a1a5c', glow: 'rgba(255,122,184,0.65)', fxPrefix: '', target: { kind: 'max', per: EXPLOSION_TARGETS, note: '폭발 ±80px' } },
+    { id: 'judgement', elem: 'sun',              name: '별빛 심판',     role: 'active',  roleName: '액티브', sub: '하늘 낙하 대검 폭격', area: '광역 낙하 폭격', desc: '하늘에서 별빛 대검이 쿵쿵 떨어져 착탄 지점을 내리쳐요. 적들이 몰린 자리를 골라 계속 내리찍어서, 뭉쳐 있을수록 화력이 커져요.', glyph: '⚔️', icon: 'data/skill10/icon_starlight_judgement.png', color: '#ffe27a', deep: '#8a5400', glow: 'rgba(255,226,122,0.65)', fxPrefix: 'data/skill/fx_falling_sword_', target: { kind: 'max', per: TUNE.judgement.cap, note: '착탄 반경 등급 비례' } },
+    { id: 'explosion', elem: 'star',              name: '성운 폭발',     role: 'active',  roleName: '액티브', sub: '화면 광역 별빛 대폭발', area: '광역 폭발', desc: '화면 가득 별빛 성운을 터뜨려 넓은 범위의 적을 한꺼번에 쓸어요. 잡몹이 많이 몰렸을 때 탭 한 번으로 싹 정리하는 광역기예요.', glyph: '💥', icon: 'data/skill10/icon_nebula_explosion.png',   color: '#ff7ab8', deep: '#8a1a5c', glow: 'rgba(255,122,184,0.65)', fxPrefix: '', target: { kind: 'max', per: EXPLOSION_TARGETS, note: '폭발 반경 등급 비례' } },
     { id: 'battle_momentum', elem: 'sun',        name: '전장의 기세',   role: 'buff',    roleName: '버프',   sub: '20s마다 8s · ATK↑ · 황금 오라', area: '용사 자신 · 공격력 버프', desc: '용사 주변에 황금빛 오라가 타오르며 공격력이 확 올라요. 20초마다 8초 동안 자동으로 켜져서, 켜진 동안 평타와 스킬 데미지가 한꺼번에 커져요.', glyph: '⚔️', icon: 'data/skill10/icon_battle_momentum.png',    color: '#ffd35c', deep: '#8a5400', glow: 'rgba(255,211,92,0.70)', cycle: 20, dur: 8, stat: 'ATK', values: [20, 32, 48, 66, 84, 100], fam: 'batk', target: { kind: 'self', label: '자기 자신 (버프)', note: '용사 · 공격력 버프' } },
     { id: 'starlight_acceleration', elem: 'moon', name: '별빛 가속',     role: 'buff',    roleName: '버프',   sub: '25s마다 8s · SPD↑ · 청록 오라 (2.5× 상한)', area: '용사 자신 · 공격속도 버프', desc: '청록빛 오라가 휘감기며 공격 속도가 빨라져요. 25초마다 8초 동안 자동으로 켜져서, 켜진 동안에는 평타 3연타가 더 촘촘하게 들어가요.', glyph: '⚡', icon: 'data/skill10/icon_starlight_acceleration.png', color: '#67e8f9', deep: '#0d6b8a', glow: 'rgba(103,232,249,0.70)', cycle: 25, dur: 8, stat: 'SPD', values: [15, 25, 36, 48, 62, 75], fam: 'bspd', target: { kind: 'self', label: '자기 자신 (버프)', note: '용사 · 공격 속도 버프' } },
     { id: 'galaxy_rush', elem: 'star',            name: '은하 쇄도',     role: 'active',  roleName: '액티브', sub: 'CD 11s · 단일 7→20연타 · 막타 2.0× 폭발', area: '단일 대상 집중', desc: '전방의 적 한 명에게 은하수 같은 연속 참격을 쏟아붓고, 마지막 일격은 2.0배 폭발로 마무리해요. 보스처럼 단단한 단일 대상에게 최고의 화력을 퍼붓는 결전기예요.', glyph: '🌌', icon: GALAXY_ICON(0), color: '#a78bfa', deep: '#3a1a9e', glow: 'rgba(167,139,250,0.70)', fxPrefix: '', target: { kind: 'single', per: [1, 1, 1, 1, 1, 1], note: '맨 앞 적 집중' } },
@@ -159,9 +174,13 @@ window.V2Skills10 = (function () {
   //   · 같은 등급 안의 모든 스킬은 100% 균등 추첨 (가중치 없음) — 개별 확률 = 등급 확률 ÷ 그 등급 계열 풀 크기
   //     풀: 일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11 · 성좌 10 (data/skills10.js BY_GRADE 실배열이 단일 진실 원천)
   //   · 폴백 상수(창 없을 때) = SKILL_RATES 사본 — 창이 있으면 항상 window.V2Summon.ratesFor(lv, 'skill') 를 쓴다
+  // 🆕 v3.0 스킬 소환 등급 확률표 — 일반·희귀 넉넉 · 영웅·전설·신화 확실히 희귀 · 성좌 0%(뽑기 제외 · 장비 각성 전용)
+  //   Lv.1 70.00/27.65/1.90/0.37/0.08/0 · Lv.5 62.00/34.05/3.10/0.68/0.17/0 · Lv.10 52.00/41.65/4.60/1.20/0.55/0 (각 행 합 100.00)
+  //   · 같은 등급 안 모든 스킬 100% 균등 · 개별 확률 = 등급 확률 ÷ 그 등급 풀 크기
+  //   · 성좌(6)는 어떤 소환 레벨에서도 0.00% — 오직 🔮 스킬 각성(장비 제물)으로만 획득
   const SKILL_RATES = [
-    [68.00, 30.26, 1.50, 0.18, 0.05, 0.01], [66.00, 31.92, 1.75, 0.25, 0.07, 0.01], [64.00, 33.47, 2.11, 0.32, 0.09, 0.01], [62.00, 34.97, 2.49, 0.41, 0.12, 0.01], [60.00, 36.44, 2.90, 0.50, 0.15, 0.01],
-    [57.60, 38.41, 3.18, 0.61, 0.19, 0.01], [55.20, 40.37, 3.47, 0.72, 0.23, 0.01], [52.80, 42.32, 3.77, 0.82, 0.28, 0.01], [50.40, 44.25, 4.08, 0.91, 0.34, 0.02], [48.00, 46.18, 4.40, 1.00, 0.40, 0.02]
+    [70.00, 27.65, 1.90, 0.37, 0.08, 0.00], [68.00, 29.25, 2.20, 0.44, 0.11, 0.00], [66.00, 30.85, 2.50, 0.52, 0.13, 0.00], [64.00, 32.45, 2.80, 0.60, 0.15, 0.00], [62.00, 34.05, 3.10, 0.68, 0.17, 0.00],
+    [60.00, 35.60, 3.40, 0.78, 0.22, 0.00], [58.00, 37.15, 3.70, 0.88, 0.27, 0.00], [56.00, 38.70, 4.00, 0.98, 0.32, 0.00], [54.00, 40.20, 4.30, 1.08, 0.42, 0.00], [52.00, 41.65, 4.60, 1.20, 0.55, 0.00]
   ];
   const RATES = SKILL_RATES[4].slice();   // (하위 호환) Lv.5 기준 스킬 확률표
   function ratesFor(lv) {
@@ -176,7 +195,9 @@ window.V2Skills10 = (function () {
   // 💎 소환 단가 ~1/3 인하 — 1회 4 · 5연차 20 · 10연차 35 · 30연차 90 (1회 기준 25% 할인, 3.0💎/회)
   const COST_ONE = 4, COST_FIVE = 20, COST_TEN = 35, COST_THIRTY = 90;
   const MERGE_NEED = 5;
-  const LV_STEP = 0.08, LV_MAX = 10;
+  const MERGE_MAX_GRADE = 5;                      // v3.0: 1→2 … 4→5 랜덤 합성 가능 · 5 신화 → 6 성좌 는 각성 전용 (합성 차단)
+  const ENH_COST = [1, 2, 3, 5, 7, 10, 14, 19, 25];   // v3.0 강화(Lv.n→n+1) 필요 같은 스킬 중복 카드 수 · 합계 86장 (Lv.1→10)
+  const LV_STEP = 0.25, LV_MAX = 10;             // v3.0: Lv.1→10 = ×3.25 (등급 점프와 맞먹는 큰 보상)
   const SPD_CAP = 2.5;                            // 별빛 가속 포함 총 공격속도 하드 상한
 
   const LIST = [];
@@ -253,33 +274,53 @@ window.V2Skills10 = (function () {
     for (let g = 6; g >= 1; g--) { const id = fam + '_' + g; if ((owned[id] | 0) > 0) { best = id; break; } }
     return best;
   }
+  // v3.0: 확률 0인 등급(성좌)은 절대 나오지 않는다 — 0% 칸을 건너뛰고 마지막 유효 등급을 보장
   function roll(rand, lv) {
     const r1 = rand == null ? Math.random() : rand;
     const RT = ratesFor(lv == null ? 1 : lv);
-    let acc = 0, gi = 0;
+    let acc = 0, gi = 0, last = 0;
     const p0 = r1 * 100;
-    for (let k = 0; k < RT.length; k++) { acc += RT[k]; if (p0 < acc) { gi = k; break; } gi = k; }
+    for (let k = 0; k < RT.length; k++) {
+      if (!(RT[k] > 0)) continue;
+      last = k; acc += RT[k];
+      if (p0 < acc) { gi = k; break; }
+      gi = k;
+    }
+    if (!(RT[gi] > 0)) gi = last;
     const r2 = rand == null ? Math.random() : (r1 * 7.13 + 0.37) % 1;
     const pool = BY_GRADE[gi] || FAMILIES;
     const fam = pool[Math.floor(r2 * pool.length) % pool.length];
     return fam.id + '_' + (gi + 1);
   }
+  // v3.0 합성 = 상위 등급 랜덤 — 같은 스킬 중복 5장 → 다음 등급 전체 풀에서 100% 균등 무작위 1장 (계열 고정 아님)
+  function canMergeGrade(g) { return (g | 0) >= 1 && (g | 0) < MERGE_MAX_GRADE; }
+  function mergePool(grade) {
+    const gi = (grade | 0) - 1; const pool = BY_GRADE[gi] || [];
+    return pool.map(function (f) { return f.id + '_' + grade; }).filter(function (id) { return !!BY_ID[id]; });
+  }
+  function randomMergeTarget(grade, rand) {
+    const pool = mergePool(grade); if (!pool.length) return null;
+    const r = rand == null ? Math.random() : rand;
+    return pool[Math.floor(r * pool.length) % pool.length];
+  }
+  // v3.0 강화 = 같은 스킬 중복 카드 소모 레벨업 — lv → lv+1 에 필요한 카드 수 (최고 레벨이면 null)
+  function enhNeed(lv) { const i = ((lv | 0) || 1) - 1; return (i >= 0 && i < ENH_COST.length) ? ENH_COST[i] : null; }
 
-  // ── 🔄 일괄 합성 미리보기/계획 (2026-12-30 v2.1) — 실제 상태는 건드리지 않고 owns 사본에서 합성 계획을 만든다 ──
-  //   · 같은 규칙: 같은 스킬 중복 5장 → 다음 등급 1장 (nextId 가 있는 것만 · 성좌는 최고 등급이라 제외 · 신규 7종 고정 등급은 nextId null 이라 제외)
-  //   · 순서: 낮은 등급(일반→희귀→영웅→전설→신화)부터, 등급 안에서는 BY_GRADE 순서 — 연쇄 합성(만들어 낸 상위 등급도 5장이 모이면 계속)
+  // ── 🔄 일괄 합성 미리보기/계획 (v3.0 랜덤 상위 등급) — owns 사본에서 합성 계획을 만든다 ──
+  //   · 규칙: 일반~전설(1~4등급) 스킬 중복 5장 → 다음 등급 전체 풀에서 무작위 1장 (신규 고정 등급 포함) · 신화(5)→성좌(6) 는 절대 합성하지 않는다(각성 전용)
+  //   · 순서: 낮은 등급부터 연쇄 합성(만들어 낸 상위 등급이 5장 모이면 계속) · 목표는 실제 합성과 같은 randomMergeTarget
   function bulkMergePlan(owned, limit) {
     const cp = {}; for (const k in (owned || {})) cp[k] = owned[k] | 0;
     const out = [];
-    for (let g = 1; g <= 5; g++) {
-      const pool = BY_GRADE[g - 1] || [];
-      for (let i = 0; i < pool.length; i++) {
-        let id = pool[i].id + '_' + g;
+    for (let g = 1; g < MERGE_MAX_GRADE; g++) {
+      const ids = mergePool(g);
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
         while ((cp[id] | 0) >= MERGE_NEED) {
-          const nid = nextId(id); if (!nid) break;
           cp[id] = (cp[id] | 0) - MERGE_NEED; if (cp[id] <= 0) delete cp[id];
-          cp[nid] = (cp[nid] | 0) + 1;
-          out.push({ from: id, to: nid });
+          const tid = randomMergeTarget(g + 1); if (!tid) break;
+          cp[tid] = (cp[tid] | 0) + 1;
+          out.push({ from: id, grade: g, to: tid });
           if (limit && out.length >= limit) return out;
         }
       }
@@ -299,8 +340,8 @@ window.V2Skills10 = (function () {
   const ROLE_ORDER = ['active', 'buff', 'special', 'passive'];
 
   return {
-    GRADES: GRADES, FEEL: FEEL, TUNE: TUNE, GALAXY: GALAXY, FAMILIES: FAMILIES, LIST: LIST, NEW: NEW, BY_GRADE: BY_GRADE, familiesForGrade: familiesForGrade, DEFAULT_FAMILIES: FAMILIES.filter(function (f) { return !f.fixedGrade; }),
-    RATES: RATES, SKILL_RATES: SKILL_RATES, ratesFor: ratesFor, individualRates: individualRates, bulkMergePlan: bulkMergePlan, COST_ONE: COST_ONE, COST_FIVE: COST_FIVE, COST_TEN: COST_TEN, COST_THIRTY: COST_THIRTY, MERGE_NEED: MERGE_NEED, LV_STEP: LV_STEP, LV_MAX: LV_MAX, SPD_CAP: SPD_CAP,
+    GRADES: GRADES, FEEL: FEEL, TUNE: TUNE, GALAXY: GALAXY, FAMILIES: FAMILIES, LIST: LIST, NEW: NEW, BY_GRADE: BY_GRADE, familiesForGrade: familiesForGrade, DEFAULT_FAMILIES: FAMILIES.filter(function (f) { return !f.fixedGrade; }), JUDGEMENT_RADIUS: JUDGEMENT_RADIUS, EXPLOSION_RADIUS: EXPLOSION_RADIUS,
+    RATES: RATES, SKILL_RATES: SKILL_RATES, ratesFor: ratesFor, individualRates: individualRates, bulkMergePlan: bulkMergePlan, COST_ONE: COST_ONE, COST_FIVE: COST_FIVE, COST_TEN: COST_TEN, COST_THIRTY: COST_THIRTY, MERGE_NEED: MERGE_NEED, MERGE_MAX_GRADE: MERGE_MAX_GRADE, ENH_COST: ENH_COST, enhNeed: enhNeed, canMergeGrade: canMergeGrade, mergePool: mergePool, randomMergeTarget: randomMergeTarget, TGT_ADD: TGT_ADD, GRADE_DMG: GRADE_DMG, LV_STEP: LV_STEP, LV_MAX: LV_MAX, SPD_CAP: SPD_CAP,
     DEFAULT_OWNED: DEFAULT_OWNED, DEFAULT_LV: DEFAULT_LV, DEFAULT_PRESETS: DEFAULT_PRESETS, ROLE_ORDER: ROLE_ORDER,
     byId: byId, familyOf: familyOf, familyInfo: familyInfo, gradeOf: gradeOf, gradeInfo: gradeInfo, nextId: nextId, targetText: targetText,
     lvMul: lvMul, totalMult: totalMult, pct: pct, pctText: pctText, bestOwned: bestOwned, roll: roll,
