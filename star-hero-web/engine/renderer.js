@@ -5663,44 +5663,167 @@
     }
 
     // ⑬ 유성우 — ZIP(8) 분홍·청록 크리스탈 유성 마스터(↘ 대각 낙하 다발) · 등급↑ 개수·크기↑
+    //   🌠 v3.2.1 — 그림(크리스탈 마스터 6장)은 v3.2 그대로 두고, '낙하 패턴'만 v2.1 불규칙 폭격으로 되돌린다.
+    //   · 착탄 시각 = v2.1 해시 클러스터 계획 mshPlan(cfg) (2~3발 우르르 → 텀 → 1발 → 연타 · 전투 판정 T 는 combat.js 그대로 · |V−T| ≤ 0.088s)
+    //   · 발마다 각도 38~52°(전체 ↘ 대각선 유지 · 스프라이트 원래 45° 기준 ±7°) · 크기 0.78~1.32× · 낙하 0.20~0.41s(소형 빠름 ↔ 대장 느림) · 착탄 x ±16px
+    //   · 앞·뒤 시간차를 두고 착탄 섬광 → 별 폭발 → 크리스탈 파편 → 지면 충격 링이 연쇄로 팡팡
+    //   · 전부 hash(seed) 순수 함수 (Math.random 없음 · 1×/2× 동일 · 전투 판정 무관)
+    function mshMasterGeo(seed, xj, V) {
+      const thDeg = 38 + 14 * hash(seed, 2.1), th = thDeg * Math.PI / 180;
+      const u = hash(seed, 4.3), h2 = hash(seed, 4.7), h3 = hash(seed, 1.3);
+      let sz, D;
+      if (u < 0.30) { sz = 0.78 + 0.16 * h2; D = 0.21 + 0.05 * h3; }            // 날렵한 소형 · 빠릿빠릿
+      else if (u > 0.66) { sz = 1.10 + 0.22 * h2; D = 0.32 + 0.08 * h3; }     // 묵직한 대장 · 천천히
+      else { sz = 0.92 + 0.18 * h2; D = 0.26 + 0.06 * h3; }                    // 중형
+      D = Math.max(0.16, Math.min(D, V - 0.02));
+      const ix = clamp(xj + (hash(seed, 3.7) - 0.5) * 32, fieldLeft + 22, fieldLeft + fieldW - 14);
+      return { thDeg: thDeg, th: th, cs: Math.cos(th), sn: Math.sin(th), ix: ix, D: D, sz: sz, cls: u < 0.30 ? 0 : (u > 0.66 ? 2 : 1), rot: thDeg - 45.0 };
+    }
     function drawMasterMeteorShower(sk, S, time) {
       const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), met = fxMaster('meteor_shower', gI);
       if (!met) return;
-      const wt = waveTimes(cfg);
+      const age = sk.age, fade = sk.fade;
       const gs = FXM_SIZE[gI] || 1;
-      const W = 78 * gs * (1.06 + 0.04 * gI);
-      const FALL = 0.30;
-      const waveXs = sk.waveXs || {};
-      let nMeteor = 0;
-      for (let i = 0; i < wt.length; i++) {
-        const xs = (waveXs[i] && waveXs[i].length) ? waveXs[i] : ((sk.anchors && sk.anchors.length) ? sk.anchors : null);
-        const tgt = xs && xs.length ? xs : [sk.castX + 120];
-        const jn = Math.min(8, tgt.length);
-        for (let j = 0; j < jn; j++) {
-          const tx = tgt[j];
-          const arrT = wt[i] + j * (cfg.stagger || 0.03);
-          const tf = sk.age - (arrT - FALL);
-          if (tf < 0 || tf > FALL + 0.16) continue;
-          if (tf <= FALL) {
-            const p = clamp(tf / FALL, 0, 1);
-            const pp = p * p;
-            const cx = tx - 6 - (1 - pp) * 86, cy = groundY - 30 - (1 - pp) * 172;
-            const a = sk.fade * clamp(tf / 0.04, 0, 1);
-            if (gI >= 2) masterBlit(met, cx - 14, cy - 18, W * 0.94, a * 0.26, 0, 'lighter');
-            masterBlit(met, cx, cy, W, a, 0, 'lighter');
-            if (gI >= 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(cx + 12, cy + 14, W * 0.4, 'rgba(210,150,255,0.8)', 0.20 * a); ctx.restore(); }
-            nMeteor++;
-          } else {
-            const kq = clamp((tf - FALL) / 0.16, 0, 1);
-            const qa = Math.pow(1 - kq, 1.4) * sk.fade;
-            ctx.save(); ctx.globalCompositeOperation = 'lighter';
-            const rr = 10 + easeOutCubic(kq) * (30 + gI * 5);
-            skRing(tx, groundY - 1, rr, rr * 0.32, gI >= 5 ? '#7cf5ff' : '#ff9ae0', 0.8 * qa, 2.2);
-            ctx.restore();
-          }
+      const baseW = 78 * gs * (1.06 + 0.04 * gI);
+      const cfgP = (cfg.cap | 0) ? cfg : Object.assign({}, cfg, { cap: 8 });     // 프리뷰 호출(cap 누락)도 같은 계획으로
+      const plan = mshPlan(cfgP);
+      const wxs = sk.waveXs || {};
+      const live = (S && S.monsters) ? S.monsters : [];
+      const capN = cfgP.cap | 0;
+      const xsFor = function (i) {
+        const a = wxs[i];
+        if (a && a.length) return a;
+        if (sk.anchors && sk.anchors.length) return sk.anchors;
+        const out = [];
+        for (let k = 0; k < live.length && k < capN; k++) out.push(live[k].x);
+        return out.length ? out : [sk.castX + 120];
+      };
+      // 이번 스킬의 유성 목록 — 착탄 시각 V 순 (연출 전용 · 전투 판정과 무관)
+      const list = [];
+      for (let n = 0; n < plan.sorted.length; n++) {
+        const it = plan.sorted[n], xs = xsFor(it.i);
+        if (!xs || it.j >= xs.length) continue;
+        const seed = it.i * 17 + it.j * 3 + 1;
+        list.push({ seed: seed, V: it.V, cl: it.cl, h: mshMasterGeo(seed, xs[it.j], it.V) });
+      }
+      // 팔레트 — 크리스탈 마스터(분홍·청록·보라)와 같은 계열
+      const cGlow = gI >= 5 ? '#7cf5ff' : (gI >= 4 ? '#c9a8ff' : '#e3b4ff');
+      const cEdge = gI >= 5 ? '#ff8ad8' : '#ff9ae0';
+      const cDeep = gI >= 5 ? '#a78bfa' : '#c98bff';
+      const cMain = gI >= 4 ? '#e9dcff' : '#ffe9fb';
+
+      // ── ① 배경 소형 유성 — 데미지 없는 먼 하늘의 크리스탈 유성 5~7발 (마스터보다 먼저 = 뒤) ──
+      const NBG = 5 + Math.floor(hash(7, 91.3) * 2.999);
+      for (let b = 0; b < NBG; b++) {
+        const Db = 0.30 + 0.24 * hash(b, 14.7);
+        const tb = 0.12 + (b + 0.15 + 0.70 * hash(b, 12.3)) * (1.02 / NBG);      // 상공에서 사그라드는 시각 0.14~1.14s
+        const thb = (34 + 22 * hash(b, 16.1)) * Math.PI / 180, csb = Math.cos(thb), snb = Math.sin(thb);
+        const xe = fieldLeft + 56 + (fieldW - 96) * hash(b, 18.3), ye = groundY - 320 + 190 * hash(b, 20.9);  // 상공 끝점
+        const Wb = baseW * (0.30 + 0.26 * hash(b, 22.7)), Hb = Wb * (met.naturalHeight / met.naturalWidth);
+        const ab0 = 0.34 + 0.22 * hash(b, 24.1);
+        const a = age - tb + Db;
+        if (a >= 0 && a < Db) {
+          const u = a / Db, pe = u * (0.55 + 0.45 * u);
+          const lxB = xe - 0.094 * Wb, lyB = ye - 0.083 * Hb;
+          const Lb = (lyB + Hb * 0.5 + 16) / snb;                                // pe=0 일 때 스프라이트가 화면 위 바깥
+          const off = Lb * (1 - pe);
+          const bx = lxB - csb * off, by = lyB - snb * off;
+          const ab = ab0 * clamp(a / 0.05, 0, 1) * clamp((1 - u) / 0.28, 0, 1) * fade;
+          masterBlit(met, bx, by, Wb, ab, thb * 180 / Math.PI - 45.0, 'lighter');
+          if (b % 2 === 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(bx + 0.094 * Wb, by + 0.083 * Hb, Wb * 0.42, cDeep, 0.16 * ab); ctx.restore(); }
+        } else if (a >= Db && a < Db + 0.18) {
+          const k = (a - Db) / 0.18;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          pstar(xe, ye, 5.0 * (1 - k * 0.5), (1 - k) * 0.75 * fade, k < 0.5 ? '#ffffff' : cEdge);
+          ctx.restore();
         }
       }
-      z3Note({ skill: 'meteor_shower', master: true, meteors: nMeteor });
+
+      // ── ② 날아오는 크리스탈 유성 — 발마다 다른 각도·크기·속도로 ↘ 대각선을 그리며 착탄 (a: 착탄 V 기준 0→D 가 비행) ──
+      let nMeteor = 0;
+      for (let n = 0; n < list.length; n++) {
+        const it = list[n], h = it.h;
+        const a = age - it.V + h.D;
+        if (a < 0 || a >= h.D) continue;
+        const u = a / h.D, pe = u * (0.55 + 0.45 * u);    // 살짝 가속(중력감)
+        const W = baseW * h.sz, H = W * (met.naturalHeight / met.naturalWidth);
+        const lx = h.ix - 0.094 * W, ly = groundY - 20 - 0.083 * H;              // 착탄 순간 스프라이트 무게중심 = 착탄점
+        const L = (ly + H * 0.5 + 16) / h.sn;             // 출발점: 스프라이트 윗끝이 화면 위 바깥 (발마다 높이 다름)
+        const off = L * (1 - pe);
+        const cx = lx - h.cs * off, cy = ly - h.sn * off;
+        const aIn = fade * clamp(a / 0.035, 0, 1);
+        const rot = h.rot;
+        if (gI >= 2) masterBlit(met, cx - h.cs * W * 0.14, cy - h.sn * W * 0.14, W * 0.93, aIn * 0.26, rot, 'lighter');   // 잔상(꼬리)
+        masterBlit(met, cx, cy, W, aIn, rot, 'lighter');
+        if (gI >= 4) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; skGlow(cx + 0.094 * W, cy + 0.083 * H, W * 0.42, cDeep, 0.20 * aIn); ctx.restore(); }
+        nMeteor++;
+      }
+
+      // ── ③ 착탄 — V 순간마다 몬스터 자리(±16px)에 섬광 → 별 폭발 → 크리스탈 파편 → 충격 링이 연쇄 ──
+      for (let n = 0; n < list.length; n++) {
+        const it = list[n], h = it.h, seed = it.seed;
+        const a = age - it.V;
+        if (a < 0 || a >= 0.42) continue;
+        const ix = h.ix, szN = clamp((h.sz - 0.78) / 0.54, 0, 1);
+        const impK = 0.72 + 0.46 * szN;                   // 착탄 이펙트도 유성 크기를 따라가 대장이 더 큼직
+        const cyB = groundY - 22;                         // 별 폭발 중심(스프라이트 무게중심 높이)
+        const mainCol = (hash(seed, 7.1) < 0.5) ? cEdge : cGlow;
+        // (1) 섬광 플레어 — 착탄 직후 0.10s
+        if (a < 0.10) {
+          const k = a / 0.10, kk = Math.pow(1 - k, 1.2) * fade;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          skGlow(ix, cyB, (20 + 30 * easeOutCubic(k)) * impK, cGlow, 0.30 * kk);
+          skGlow(ix, cyB, (8 + 15 * k) * impK, '#ffffff', 0.48 * kk);
+          pstar(ix, cyB, (14 + 26 * easeOutCubic(k)) * impK, 0.85 * kk, cMain, null, 0.20);
+          ctx.restore();
+        }
+        // (2) 별 폭발 — 0.015~0.17s (4각 별가루가 바깥으로 톡톡)
+        if (a >= 0.015 && a < 0.17) {
+          const k = clamp((a - 0.015) / 0.155, 0, 1), ak = Math.pow(1 - k, 1.25) * fade;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          for (let e = 0; e < 4; e++) {
+            const ang = -Math.PI / 2 + (hash(seed, 30 + e) - 0.5) * 2.8;
+            const dd = (6 + (20 + 12 * hash(seed, 34 + e)) * easeOutCubic(k)) * impK;
+            const px = ix + Math.cos(ang) * dd, py = cyB + Math.sin(ang) * dd * 0.85;
+            const r = (4.2 + 4.2 * hash(seed, 38 + e)) * impK * (1 - k * 0.55);
+            pstar(px, py, r, ak, e === 0 ? '#ffffff' : (e === 1 ? cEdge : (e === 2 ? cGlow : cMain)), null, 0.26);
+          }
+          ctx.restore();
+        }
+        // (3) 크리스탈 파편 — 6조각이 튀어 올랐다 떨어지며 사그라짐 (0.20~0.36s)
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (let e = 0; e < 6; e++) {
+          const life = 0.20 + hash(seed, 70 + e) * 0.16;
+          if (a >= life) continue;
+          const an = -Math.PI / 2 + (hash(seed, 40 + e) - 0.5) * 2.4;
+          const spd = (42 + hash(seed, 50 + e) * 86) * (0.80 + 0.36 * szN);
+          const ex = ix + Math.cos(an) * spd * a * 1.25 + (hash(seed, 64 + e) - 0.5) * 6;
+          const ey = cyB + 10 + Math.sin(an) * spd * a + 150 * a * a;
+          const fa = (1 - a / life) * fade * 0.92;
+          const sz = (2.0 + hash(seed, 80 + e) * 2.2) * (0.82 + 0.36 * szN);
+          ctx.globalAlpha = Math.max(0, Math.min(1, fa));
+          ctx.fillStyle = e % 4 === 0 ? '#ffffff' : (e % 4 === 1 ? cEdge : (e % 4 === 2 ? cGlow : cDeep));
+          ctx.fillRect(Math.round(ex - sz / 2), Math.round(ey - sz / 2), Math.ceil(sz), Math.ceil(sz));
+        }
+        ctx.restore();
+        // (4) 지면 충격 링 — 0.24s 팍 퍼지며 사그라짐 (해시로 크기 변주)
+        if (a < 0.24) {
+          const k = a / 0.24, qa = Math.pow(1 - k, 1.4) * fade;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const rr = (8 + (24 + gI * 5) * easeOutCubic(k)) * (0.74 + 0.30 * impK) * (0.88 + 0.24 * hash(seed, 9.9));
+          skRing(ix, groundY - 1, rr, rr * 0.32, gI >= 5 ? '#7cf5ff' : cEdge, 0.8 * qa, 2.2);
+          if (szN > 0.55 && a < 0.17) { const k2 = a / 0.17; skRing(ix, groundY - 1, rr * 0.62, rr * 0.20, '#ffffff', 0.5 * Math.pow(1 - k2, 1.5) * fade, 1.5); }
+          ctx.restore();
+        }
+        // (5) 착탄 잔광 — 큰 유성(대장)은 착탄 자리에 보랏·청록 잔불이 0.30s 머묾
+        if (szN > 0.45 && a >= 0.05 && a < 0.30) {
+          const k = (a - 0.05) / 0.25;
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          skGlow(ix, cyB, (18 + 12 * k) * impK, mainCol, 0.22 * (1 - k) * (1 - k) * fade);
+          ctx.restore();
+        }
+      }
+      z3Note({ skill: 'meteor_shower', master: true, meteors: nMeteor, clusters: plan.ncl });
     }
 
     // ⑫ 월식 참격 — 어두운 월식 구체(마스터) + 분홍 궤도 링 + X자 교차 베기(은하 마스터 재사용)
@@ -7663,7 +7786,7 @@
         const S = window.__V2.combat.S;
         const cx = opts.castX != null ? opts.castX : (S.hero.x - 6);
         const tg = opts.targetX != null ? opts.targetX : Math.min(fieldLeft + fieldW - 46, S.hero.x + 180);
-        const cfg = { hits: opts.hits || 1, step: opts.step || 0, stagger: opts.stagger != null ? opts.stagger : 0.03, swordFall: 0.16, startT: opts.startT != null ? opts.startT : 0.12, dur: 1, family: family, grade: grade };
+        const cfg = { hits: opts.hits || 1, step: opts.step || 0, stagger: opts.stagger != null ? opts.stagger : 0.03, cap: opts.cap || 8, swordFall: 0.16, startT: opts.startT != null ? opts.startT : 0.12, dur: 1, family: family, grade: grade };
         skOverride = { id: family + '_' + grade, family: family, grade: grade, age: t, fade: 1, castX: cx, anchors: opts.anchors || [tg, tg + 30], xs: opts.xs || [tg], waveXs: opts.waveXs || null, gender: S.gender, cfg: cfg, ended: false };
         return { cx: cx, tg: tg };
       },
@@ -7764,6 +7887,24 @@
         }
         return { hits: hits, cap: cap, TOL: plan.TOL, ncl: plan.ncl, clusters: plan.clusters.map(function (c) { return c.length; }),
           ctimes: plan.ctimes.map(function (t) { return +t.toFixed(4); }), nbg: 6 + Math.floor(hash(7, 91.3) * 2.999), items: out };
+      },
+      // 검증용 — 🌠 v3.2.1 유성우 크리스탈 마스터 불규칙 낙하 계획 (착탄 시각 V·각도·크기·낙하 시간·착탄 x 실측 덤프)
+      mshMasterInfo: function () {
+        const sk = skFx;
+        if (!sk || sk.family !== 'meteor_shower') return null;
+        const cfg = sk.cfg, capN = (cfg.cap | 0) || 8, cfgP = (cfg.cap | 0) ? cfg : Object.assign({}, cfg, { cap: capN });
+        const plan = mshPlan(cfgP), wxs = sk.waveXs || {}, out = [], age = sk.age; let act = 0;
+        for (let n = 0; n < plan.sorted.length; n++) {
+          const it = plan.sorted[n], xs = wxs[it.i];
+          if (!xs || it.j >= xs.length) continue;
+          const seed = it.i * 17 + it.j * 3 + 1, h = mshMasterGeo(seed, xs[it.j], it.V);
+          const a = age - it.V + h.D; if (a >= 0 && a < h.D) act++;
+          out.push({ i: it.i, j: it.j, T: +it.T.toFixed(4), V: +it.V.toFixed(4), d: +(it.V - it.T).toFixed(4), cl: it.cl + 1, seed: seed,
+            thDeg: +h.thDeg.toFixed(2), ix: +h.ix.toFixed(1), x: +xs[it.j].toFixed(1), dx: +(h.ix - xs[it.j]).toFixed(1), D: +h.D.toFixed(3), sz: +h.sz.toFixed(3), cls: h.cls });
+        }
+        return { hits: cfg.hits | 0, cap: cfg.cap | 0, TOL: plan.TOL, ncl: plan.ncl, age: +age.toFixed(3), fade: +sk.fade.toFixed(3), active: act,
+          clusters: plan.clusters.map(function (c) { return c.length; }),
+          ctimes: plan.ctimes.map(function (t) { return +t.toFixed(4); }), nbg: 5 + Math.floor(hash(7, 91.3) * 2.999), items: out };
       },
       // 강화 탭 Lv 스트립 — 작은 히어로 초상 (남/여 idle 프레임의 머리~가슴 크롭, 40×40 픽셀)
       portrait: function (cv, gender) {
