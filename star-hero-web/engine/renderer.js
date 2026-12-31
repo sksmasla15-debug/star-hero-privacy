@@ -511,6 +511,16 @@
       if (parseFloat(s) >= 1000) { step += 1; unit = bigSuffixR(step); val = n / Math.pow(1000, step); s = val.toFixed(2); }
       return s.replace(/\.?0+$/, '') + unit;
     }
+    // 🆕 v3.2.4 — 영웅 HP 수치 표기 (app.js fmtHp 와 같은 규칙): 100 이상 소수 1자리(293.3K) · 100 미만 소수 2자리(3.70M)
+    function fmtHpR(v) {
+      let n = Math.abs(+v || 0);
+      if (n < 1000) return String(Math.round(n));
+      let step = Math.min(5 + 26 * 26 - 1, Math.floor(Math.log10(n) / 3));
+      let val = n / Math.pow(1000, step);
+      let s = val.toFixed(val >= 100 ? 1 : 2);
+      if (parseFloat(s) >= 1000) { step += 1; val = n / Math.pow(1000, step); s = val.toFixed(val >= 100 ? 1 : 2); }
+      return ((+v || 0) < 0 ? '-' : '') + s + bigSuffixR(step);
+    }
     const numSpriteCache = {};
     function numSprite(text, kind) {
       const key = kind + '|' + text;
@@ -6518,7 +6528,7 @@
     }
 
     // 🐉✨ 영웅 HP 바 — 머리 위 가로 바 (최대 HP = Lv 기본 HP × 방어구 HP% × 반지 증폭% · 적 타격/자연 회복 실시간 반영)
-    const heroHpDrawn = { hp: 0, maxHp: 0, ratio: 1, x: 0, y: 0, w: 0, h: 0, hurt: 0, color: '#6dff8f', shield: 0, shieldRatio: 0, shieldMax: 0, dr: 0 };
+    const heroHpDrawn = { hp: 0, maxHp: 0, ratio: 1, x: 0, y: 0, w: 0, h: 0, hurt: 0, color: '#6dff8f', shield: 0, shieldRatio: 0, shieldMax: 0, dr: 0, label: '', labelW: 0, labelL: 0, labelR: 0, labelY: 0 };
     function drawHeroHp(S) {
       const mx = S.heroMaxHp || 0;
       if (!(mx > 0)) { heroHpDrawn.hp = 0; heroHpDrawn.maxHp = 0; return; }
@@ -6530,10 +6540,15 @@
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       // 🛠️ v3.2 — "HP" 라벨 (노란 EXP 바·적 HP바와 구분) — 바 위 왼쪽에 작게
+      // 🆕 v3.2.4 — 바 위에 현재/최대 수치를 함께: "HP 293.3K / 293.3K" (바 가운데 정렬 · 한 줄 고정)
+      const hpLabel = 'HP ' + fmtHpR(Math.round(hp)) + ' / ' + fmtHpR(Math.round(mx));
       ctx.font = '700 8px "Galmuri11","Jua","Pretendard",sans-serif';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(8,9,28,0.92)'; ctx.strokeText('HP', x - 1, y - 6.5);
-      ctx.fillStyle = '#c9ffd8'; ctx.fillText('HP', x - 1, y - 6.5);
+      const hpLw = Math.ceil(ctx.measureText(hpLabel).width);
+      const hpLx = Math.round(hx - hpLw / 2);
+      const hpLy = Math.round(y - 7);
+      ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(8,9,28,0.92)'; ctx.strokeText(hpLabel, hpLx, hpLy);
+      ctx.fillStyle = '#c9ffd8'; ctx.fillText(hpLabel, hpLx, hpLy);
       ctx.fillStyle = 'rgba(8,9,28,0.86)';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
       ctx.fillStyle = '#2a2f5a';
@@ -6569,6 +6584,7 @@
       ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
       ctx.restore();
       heroHpDrawn.hp = Math.round(hp); heroHpDrawn.maxHp = mx; heroHpDrawn.ratio = +ratio.toFixed(4);
+      heroHpDrawn.label = hpLabel; heroHpDrawn.labelW = hpLw; heroHpDrawn.labelL = hpLx; heroHpDrawn.labelR = hpLx + hpLw; heroHpDrawn.labelY = hpLy;
       heroHpDrawn.x = x; heroHpDrawn.y = y; heroHpDrawn.w = w; heroHpDrawn.h = h; heroHpDrawn.hurt = +hurtK.toFixed(3); heroHpDrawn.color = col;
       heroHpDrawn.shield = Math.round(shp); heroHpDrawn.shieldRatio = +(clamp(shp / mx, 0, 1)).toFixed(4); heroHpDrawn.shieldMax = S.shieldMax || 0; heroHpDrawn.dr = +(S.shieldDR || 0).toFixed(1);
     }

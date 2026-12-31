@@ -871,17 +871,26 @@
     }
     const T = (window.V2Combat && window.V2Combat.CFG.CLEAR_T) || 1.8;
     const t = Math.max(0, S.clearT || 0);
+    const endFade = clamp01((T - t) / 0.14);
+    const isRepeat = elClear.classList.contains('repeat');   // v3.2.4 — 반복 클리어 = 콤팩트 띠(상자·배지 연출 생략)
     // 띠 등장 (0~0.12s)
     const bp = clamp01(t / 0.12);
     if (elClearBand) {
       elClearBand.style.opacity = String(bp);
-      elClearBand.style.transform = 'scaleY(' + (0.55 + 0.45 * easeOutBack(bp)).toFixed(3) + ')';
+      elClearBand.style.transform = isRepeat ? ('translateY(' + ((1 - easeOutCubic(bp)) * -6).toFixed(2) + 'px)') : ('scaleY(' + (0.55 + 0.45 * easeOutBack(bp)).toFixed(3) + ')');
     }
     // '스테이지 클리어' 텍스트 팝 (0.02~0.26s)
     if (elClearText) {
       const tp = clamp01((t - 0.02) / 0.24);
       elClearText.style.opacity = String(clamp01(tp * 2.2));
-      elClearText.style.transform = 'scale(' + (0.72 + 0.28 * easeOutBack(tp)).toFixed(3) + ')';
+      elClearText.style.transform = isRepeat ? 'none' : ('scale(' + (0.72 + 0.28 * easeOutBack(tp)).toFixed(3) + ')');
+    }
+    if (isRepeat) {
+      // 🆕 v3.2.4 — 반복 클리어 전용: 얇은 2줄 배너만 (상자 캔버스·총 획득·배지 연출 없음)
+      if (elClearNote) elClearNote.style.opacity = String(clamp01((t - 0.05) / 0.16) * endFade);
+      if (elClearSkipHint) elClearSkipHint.style.opacity = '0';
+      if (elClearBadges) elClearBadges.style.visibility = 'hidden';
+      return;
     }
     // 상자 캔버스
     if (elChest) {
@@ -986,7 +995,6 @@
       }
     }
     // ③ 보상 배지 — 팝 후 둥실, 끝에서 살짝 페이드
-    const endFade = clamp01((T - t) / 0.14);
     function placeBadge(el, t0) {
       if (!el) return;
       const p = clamp01((t - t0) / 0.30);
@@ -1028,11 +1036,15 @@
     if (elCwGold) elCwGold.hidden = !(gVal > 0);
     if (elCwExp) elCwExp.hidden = !(eVal > 0);
     if (elCwGem) elCwGem.hidden = !(gemVal > 0);
-    // 🆕 v3.2.3 — 배너 안 작은 안내문: 보스 처치 → 다음 스테이지 이동 안내 / 반복 클리어 → 다이아 안내 (별도 토스트로 패널을 가리지 않는다)
+    // 🆕 v3.2.3 — 배너 안 작은 안내문: 보스 처치 → 다음 스테이지 이동 안내 / 반복 클리어 → 보상 한 줄
+    // 🆕 v3.2.4 — 반복 클리어(firstClear=false)는 2줄 콤팩트 배너(제목 '🔁 반복 클리어' + 보상 한 줄)로 축소 · 최초 클리어/보스 이동 배너와 구분 유지
+    const repClear = !!(ev && ev.firstClear === false);
+    elClear.classList.toggle('repeat', repClear);
+    if (elClearText) elClearText.textContent = repClear ? '🔁 반복 클리어' : '스테이지 클리어';
     if (elClearNote) {
       let note = '', kind = '';
-      if (ev && ev.boss && !ev.loop) { note = '▶ 다음 스테이지 STAGE ' + (((ev.stage | 0) || S.stage) + 1) + '로 이동!'; kind = 'next'; }
-      else if (ev && ev.firstClear === false) { note = '🔁 반복 클리어 · 다이아(💎)는 스테이지 첫 클리어 1회만 지급돼요'; kind = 'repeat'; }
+      if (repClear) { note = '🪙 +' + fmtNum(gVal) + ' 골드 · EXP +' + fmtNum(eVal) + (gemVal > 0 ? ' · 💎 +' + fmtNum(gemVal) : ''); kind = 'repeat'; }
+      else if (ev && ev.boss && !ev.loop) { note = '▶ 다음 스테이지 STAGE ' + (((ev.stage | 0) || S.stage) + 1) + '로 이동!'; kind = 'next'; }
       elClearNote.textContent = note;
       elClearNote.hidden = !note;
       elClearNote.classList.toggle('next', kind === 'next');
@@ -1363,6 +1375,16 @@
     return (neg ? '-' : '') + s + unit;
   }
   function bigN(v) { const n = Math.floor(+v || 0); return n > 0 ? n : 0; }   // 큰 수(골드 등) 안전 정수 — | 0 은 2^31(21.47억)을 넘으면 음수로 넘어간다 (2026-12-26 핫픽스 · fmtBig 병행)
+  // 🆕 v3.2.4 — HP 수치 표기: 1,000 미만 정수 · 100 이상은 소수 1자리(293.3K) · 100 미만은 소수 2자리(3.70M)
+  function fmtHp(v) {
+    let n = Math.abs(+v || 0);
+    if (n < 1000) return String(Math.round(n));
+    let step = Math.min(5 + 26 * 26 - 1, Math.floor(Math.log10(n) / 3));
+    let val = n / Math.pow(1000, step);
+    let s = val.toFixed(val >= 100 ? 1 : 2);
+    if (parseFloat(s) >= 1000) { step += 1; val = n / Math.pow(1000, step); s = val.toFixed(val >= 100 ? 1 : 2); }
+    return ((+v || 0) < 0 ? '-' : '') + s + bigSuffix(step);
+  }
   function fmtNum(n) { return fmtBig(n); }
   // 상단 HUD 숫자 — 공통 알파벳 단위(2.78B 등)로 통일
   function fmtHud(n) { return fmtBig(Math.max(0, Math.floor(+n || 0))); }
@@ -1446,8 +1468,10 @@
       hudCache.lv = lvSig;
       if (elLvNum) elLvNum.textContent = 'Lv.' + S.level;
       // 🛠️ v3.1 — EXP 가 필요치를 넘으면 '100.0%' 로 고정돼 레벨업 안내가 없던 문제: '레벨업 가능!' + 초과분 표시
-      const lvReadyNow = S.exp >= needExp;
-      const overN = lvReadyNow ? Math.max(1, Math.floor(S.exp / needExp)) : 0;
+      // 🛠️ v3.2.4 — 미리보기는 실제 [일괄] 클릭(levelUpMax)과 같은 단계별 expNeed 차감 루프(levelUpMaxPlan)로 계산 → 결과 100% 일치
+      const lvPlan = window.V2Combat.levelUpMaxPlan(S.level, S.exp);
+      const overN = lvPlan.count;
+      const lvReadyNow = overN > 0;
       // 🆕 v3.2.3 — EXP 가 100% 를 넘으면 지저분한 초과 숫자(EXP 150 / 40) 대신 '레벨업 가능!' 중심으로 깔끔하게
       if (elLvPct) { elLvPct.textContent = lvReadyNow ? '레벨업 가능!' : expPct.toFixed(1) + '%'; elLvPct.classList.toggle('ready', lvReadyNow); }
       if (elLvFill) { elLvFill.style.width = expPct.toFixed(1) + '%'; elLvFill.classList.toggle('ready', lvReadyNow); }
@@ -1628,8 +1652,11 @@
     }
     if (bossOn) {
       const pct = Math.max(0, Math.min(100, Math.round((mon.hp / mon.maxHp) * 1000) / 10));
-      if (hudCache.bossPct !== pct) { elBossFill.style.width = pct + '%'; if (elBossPct) elBossPct.textContent = Math.round(pct) + '%'; hudCache.bossPct = pct; }   // 🆕 v3.2.3 — HP 바에 남은 % 수치
-      elBoss.setAttribute('aria-label', (belem ? ((ELEM.NAME[belem] || '') + ' 속성 · ') : '') + mon.name + ' 체력 ' + Math.round(pct) + '%');
+      // 🆕 v3.2.4 — 보스 HP 바: 현재/최대 수치 + 남은 % 를 함께 (예: 1.23M / 3.70M (33%))
+      const bossHpTxt = fmtHp(mon.hp) + ' / ' + fmtHp(mon.maxHp) + ' (' + Math.round(pct) + '%)';
+      if (hudCache.bossPct !== pct) { elBossFill.style.width = pct + '%'; hudCache.bossPct = pct; }
+      if (hudCache.bossHpTxt !== bossHpTxt) { if (elBossPct) elBossPct.textContent = bossHpTxt; hudCache.bossHpTxt = bossHpTxt; }
+      elBoss.setAttribute('aria-label', (belem ? ((ELEM.NAME[belem] || '') + ' 속성 · ') : '') + mon.name + ' 체력 ' + bossHpTxt);
       // ⏱ 스테이지 보스 30.0초 제한 — 메인 스테이지 보스(bossTimed)만 · WARNING 걸어오기(ap.on) 중 wait 정지 · 10.0초 이하 warn(붉은 맥박)
       if (elBossTimer) {
         if (mon.bossTimed && mon.bossT != null) {
@@ -3544,7 +3571,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.3) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.4) · 변경 시 공지사항 사전 안내</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -3570,9 +3597,9 @@
       h += '<div class="so-note"><b>장비</b>(무기·방어구·반지 각 24종 · 72종 · 확률표는 기존 그대로) — 등급 내 <b>T1 40.00% · T2 30.00% · T3 20.00% · T4 10.00%</b> 가중 추첨. 부위마다 해당 등급 4단계 중 위 가중치로 1종 추첨하며 개별 확률 = 등급 확률 × 단계 가중치 (예: Lv.4 영웅 T4 = 4.00% × 10.00% = 0.40%)</div>';
     }
     if (isSkill) {
-      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.3 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
+      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.4 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
     } else {
-      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.3 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
+      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.4 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
     }
     // 🎁 필드 장비 드랍 확률 — 실제 코드(CFG.FIELD_DROP.normal × paceRewardMul(stage))에서 구간별로 계산해 표기 (v2.8 · 구 고정 3.00% 표기 오류 정정)
     const FDN = (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.FIELD_DROP) || { normal: 0.03, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0] };
@@ -8276,7 +8303,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.2.3';   // v3.2.3 UI·가독성·토스트 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.2.4';   // v3.2.4 6종 정밀 다듬기 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8432,25 +8459,21 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.2.3-patch',
-    version: 'v3.2.3',
-    title: '✨ v3.2.3 가독성 패치',
-    sub: 'UI·토스트 가독성을 차근차근 고쳤어요',
+    id: 'v3.2.4-patch',
+    version: 'v3.2.4',
+    title: '✨ v3.2.4 정밀 다듬기 패치',
+    sub: '화면이 흔들리거나 잘리던 6곳을 하나씩 정확하게 고쳤어요',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🏆', title: '클리어 배너 "총 획득"으로 정리', desc: '스테이지 클리어 배너에 "총 획득" 제목을 달고, 이번 스테이지에서 모은 골드·EXP·다이아 합계를 그대로 보여 줘요 · 0인 보상(반복 클리어 다이아 등)은 표시하지 않아요' },
-      { icon: '💡', title: 'EXP 보상 가독성 상향', desc: '클리어 배너의 EXP 보상을 골드와 같은 크기·밝기로 맞춰 밤하늘 위에서도 또렷하게 읽혀요' },
-      { icon: '🔁', title: '반복 클리어 안내는 배너 안에', desc: '매번 뜨던 반복 클리어 토스트를 없애고 클리어 배너 안 작은 글씨로 옮겼어요 · 패널과 축하 연출을 가리지 않아요 · 보스 처치 시에는 "다음 스테이지 STAGE N로 이동!" 안내가 떠요' },
-      { icon: '📚', title: '토스트가 서로 겹치지 않아요', desc: '화면 위 토스트를 세로 레인으로 분리해 동시에 떠도 절대 겹치지 않아요 · 보스 실패 안내는 최소 3초(5.2초) 동안 유지돼요' },
-      { icon: '⏱️', title: '보스 실패 안내 강화', desc: '보스 시간 초과 때 권장 CP · 내 CP · 남은 보스 HP · 바로 할 다음 행동을 한 카드에 선명하게 안내해요 · × 로 닫을 수 있어요' },
-      { icon: '⚠️', title: 'WARNING! 띠 잘림 수정 · 보스 HP %', desc: '보스 등장 WARNING! 글자가 띠 밖으로 잘리지 않게 높이·여백을 고쳤어요 · 보스 체력 바에 남은 HP % 수치를 함께 보여 줘요' },
-      { icon: '📱', title: 'HUD ≡ · ⚙ · AUTO 잘림 0', desc: '실제 세이브(골드 444.9T · CP 582.58M · Lv.110)로 360 · 375 · 390 · 412 폭 전부 오른쪽 잘림 0을 확인했어요' },
-      { icon: '🎯', title: '스킬 도크 정리 · 아이콘 확대', desc: '스킬 버튼에서 쿨타임 숫자는 아이콘 가운데, 스킬 이름은 아이콘 아래 한 줄로 분리해 겹치지 않아요 · 아이콘을 더 크게 키웠어요' },
-      { icon: '📈', title: 'EXP가 넘치면 "레벨업 가능!" 중심', desc: 'EXP가 필요량을 넘을 때 보던 "EXP 25.56B / 5.91B" 대신 "레벨업 가능! · Lv.110 → Lv.114 가능!" 으로 깔끔하게 보여 줘요' },
-      { icon: '🗺️', title: '용어를 "스테이지"로 통일', desc: '화면·알림·힌트·확률표에서 섞여 있던 옛 표기를 "스테이지"(HUD는 STAGE N)로 통일했어요' },
-      { icon: '🎯', title: '표시 버전 v3.2.3 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.3으로 통일했어요' },
+      { icon: '📈', title: '일괄 레벨업 미리보기 정확도', desc: '"Lv.110 → Lv.113 가능!" 같은 미리보기가 실제 필요 EXP를 단계별로 차감한 결과와 100% 똑같아요 · [일괄]을 누른 뒤 레벨과 항상 일치해요' },
+      { icon: '🎯', title: '스킬 버튼 영역 정리', desc: '스킬 버튼에서 쿨타임 숫자(아이콘 가운데 작은 알약) · 스킬 이름(아이콘 아래 한 줄) · 등급·속성·타입 배지(모서리)가 서로 겹치지 않게 자리를 나눴어요' },
+      { icon: '🔁', title: '반복 클리어는 얇은 배너만', desc: '이미 깬 스테이지를 다시 클리어하면 상자 연출 없이 "🔁 반복 클리어 · 보상 한 줄"만 얇게 떠요 · 전투 화면을 거의 가리지 않고 따로 토스트도 띄우지 않아요 (첫 클리어·보스 이동 배너는 그대로)' },
+      { icon: '⚠️', title: 'WARNING! 높이 고정', desc: '보스 등장 WARNING! 띠의 높이와 줄높이를 고정해서 등장할 때 글자와 배너가 흔들리지 않게 했어요' },
+      { icon: '❤️', title: 'HP 현재 / 최대 수치 병기', desc: '보스 HP 바에 "1.23M / 3.70M (33%)" 처럼 현재·최대·남은 %를 함께, 용사 머리 위 HP 바에도 "HP 293.3K / 293.3K" 수치를 함께 보여 줘요' },
+      { icon: '📐', title: '잘림 수정 — 장착 6/6 · 상점 확률', desc: '스킬 탭의 "장착 6/6" 표시와 최강 자동 장착·각성 버튼이 좁은 화면에서도 잘리지 않게 정리했어요 · 상점 소환 확률 문구와 확률표 안내의 여백을 넓혀 360 · 375 · 390 · 412 폭에서 잘림 0을 확인했어요' },
+      { icon: '🎯', title: '표시 버전 v3.2.4 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.4로 통일했어요' },
     ],
   };
 

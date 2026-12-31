@@ -4315,8 +4315,7 @@ img.dust-bottle.sm { width: 14px; height: 14px; }
   display: flex; flex-direction: column; align-items: center;
   pointer-events: none;
   opacity: 0;
-  transform: scaleY(0.2) scaleX(1.25);
-  transform-origin: center;
+  transform: none;
   transition: opacity 0.1s;
 }
 #golemWarn.show {
@@ -4327,6 +4326,7 @@ img.dust-bottle.sm { width: 14px; height: 14px; }
   position: relative;
   width: 100%;
   height: 44px;
+  box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; gap: 8px;
   background: linear-gradient(180deg, rgba(120, 10, 16, 0.96) 0%, rgba(66, 4, 12, 0.96) 52%, rgba(34, 2, 8, 0.96) 100%);
   border-top: 2px solid #ffd35c;
@@ -4368,9 +4368,10 @@ img.dust-bottle.sm { width: 14px; height: 14px; }
 }
 #golemWarn .gw-stripe { display: none; }
 @keyframes gwIn {
-  0% { transform: scaleY(0.15) scaleX(1.3); filter: brightness(2.2); }
-  55% { transform: scaleY(1.08) scaleX(0.98); filter: brightness(1.35); }
-  100% { transform: scaleY(1) scaleX(1); filter: brightness(1); }
+  /* 🛠️ v3.2.4 — 높이 고정: scale 대신 translateY + 밝기만 (getBoundingClientRect.height 흔들림 0) */
+  0% { opacity: 0; transform: translateY(-12px); filter: brightness(2.2); }
+  45% { opacity: 1; transform: translateY(2px); filter: brightness(1.35); }
+  100% { opacity: 1; transform: translateY(0); filter: brightness(1); }
 }
 @keyframes gwBlink {
   0% { opacity: 1; filter: brightness(1.28); }
@@ -7580,3 +7581,129 @@ body #skillBar .dock-ctl .auto-dot { width: 7px; height: 7px; }
   #hud #goldNum, #hud #gemNum { font-size: 10.5px; }
   #hud > .pill.hud-ico { width: 26px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ✨ v3.2.4 — 6종 정밀 다듬기
+   ① 스킬 도크 쿨타임·이름·배지 분리  ② WARNING 높이 고정  ③ 반복 클리어 컴팩트 배너
+   ④ 보스 HP 수치 병기  ⑤ 장착 6/6 · 상점 확률 문구 여백
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── ① 스킬 도크: 쿨타임 숫자 = 아이콘 가운데 작은 알약 / 이름 = 아이콘 아래 줄 / 배지 = 모서리 (BoundingBox 겹침 0) ── */
+body #skillBar .sk-sec {
+  position: absolute; inset: auto;
+  left: calc(var(--sk) / 2); top: calc(var(--sk) / 2);
+  transform: translate(-50%, -50%);
+  width: auto; height: 15px; min-width: 26px; max-width: calc(var(--sk) - 8px);
+  padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 12px; font-weight: 700; line-height: 1;
+  letter-spacing: -0.3px; white-space: nowrap; color: #ffffff;
+  background: rgba(8, 10, 30, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 0 rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 0 #060818, 0 0 5px rgba(0, 0, 0, 0.9);
+  pointer-events: none; z-index: 2;
+}
+body #skillBar .sk-sec:empty { display: none; }
+/* 타입 배지(∞/✦/⏳)는 왼쪽 위 모서리로 — 가운데 쿨타임 알약과 좌표가 겹치지 않는다 */
+body #skillBar .sk-pass { left: 0; top: 0; bottom: auto; border-radius: 10px 4px 7px 4px; }
+@media (min-width: 420px) {
+  body #skillBar .sk-sec { height: 17px; min-width: 28px; padding: 0 5px; font-size: 13px; }
+}
+@media (max-width: 380px), (max-height: 700px) {
+  body #skillBar .sk-sec { height: 13px; min-width: 22px; padding: 0 3px; font-size: 11px; border-radius: 7px; }
+}
+@media (max-width: 340px) {
+  body #skillBar .sk-sec { height: 12px; min-width: 20px; padding: 0 2px; font-size: 10px; }
+}
+
+/* ── ② WARNING! 띠 — 높이·줄높이 고정 (연출 중 scale 없음 → getBoundingClientRect.height 변동 0) ── */
+#golemWarn .gw-band { min-height: 52px; max-height: 52px; box-sizing: border-box; }
+#golemWarn .gw-warn { height: calc(1em + 2px); line-height: 1; display: block; }
+#golemWarn .gw-name { box-sizing: border-box; line-height: 1.15; }
+@media (max-height: 760px), (max-width: 380px) {
+  #golemWarn .gw-band { min-height: 44px; max-height: 44px; }
+}
+body.in-dungeon #golemWarn .gw-band { min-height: 44px; max-height: 44px; }
+
+/* ── ③ 반복 클리어 — 얇은 2줄 컴팩트 배너 (상자·총 획득·배지 연출 없음 · 전투 화면 거의 안 가림) ── */
+#stageClear.repeat { top: 34%; }
+#stageClear.repeat .clear-band {
+  height: auto; min-height: 0; max-height: none;
+  padding: 7px 12px 6px; gap: 1px; justify-content: center;
+  background: linear-gradient(180deg, rgba(9, 11, 38, 0) 0%, rgba(11, 13, 46, 0.86) 16%, rgba(15, 17, 58, 0.93) 50%, rgba(11, 13, 46, 0.86) 84%, rgba(9, 11, 38, 0) 100%);
+  box-shadow: 0 4px 14px rgba(4, 5, 22, 0.36);
+}
+#stageClear.repeat .clear-band::before { top: 6px; }
+#stageClear.repeat .clear-band::after { bottom: 5px; }
+#stageClear.repeat .clear-stage { display: none; }
+#stageClear.repeat .clear-text { font-size: 16px; letter-spacing: 1px; }
+#stageClear.repeat .clear-note { margin-top: 0; font-size: 11px; line-height: 1.3; color: #ffe9a8; padding: 0 4px; }
+#stageClear.repeat .clear-skip { display: none; }
+@media (max-width: 380px), (max-height: 700px) {
+  #stageClear.repeat .clear-band { height: auto; padding: 6px 10px 5px; }
+  #stageClear.repeat .clear-text { font-size: 15px; letter-spacing: 0.8px; }
+  #stageClear.repeat .clear-note { font-size: 10.5px; }
+}
+
+/* ── ④ 보스 HP 바 — 현재/최대 + 남은 % (예: 1.23M / 3.70M (33%)) 가운데 정렬 ── */
+#bossHud .boss-pct {
+  left: 50%; right: auto; transform: translate(-50%, -50%);
+  white-space: nowrap; font-size: 10px; letter-spacing: 0.1px;
+}
+
+/* ── ⑤ 스킬 탭 프리셋 줄 — '장착 6/6' 칩이 360·375·390·412px 에서 잘리지 않게 ── */
+.sk-auto-short { display: none; }
+@media (max-width: 420px) {
+  .s10-presets { gap: 3px; }
+  .s10-pre { padding: 0 5px; gap: 3px; }
+  .s10-pre b { width: 13px; height: 13px; font-size: 8.5px; }
+  .s10-pre span { font-size: 8.5px; letter-spacing: -0.3px; }
+  .s10-presets .eq-tool.mini.sk-auto-btn { padding: 0 5px; font-size: 9.5px; }
+  .s10-awake-btn { padding: 0 5px; font-size: 9.5px; }
+  .s10-loadcap { font-size: 9.5px; padding-left: 2px; }
+}
+@media (max-width: 380px) {
+  .s10-pre { padding: 0 4px; gap: 2px; }
+  .s10-pre b { width: 12px; height: 12px; font-size: 8px; }
+  .s10-pre span { font-size: 8.5px; letter-spacing: -0.4px; }
+  .s10-presets .eq-tool.mini.sk-auto-btn { padding: 0 4px; font-size: 9px; }
+  .s10-awake-btn { padding: 0 4px; font-size: 9px; }
+  .s10-loadcap { font-size: 9px; }
+  .sk-auto-full { display: none; }
+  .sk-auto-short { display: inline; }
+}
+
+/* ── ⑤ 상점 · 소환 확률 문구 — 줄바꿈 허용 + 여백 확보 (잘림 0 · 넘침 0) ── */
+.summon-pane { gap: 3px; }
+#sumRates, .sum-rates {
+  white-space: normal; overflow: visible; text-overflow: clip;
+  word-break: keep-all; overflow-wrap: anywhere;
+  line-height: 1.35; padding: 3px 8px 4px; font-size: 9px; letter-spacing: -0.2px;
+  text-align: center;
+}
+.sum-pity { margin: 2px 0 1px; padding: 4px 8px 5px; font-size: 10px; line-height: 1.3; }
+.sum-pity .sp-cnt { font-size: 10px; }
+.sum-next { padding: 3px 8px; font-size: 9px; line-height: 1.3; }
+@media (max-width: 380px), (max-height: 790px) {
+  .sum-pools { height: 22px; }
+  .sum-top { height: 21px; }
+  .sum-cards .sum-card { height: 44px; }
+  .sum-pools .sum-pool { font-size: 9px; gap: 2px; }
+  .sum-pools .sum-pool i { font-size: 10px; }
+  .sum-pools .sum-pool-lv { font-size: 7.5px; }
+  .sum-pools .sum-pool-lv b { font-size: 9px; }
+}
+@media (max-width: 380px) {
+  .sum-cards .sum-card { height: 42px; }
+  .sum-pity { font-size: 9.5px; padding: 4px 7px; }
+  .sum-pity .sp-cnt { font-size: 9.5px; }
+}
+
+/* ── ⑤ 확률표 팝업 — 안내·표 행 여백 확보 ── */
+#soBody { padding-bottom: 8px; }
+#soBody .so-note { padding: 7px 9px; line-height: 1.5; }
+#soBody .so-meta { padding: 0 4px; }
+#soBody table.so-tbl th, #soBody table.so-tbl td { padding-top: 4px; padding-bottom: 4px; }
+#soBody table.so-tbl thead th { padding-top: 3px; padding-bottom: 4px; }
+#soBody table.so-tbl tbody th { padding-left: 3px; }
+#soBody .so-indiv { padding: 6px 8px; line-height: 1.5; }

@@ -953,6 +953,14 @@
   function expNeed(level) {
     return Math.round(500 * Math.pow(1.16, Math.max(1, level | 0) - 1));
   }
+  // 🛠️ v3.2.4 — 일괄 레벨업 '예정 계산'(순수 함수): 실제 levelUpMax 와 똑같은 while 루프로 expNeed(lv) 를 단계별로 차감한다.
+  //   · HUD 미리보기 'Lv.X → Lv.Y 가능!' 와 [일괄] 클릭 결과가 항상 100% 일치 (단일 레벨 비용 나눗셈·반올림·부동소수점 오차 0)
+  function levelUpMaxPlan(level, exp, cap) {
+    let lv = Math.max(1, level | 0), e = Math.max(0, +exp || 0), count = 0;
+    const lim = cap == null ? 100000 : (cap | 0);
+    while (count < lim && e >= expNeed(lv)) { e -= expNeed(lv); lv += 1; count++; }
+    return { count: count, level: lv, exp: e, need: expNeed(lv), sp: 3 * count };
+  }
   function killExp(stage) {
     const s = Math.max(1, stage | 0 || 1);
     return Math.round(15 * Math.pow(1.09, s - 1));
@@ -1530,11 +1538,12 @@
       return { ok: true, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 };
     }
     // 🛠️ v3.2 — 일괄 레벨업: 쌓인 경험치로 가능한 만큼 한 번에 레벨업 (1클릭 1레벨 적체 해소)
+    // 🛠️ v3.2.4 — 계산을 levelUpMaxPlan 한 곳으로 통일 (HUD 미리보기와 100% 동일한 단계별 차감 루프)
     function levelUpMax() {
-      let count = 0;
-      while (count < 100000 && S.exp >= expNeed(S.level)) { S.exp -= expNeed(S.level); S.level += 1; S.sp += 3; count++; }
-      if (count <= 0) return { ok: false, reason: 'exp', count: 0, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp };
-      return { ok: true, count: count, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 * count };
+      const p = levelUpMaxPlan(S.level, S.exp);
+      if (p.count <= 0) return { ok: false, reason: 'exp', count: 0, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp };
+      S.level = p.level; S.exp = p.exp; S.sp += 3 * p.count;
+      return { ok: true, count: p.count, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 * p.count };
     }
     const SP_KEYS = { stStr: 'str', stCrit: 'crit', stGold: 'gold' };
     function spendSP(key) {
@@ -4882,7 +4891,7 @@
     CRIT_MAX_LV: CRIT_MAX_LV, NEBULA_MAX_LV: NEBULA_MAX_LV, critRate: critRate, critAtMax: critAtMax,
     nebulaCost: nebulaCost, nebulaRate: nebulaRate, nebulaAtMax: nebulaAtMax,
     stageGoldMult: stageGoldMult, stageGoldMultTenths: stageGoldMultTenths,
-    expNeed: expNeed, killExp: killExp, baseHpByLv: baseHpByLv,
+    expNeed: expNeed, killExp: killExp, baseHpByLv: baseHpByLv, levelUpMaxPlan: levelUpMaxPlan,
     stageInfo: stageInfo, waveEntry: waveEntry, engageGapFor: engageGapFor, spacingFor: spacingFor, bossMaxHp: bossMaxHp, bossHpMul: bossHpMul,
     deathMetaOf: deathMetaOf,
     bossHpBoost: bossHpBoost, BOSS_HP_BOOST: BOSS_HP_BOOST,
