@@ -948,10 +948,10 @@
   }
   // ── Lv / EXP / SP (2026-12-23) ──
   //  · 처치 EXP: round(15 × 1.09^(stage-1)) · 보스 8배
-  //  · 레벨 업: 필요 EXP = 40 × 1.18^(lv-1) · 레벨 1당 기본 공격력 +2 · SP +3
+  //  · 레벨 업: 필요 EXP = 500 × 1.16^(lv-1) · 레벨 1당 기본 공격력 +2 · SP +3 (v3.2.2 — 스테이지 처치 EXP 총량과 맞춰 곡선 교정)
   //  · 성장 SP: 근력(STR) +2% 최종 ATK / 치명(CRI) +5% 치명·성운 배율 / 행운(LUK) +4% 골드
   function expNeed(level) {
-    return Math.round(40 * Math.pow(1.18, Math.max(1, level | 0) - 1));
+    return Math.round(500 * Math.pow(1.16, Math.max(1, level | 0) - 1));
   }
   function killExp(stage) {
     const s = Math.max(1, stage | 0 || 1);
@@ -2605,7 +2605,7 @@
       const bossStage = S.stage, farmStage = Math.max(1, bossStage - 1);
       flushPendingKills(ev);
       S.monsters.length = 0; S.dying.length = 0; syncFront();
-      S.stage = farmStage; S.stageKills = 0; S.spawned = 0;
+      S.stage = farmStage; S.stageKills = Math.floor(stageNeed(farmStage) / 2); S.spawned = S.stageKills;   // v3.2.2 — 보스 실패 시 진행도 절반 유지
       S.phase = 'battle'; S.clearT = 0; S.pauseT = CFG.RESPAWN; S.hitstop = 0; S.shake = 0;
       S.bossGate = { stage: bossStage, from: farmStage };
       resetHeroState();
@@ -2669,7 +2669,7 @@
       flushPendingKills(ev);
       const farmStage = Math.max(1, deathStage - 1);
       S.monsters.length = 0; S.dying.length = 0; syncFront();
-      S.stage = farmStage; S.stageKills = 0; S.spawned = 0;
+      S.stage = farmStage; S.stageKills = Math.floor(stageNeed(farmStage) / 2); S.spawned = S.stageKills;   // v3.2.2 — 보스 실패 시 진행도 절반 유지
       S.phase = 'battle'; S.clearT = 0; S.pauseT = CFG.RESPAWN; S.hitstop = 0; S.shake = 0;
       if (wasBoss) S.bossGate = { stage: deathStage, from: farmStage };
       restoreAfterDeath();

@@ -3331,17 +3331,18 @@
       let pity = document.getElementById('sumPity');
       if (!pity) { pity = document.createElement('div'); pity.id = 'sumPity'; pity.className = 'sum-pity'; elSumNext.parentNode.insertBefore(pity, elSumNext.nextSibling); }
       const isSk = sumPool === 'skill';
+      // 🧹 v3.2.2 — 천장·확정 보상 문구를 풀별로 분리: 장비(무기·방어구·반지)는 신화 T1 · 성좌 T2 · 성좌 T3, 스킬은 신화 상한(성좌 0% · 각성 전용)
       const ms = [[5, '신화 T1'], [9, '성좌 T2'], [10, '성좌 T3']];
       const fmtN = function (n) { return String(Math.max(0, Math.round(n))).replace(/\B(?=(?:\d{3})+(?!\d))/g, ','); };
-      let h2 = '<div class="sp-gifts"><b>🎁 확정 보상(천장)</b> ' + ms.map(function (m) {
+      let h2 = '<div class="sp-gifts"><b>' + (isSk ? '🎁 확정 보상 (스킬 · 신화 상한)' : '🎁 확정 보상 (천장)') + '</b> ' + ms.map(function (m) {
         const g = SLV.giftFor(m[0]); const got = !!(SUM[sumPool].gift && SUM[sumPool].gift[m[0]]);
         const lb = isSk ? (g ? '스킬 ' + g.skLabel : '') : (g ? '장비 ' + g.label : '');
         return '<span class="sp-g' + (got ? ' got' : '') + '">Lv.' + m[0] + ' <i>' + lb + '</i>' + (got ? ' ✓' : '') + '</span>';
-      }).join(' · ') + '</div>';
+      }).join(' · ') + (isSk ? ' <em class="sp-cap">성좌 0% · 각성 전용</em>' : '') + '</div>';
       const nx = ms.filter(function (m) { return st.lv < m[0]; })[0];
       if (nx) {
         const remain = Math.max(0, SLV.needOf(nx[0]) - st.count);
-        h2 += '<div class="sp-cnt">다음 확정 <b>Lv.' + nx[0] + ' ' + (isSk ? '신화' : '신화') + '</b> 까지 <b>' + fmtN(remain) + '회</b> 남음 <em>(누적 ' + fmtN(SLV.needOf(nx[0])) + '회)</em></div>';
+        h2 += '<div class="sp-cnt">다음 확정 <b>Lv.' + nx[0] + ' ' + (isSk ? '신화 스킬' : nx[1]) + '</b> 까지 <b>' + fmtN(remain) + '회</b> 남음 <em>(누적 ' + fmtN(SLV.needOf(nx[0])) + '회)</em></div>';
       } else h2 += '<div class="sp-cnt">🎉 모든 확정 보상 도달!</div>';
       if (pity.getAttribute('data-sig') !== h2) { pity.innerHTML = h2; pity.setAttribute('data-sig', h2); }
     }
@@ -3427,7 +3428,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2026-12-31 (v3.2.2) · 변경 시 공지사항 사전 안내</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -3452,7 +3453,11 @@
     } else {
       h += '<div class="so-note"><b>장비</b>(무기·방어구·반지 각 24종 · 72종 · 확률표는 기존 그대로) — 등급 내 <b>T1 40.00% · T2 30.00% · T3 20.00% · T4 10.00%</b> 가중 추첨. 부위마다 해당 등급 4단계 중 위 가중치로 1종 추첨하며 개별 확률 = 등급 확률 × 단계 가중치 (예: Lv.4 영웅 T4 = 4.00% × 10.00% = 0.40%)</div>';
     }
-    h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2)</b> — <b>Lv.5 도달 시 신화 T1(스킬은 신화) 1회 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 스킬 확정 보상은 그 등급 계열 중 100% 균등 무작위 지급, 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요.</div>';
+    if (isSkill) {
+      h += '<div class="so-note so-pity"><b>🎁 확정 보상 조건 (v3.2.2 · 스킬 소환)</b> — 스킬 소환에는 <b>천장(추가 보정)이 없어요</b>. 대신 소환 Lv. 에 도달하면 그 레벨을 만든 풀로 <b>확정 보상 1회</b>가 지급돼요: <b>Lv.5 · Lv.9 · Lv.10 도달 시 신화 스킬 1종</b>. 스킬 확정 보상은 <b>신화 상한</b> — 성좌 스킬은 소환 <b>0.00% · 각성 전용</b>이라 확정 보상으로도 나오지 않아요. 누적 소환 횟수가 풀의 Lv. 기준(아래 목록의 회수)에 도달하면 100% 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지 · 스킬 4풀 각자 따로</b> 계산해요.</div>';
+    } else {
+      h += '<div class="so-note so-pity"><b>🎁 천장 · 확정 보상 조건 (v3.2.2 · 장비 소환)</b> — <b>Lv.5 도달 시 신화 T1 확정</b> · <b>Lv.9 도달 시 성좌 T2 확정</b> · <b>Lv.10 도달 시 성좌 T3 확정</b>. 누적 소환 횟수가 각 풀의 Lv. 기준(아래 확정 보상 목록의 회수)에 도달하면 그 풀에서 100% 1회 지급하며, 10연차·30연차는 그 외 추가 보정 없는 독립 추첨이에요. 누적 소환 횟수와 소환 Lv. 는 <b>무기 · 방어구 · 반지(악세서리) · 스킬 4풀 각자 따로</b> 계산 (기존 세이브는 4풀 모두 같은 Lv 로 무손실 이관). 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급돼요. <em class="so-pity-x">스킬 소환은 별도 기준 — 성좌 0.00% · 각성 전용 · 신화 상한 ([✨ 스킬 확률] 탭)</em></div>';
+    }
     // 🎁 필드 장비 드랍 확률 — 실제 코드(CFG.FIELD_DROP.normal × paceRewardMul(stage))에서 구간별로 계산해 표기 (v2.8 · 구 고정 3.00% 표기 오류 정정)
     const FDN = (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.FIELD_DROP) || { normal: 0.03, boss: 0.30, grades: [0.78, 0.18, 0.04], tiers: [60, 32, 8, 0] };
     const fdPct = function (st) { return (FDN.normal * window.V2Combat.paceRewardMul(st) * 100).toFixed(2) + '%'; };
@@ -3460,13 +3465,13 @@
     const fdGrades = FDN.grades.map(function (v) { return Math.round(v * 100) + '%'; });
     const fdBossG = (FDN.gradesBoss || FDN.grades).map(function (v) { return Math.round(v * 100) + '%'; });
     h += '<div class="so-note"><b>🎁 필드 장비 드랍</b>: 일반몹 <b>' + fdRanges + '</b> · 보스 ' + (FDN.boss * 100).toFixed(2) + '% (스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산 — 스테이지당 기대 드랍 수는 동일 / 등급 일반 ' + fdGrades[0] + ' · 희귀 ' + fdGrades[1] + ' · 영웅 ' + fdGrades[2] + ' / 단계 T1 ' + FDN.tiers[0] + '% · T2 ' + FDN.tiers[1] + '% · T3 ' + FDN.tiers[2] + '% · T4 ' + FDN.tiers[3] + '%, 부위 균등 · <b>v3.1</b> 일반몹은 일반/희귀만(영웅 0%)이고 영웅은 보스 드랍으로 이동 — 보스 등급 일반 ' + fdBossG[0] + ' · 희귀 ' + fdBossG[1] + ' · 영웅 ' + fdBossG[2] + ')</div>';
-    h += '<div class="so-note">📺 ▶ 무료 소환: 하루 공용 <b>5회</b> (매일 자정 KST 리셋 · 무기·방어구·반지·스킬 카드 각각 0💎 1회) — 출시 전 테스트 모드이며 AdMob 광고 연동 예정입니다.</div>';
+    h += '<div class="so-note">📺 ▶ 무료 소환: 하루 공용 <b>5회</b> (매일 자정 KST 리셋 · 무기·방어구·반지·스킬 카드 각각 0💎 1회). <b>출시 전 테스트 상태</b>라 광고는 아직 연동 전이고, 지금은 <b>광고 시청 없이 바로 지급</b>돼요. 💎 다이아 패키지도 실결제 연동 전이라 결제·지급되지 않아요.</div>';
     h += '<div class="so-note">⏱ 스테이지 보스(10·20·30…층)는 <b>30.0초</b> 제한 · 시간 초과 시 그전 파밍 스테이지로 복귀 후 <b>[보스 도전]</b> 재도전 · 💀 영웅 HP 0 이면 쓰러짐 뒤 그전 스테이지 풀피 복귀</div>';
-    h += '<div class="so-gift-h">🎁 소환 레벨 달성 확정 보상 <span>그 레벨을 만든 소환 종류(그 풀)로 1회 지급 · 풀마다 따로 수령 · 스킬 확정 보상도 해당 등급 계열 중 균등 무작위 지급</span></div><ul class="so-gifts">';
+    h += '<div class="so-gift-h">🎁 소환 레벨 달성 확정 보상 ' + (isSkill ? '<span>스킬 풀 전용 · 신화 상한 (성좌는 각성 전용) · 그 레벨을 만든 스킬 풀로 1회 지급 · 해당 등급 계열 중 균등 무작위</span>' : '<span>장비 풀(무기·방어구·반지 각각) 전용 · 그 레벨을 만든 풀로 1회 지급 · 등급·단계 1종이 각 부위에 지급</span>') + '</div><ul class="so-gifts">';
     for (let lv = 2; lv <= SLV.MAX_LV; lv++) {
       const g = SLV.GIFT[lv]; if (!g) continue;
       const got = !!SUM[pool].gift[lv];
-      h += '<li class="' + (got ? 'got' : '') + '"><b>Lv.' + lv + '</b><span>장비 <i>' + g.label + '</i> · 스킬 <i>' + g.skLabel + '</i></span><em>' + (got ? '획득 ✓' : '도달 시') + '</em></li>';
+      h += '<li class="' + (got ? 'got' : '') + (isSkill && lv >= 5 ? ' skg' : '') + '"><b>Lv.' + lv + '</b><span>' + (isSkill ? ('스킬 <i>' + g.skLabel + '</i>' + (lv >= 5 ? ' <em class="so-cap">성좌 0%</em>' : '')) : ('장비 <i>' + g.label + '</i>')) + '</span><em>' + (got ? '획득 ✓' : '도달 시') + '</em></li>';
     }
     h += '</ul>';
     elSoBody.innerHTML = h;
@@ -4166,8 +4171,8 @@
       card.innerHTML = '<span class="sum-ic" aria-hidden="true">' + k.glyph + '</span>' +
         '<span class="sum-nm"><b>' + k.name + '</b>' +
           '<span class="sum-free-row">' +
-            '<button class="sum-free can" type="button" data-free="1" aria-label="' + k.name + ' 무료 소환 · 오늘 남은 ' + AD_FREE_MAX + '/' + AD_FREE_MAX + ' · AdMob 광고 연동 예정"><i aria-hidden="true">▶</i> 무료 소환 <b>' + AD_FREE_MAX + '/' + AD_FREE_MAX + '</b></button>' +
-            '<em class="sum-ad-tag" aria-hidden="true" title="AdMob 광고 연동 예정 (출시 전 테스트 모드)">AdMob 연동 예정</em>' +
+            '<button class="sum-free can" type="button" data-free="1" aria-label="' + k.name + ' 무료 소환 · 오늘 남은 ' + AD_FREE_MAX + '/' + AD_FREE_MAX + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)"><i aria-hidden="true">▶</i> 무료 소환 <b>' + AD_FREE_MAX + '/' + AD_FREE_MAX + '</b></button>' +
+            '<em class="sum-ad-tag" aria-hidden="true" title="출시 전 테스트 모드 · 광고 연동 예정 (지금은 광고 없이 지급)">광고 연동 예정</em>' +
           '</span>' +
         '</span>' +
         '<span class="sum-btns">' +
@@ -4204,7 +4209,7 @@
       b.innerHTML = can ? ('<i aria-hidden="true">▶</i> 무료 소환 <b>' + st.left + '/' + st.max + '</b>')
                         : ('오늘 완료 <b>(0/' + st.max + ')</b>');
       b.setAttribute('aria-label', can
-        ? (k.name + ' 무료 소환 · 오늘 남은 ' + st.left + '/' + st.max + ' · AdMob 광고 연동 예정 (출시 전 테스트 모드)')
+        ? (k.name + ' 무료 소환 · 오늘 남은 ' + st.left + '/' + st.max + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)')
         : (k.name + ' 무료 소환 · 오늘 완료 0/' + st.max + ' · 매일 자정(KST) 다시 5회'));
     });
     refreshShopDot();   // 🆕 v2.5 — 무료 소환 횟수 변화 = 상점 탭 점 즉시 갱신
@@ -5032,8 +5037,8 @@
     clearTimeout(el._t);
   }
   function bossRecommendedCp(bossMaxHp) {
-    // 30초 제한 안에 잡기 위한 권장 CP (보스 최대 HP 기준 추정 · 스킬 계수 반영)
-    return Math.round((bossMaxHp || 0) / 30 * 1.45);
+    // 30초 제한 안에 잡기 위한 권장 CP (보스 최대 HP 기준 추정 · 스킬 계수 반영) — v3.2.2: 1.45 → 1.15 로 과대 추정 완화
+    return Math.round((bossMaxHp || 0) / 30 * 1.15);
   }
   function showBossHint(text) {
     let el = document.getElementById('bossFailHint');
@@ -5184,7 +5189,9 @@
     if (!lastT) lastT = now;
     let raw = (now - lastT) / 1000;
     lastT = now;
-    if (paused || uiPause || opsSt.paused) raw = 0;   // 📡 원격 게이트(점검·강제 업데이트) 열림 중에는 게임 루프 정지
+    // 🧹 v3.2.2 — 어떤 팝업(모달)이든 열려 있는 동안 전투·보스 30초 타이머 정지 (설정·공지·우편·확률표·소환 결과·제보 등)
+    const modalOpen = !!document.querySelector('[id$="Modal"].show, [id$="Modal"].on, .modal.show');
+    if (paused || uiPause || opsSt.paused || modalOpen) raw = 0;   // 📡 원격 게이트(점검·강제 업데이트) 열림 중에는 게임 루프 정지
     if (raw > FRAME_MAX_DT) raw = FRAME_MAX_DT;
     if (raw < 0) raw = 0;
     const r = simAdvance(raw);
@@ -8155,7 +8162,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.2';   // v3.2 모션·이펙트 완성판 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.2.2';   // v3.2.2 알짜 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8311,17 +8318,24 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.2-patch',
-    version: 'v3.2',
-    title: '🎬 v3.2 모션·이펙트 완성판 업데이트',
+    id: 'v3.2.2-patch',
+    version: 'v3.2.2',
+    title: '🧹 v3.2.2 알짜 패치 업데이트',
     sub: '핵심 수정사항만 짧게 모았어요',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '☄️', title: '스킬 이펙트 완성 (skills-fix2)', desc: '유성 일섬: 따뜻한 금색 코어 + 발사점→머리 테이퍼 꼬리/불티 + 착탄 폭발·충격 링 2겹·파편·지면 균열 · 불굴의 보호막: 중앙을 비운 금색 림만(영웅 얼굴 100% 보임) · 전장의 기세: 캐릭터 뒤·발밑 주황 불꽃(α 0.6) · 스킬 아이콘 17종 선명한 96×96으로 교체' },
-      { icon: '🎞️', title: '등급별 마스터 스프라이트 5종 (ZIP8)', desc: '별빛 심판 ↘ 룬 대검(205→340px) · 태양의 창 등급별 점진 성장(일반 0.72× → 성좌 1.55×) · 유성우 분홍·청록 크리스탈 ↘ 낙하 다발 · 은하 쇄도 마수 사냥 스타일 초고속 잔상 난무 · 월식 참격 월식 구체 + X자 교차 베기' },
-      { icon: '🏃', title: '주인공 풀 모션 (hero-motion)', desc: 'idle 4F 호흡 · 남녀 모두 walk/run 8F · 0.15초 예비동작은 cast 4F · 피격은 붉은 플래시 + -피해 숫자 + 움찔 · 사망 쓰러진 포즈 유지 뒤 페이드 · 평타 1타에 체중 이동 attack 8F' },
+      { icon: '📈', title: '경험치 곡선 정상화 (expNeed 교정)', desc: '레벨업에 필요한 경험치를 스테이지 처치 경험치에 맞게 다시 맞췄어요 — Lv.1 500 EXP 시작(기존 40) · 쌓인 경험치가 한 번에 폭주하던 문제 해결' },
+      { icon: '💾', title: '보스 실패 시 진행도 절반 유지', desc: '보스 시간 초과·쓰러짐으로 돌아온 일반 스테이지에서 사냥 진행도가 0으로 초기화되지 않고 절반부터 이어져요 · 보스 권장 CP도 실제 화력에 맞게 완화' },
+      { icon: '⏸️', title: '팝업이 열려 있으면 일시정지', desc: '설정·공지·우편·확률표·소환 결과 같은 팝업을 읽는 동안 전투와 보스 30초 타이머가 멈춰요' },
+      { icon: '📊', title: '천장·확정 보상 문구 분리', desc: '장비(무기·방어구·반지)와 스킬 소환의 확정 보상을 풀별로 나눠 표시 — 스킬 소환은 성좌 0.00%(각성 전용) · 신화 상한으로 분명하게 안내' },
+      { icon: '🧪', title: '출시 전 테스트 상태 안내', desc: '광고·유료 상품은 아직 실연동 전 테스트 상태임을 확률표·상점·광고 스크롤 팝업에서 솔직하게 알려 드려요 (광고 시청 없이 바로 지급)' },
+      { icon: '🎨', title: '별빛 버튼 테마', desc: '네이비·골드·별빛 픽셀 버튼 그래픽을 전체 버튼에 적용했어요 (선택·주요 버튼은 골드, 위험 버튼은 붉은 별빛, 눌림 2px)' },
+      { icon: '🎯', title: '표시 버전 v3.2.2 통일', desc: '타이틀·설정·진단 정보·버그 제보·확률표의 버전 표기를 v3.2.2로 통일했어요' },
+      { icon: '☄️', title: '스킬 이펙트 완성', desc: '유성 일섬: 따뜻한 금색 코어 + 발사점→머리 테이퍼 꼬리/불티 + 착탄 폭발·충격 링 2겹·파편·지면 균열 · 불굴의 보호막: 중앙을 비운 금색 림만(영웅 얼굴 100% 보임) · 전장의 기세: 캐릭터 뒤·발밑 주황 불꽃(α 0.6) · 스킬 아이콘 17종 선명한 96×96으로 교체' },
+      { icon: '🎞️', title: '등급별 스킬 연출', desc: '별빛 심판 ↘ 룬 대검(205→340px) · 태양의 창 등급별 점진 성장(일반 0.72× → 성좌 1.55×) · 유성우 분홍·청록 크리스탈 ↘ 낙하 다발 · 은하 쇄도 마수 사냥 스타일 초고속 잔상 난무 · 월식 참격 월식 구체 + X자 교차 베기' },
+      { icon: '🏃', title: '주인공 풀 모션', desc: 'idle 4F 호흡 · 남녀 모두 walk/run 8F · 0.15초 예비동작은 cast 4F · 피격은 붉은 플래시 + -피해 숫자 + 움찔 · 사망 쓰러진 포즈 유지 뒤 페이드 · 평타 1타에 체중 이동 attack 8F' },
       { icon: '⬆️', title: '일괄 레벨업 · 자동 레벨업', desc: '쌓인 경험치를 한 번에 소모하는 [일괄] 버튼 + [자동] 토글 + EXP 현재/필요 수치 표시 (EXP 바 라벨 명확화)' },
       { icon: '💡', title: '보스 실패 힌트 정확 분기', desc: '남은 보스 HP 비율과 내 CP vs 권장 CP 로 원인을 정확히 안내 (HP 87% 남았는데 "한 끗 차이" 오판 없음) · 힌트 토스트 자동 소멸(4.5초) + × 닫기 · 패널을 가리지 않는 위치' },
       { icon: '🔢', title: '전투 숫자·HP바 가독성', desc: '적 이름·HP바를 높여 데미지 숫자와 겹침 최소화 · 골드 획득(+숫자)을 위·오른쪽으로 분리 · 용사 HP바에 HP 라벨 · 적 HP바와 분리' },
