@@ -7400,3 +7400,10 @@ button:disabled,button[disabled],.off:not(.bgm-btn):not(.sound-btn){
   #hud .mp-frame { width: 30px; height: 30px; }
   #hud .mp-tier-ico { width: 16px; height: 16px; right: -5px; bottom: -5px; }
 }
+
+/* ═══ 🧹 v3.2.2-hudfit B+ (≤375px 보완 · gap 2px · 골드/다이아 패딩 1px 축소 — 7자리 골드도 화면 안) ═══ */
+@media (max-width: 375px) {
+  #hud { gap: 2px; }
+  #hud .gold-pill { padding: 0 5px 0 4px; }
+  #hud .gem-pill { padding: 0 5px 0 3px; }
+}
