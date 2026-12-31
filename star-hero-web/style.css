@@ -7384,3 +7384,19 @@ button:disabled,button[disabled],.off:not(.bgm-btn):not(.sound-btn){
   #hud .cp-pill { padding: 0 6px 0 5px; }
   #hud .cp-pill em { display: none; }
 }
+
+/* ═══ 🧹 v3.2.2-hudfit 후보 B (⚔ 아이콘 유지 · 숫자 폰트 11.5px) ═══ */
+@media (max-width: 430px) {
+  #hud { gap: 3px; padding-left: 4px; padding-right: 4px; }
+  #hud .cp-pill { padding: 0 4px; gap: 2px; }
+  #hud .cp-pill .cp-ico { font-size: 9px; }
+  #hud .cp-pill b { font-size: 11px; }
+  #hud .gold-pill { padding: 0 6px 0 5px; gap: 3px; }
+  #hud .gem-pill { padding: 0 6px 0 4px; gap: 3px; }
+  #hud #goldNum, #hud #gemNum { font-size: 11.5px; }
+  #hud .coin-big, #hud .gem-pill .gem-ico { width: 9px; height: 9px; }
+  #hud > .pill.hud-ico { width: 28px; }
+  #hud .mini-profile { padding: 2px 6px 2px 2px; gap: 4px; }
+  #hud .mp-frame { width: 30px; height: 30px; }
+  #hud .mp-tier-ico { width: 16px; height: 16px; right: -5px; bottom: -5px; }
+}
