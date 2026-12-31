@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<script>
+/* v2 pack shim — 미니앱 폴더 파일 상한 80개 대응: data: URL 번들 이미지를 논리 경로 그대로 쓰게 함 */
+(function(){
+  var MAP = window.__V2PACK = {};
+  var H = Object.prototype.hasOwnProperty;
+  var sd = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  var sa = Element.prototype.setAttribute, ga = Element.prototype.getAttribute, ra = Element.prototype.removeAttribute;
+  if (!sd || !sd.set) return;
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {
+    configurable: true, enumerable: sd.enumerable,
+    get: function(){ return (this.__v2org !== undefined) ? this.__v2org : sd.get.call(this); },
+    set: function(v){
+      if (typeof v === 'string' && H.call(MAP, v)) { try { this.__v2org = v; } catch (e) {} v = MAP[v]; }
+      else { try { delete this.__v2org; } catch (e) {} }
+      sd.set.call(this, v);
+    }
+  });
+  Element.prototype.setAttribute = function(n, v){
+    if (this instanceof HTMLImageElement && typeof n === 'string' && n.toLowerCase() === 'src') {
+      if (typeof v === 'string' && H.call(MAP, v)) { try { this.__v2org = v; } catch (e) {} v = MAP[v]; }
+    }
+    return sa.call(this, n, v);
+  };
+  Element.prototype.getAttribute = function(n){
+    if (this instanceof HTMLImageElement && typeof n === 'string' && n.toLowerCase() === 'src' && this.__v2org !== undefined) return this.__v2org;
+    return ga.call(this, n);
+  };
+  Element.prototype.removeAttribute = function(n){
+    if (this instanceof HTMLImageElement && typeof n === 'string' && n.toLowerCase() === 'src') { try { delete this.__v2org; } catch (e) {} }
+    return ra.call(this, n);
+  };
+})();
+</script>
+<script src="data/pack_galaxy.js"></script>
+<!-- 🧹 v2.6 용량 다이어트: data/pack_skill.js(구 3계열 8F FX 24장 + 미사용 아이콘 3장 — fx16 전환 후 미참조) · data/pack_skill4x6.js(미로드 skills24.js 전용 아이콘) 삭제 -->
+<script src="data/pack_skill10.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0e2c">
+<title>별빛 용사 키우기 v2</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<canvas id="game" aria-label="별빛 용사 키우기 전투 화면"></canvas>
+
+<header id="hud">
+  <!-- 👑 왼쪽 상단 미니 프로필 (슬레이어 키우기식) — 현재 성별 영웅 초상화 + 승급 10티어 엠블럼(ZIP22) + Lv·티어·닉네임 · 탭하면 종합 능력치 올인원 팝업 -->
+  <button id="miniProfile" class="mini-profile" type="button" aria-label="미니 프로필 · 종합 능력치 열기" aria-haspopup="dialog">
+    <span class="mp-frame" id="mpFrame">
+      <canvas id="mpPortrait" class="mp-portrait" width="84" height="84" aria-hidden="true"></canvas>
+      <img id="mpTierIco" class="mp-tier-ico" alt="" aria-hidden="true" draggable="false">
+    </span>
+    <span class="mp-info">
+      <span class="mp-top"><b id="mpLv">Lv.1</b><span class="mp-tier" id="mpTierName">별먼지</span></span>
+      <span class="mp-nick" id="mpNick">별빛 용사</span>
+    </span>
+  </button>
+
+  <span class="hud-spring"></span>
+
+  <div class="pill gold-pill" aria-label="골드">
+    <i class="coin coin-big"></i><b id="goldNum">0</b>
+  </div>
+
+  <div class="pill gem-pill" id="gemPill" aria-label="별빛 다이아">
+    <svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.4h7.6l2.6 3.7L8 14.2 1.6 6.1z" fill="#49c8ff" stroke="#13235c" stroke-width="1.15" stroke-linejoin="round"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="#a6f5ff"/><path d="M5.7 6.1h4.6L8 14.2z" fill="#7ce9ff"/><path d="M4.2 2.4L1.6 6.1h4.1z" fill="#d9fdff"/><path d="M11.8 2.4l2.6 3.7h-4.1z" fill="#c4faff"/><path d="M5.7 6.1L8 14.2 1.6 6.1z" fill="#2f9bea" opacity=".8"/><path d="M10.3 6.1L8 14.2l6.4-8.1z" fill="#2f9bea" opacity=".8"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="none" stroke="#2fb6f2" stroke-width=".7" stroke-linejoin="round"/><path d="M5.7 6.1L8 14.2l2.3-8.1" fill="none" stroke="#d9fdff" stroke-width=".6" stroke-linejoin="round" opacity=".8"/><circle cx="5.4" cy="4.2" r=".75" fill="#fff"/></svg><b id="gemNum">1000</b>
+  </div>
+
+  <!-- ⚙️ 설정 — 상용 설정 팝업(🔊 BGM·SFX 볼륨 · 전체 음소거 · 📖 프롤로그 다시 보기 · ℹ️ 게임 정보). 구 음소거·BGM·📖 스토리·📋 미션 버튼은 여기/≡ 메뉴로 이동 -->
+  <button id="settingsBtn" class="pill hud-ico settings-btn" type="button" aria-label="설정 열기" aria-haspopup="dialog" aria-controls="settingsModal">
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+      <path d="M9.79 4.31L10.37 1.73L13.63 1.73L14.21 4.31L15.88 5.00L18.11 3.59L20.41 5.89L19.00 8.12L19.69 9.79L22.27 10.37L22.27 13.63L19.69 14.21L19.00 15.88L20.41 18.11L18.11 20.41L15.88 19.00L14.21 19.69L13.63 22.27L10.37 22.27L9.79 19.69L8.12 19.00L5.89 20.41L3.59 18.11L5.00 15.88L4.31 14.21L1.73 13.63L1.73 10.37L4.31 9.79L5.00 8.12L3.59 5.89L5.89 3.59L8.12 5.00Z M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z" fill="currentColor" fill-rule="evenodd"/>
+    </svg>
+  </button>
+
+  <!-- ≡ 메뉴 (접힘 기본 · 확대/축소 토글) — 📢 공지사항 · 📬 우편함 · 📋 일일 미션 -->
+  <button id="menuBtn" class="pill hud-ico menu-btn" type="button" aria-label="메뉴 열기" aria-haspopup="true" aria-expanded="false" aria-controls="menuDrawer">
+    <span class="hamb" aria-hidden="true"><i></i><i></i><i></i></span>
+    <i class="menu-dot" id="menuDot" hidden></i>
+  </button>
+</header>
+
+<!-- 📜 광고 버프 스크롤 진입 버튼 (PREVIEW 2026-12-27 · 순수 파밍 보너스 — 전투 스펙 영향 0)
+     · 프로필 바로 아래 · STAGE 뱃지 왼쪽 밤하늘 자리 (ATK 버프 칩 #buffChips · 보스 HUD와 곱침 0)
+     · 활성 버프가 있으면 N/3 배지 + 은은한 금빛 테두리, 없으면 차분한 다크 네이비 · 아래 3색 미니 도트 -->
+<button id="adScrollBtn" class="ad-scroll-btn" type="button" aria-label="광고 버프 스크롤 열기 · 활성 0/3" aria-haspopup="dialog" aria-controls="adScrollModal">
+  <span class="ads-btn-ico" aria-hidden="true">📜</span>
+  <span class="ads-btn-lb">스크롤</span>
+  <i class="ads-badge" id="adScrollBadge" hidden>0/3</i>
+  <span class="ads-dots" id="adScrollDots" aria-hidden="true">
+    <i class="gold" data-ad-dot="gold"></i><i class="exp" data-ad-dot="exp"></i><i class="dust" data-ad-dot="dust"></i>
+  </span>
+</button>
+<!-- 🎁 방치 보상 배지 (2026-12-30 v2.1) — 자동 팝업 없음 · 수령할 방치 보상이 있을 때만 HUD 오른쪽(STAGE 배지 옆 · 보스 HUD 위)에 작게 표시 · 누르면 기존 #offlineModal 열림 -->
+<button id="offBadge" class="off-badge" type="button" aria-label="방치 보상 도착 · 탭하여 받기" hidden>
+  <span class="ob-ico" aria-hidden="true">🎁</span><em class="ob-txt" id="offBadgeTxt">0m</em><i class="ob-dot" aria-hidden="true"></i>
+</button>
+
+<!-- 🧭 v2.5 초보자 가이드 — 신규 세이브 첫 5분 1줄 미션 바 (5단계 완료/✕ 건너뛰기 → 영구 숨김 · v2.onboard)
+     · 위치 top = safe-area + 90px (테마 배너·보스 HUD·던전 HUD·WARNING 띠와 같은 컨텍스트 밴드 → 그 연출 중에는 JS 가 잠시 숨김)
+     · 탭하면 해당 화면(강화·소환·장비/스킬·던전)으로 바로 이동 + 대상 반짝임 · 단계당 +3💎 (1회 한정) -->
+<div id="guideBar" role="region" aria-label="초보자 가이드" hidden>
+  <button class="gb-main" id="guideGo" type="button" aria-label="초보자 가이드 · 다음 할 일 보기">
+    <span class="gb-ico" aria-hidden="true">🧭</span><b class="gb-step" id="guideStep">1/5</b><span class="gb-txt" id="guideTxt">강화 탭에서 공격력 1회 강화</span><i class="gb-go" aria-hidden="true">›</i>
+  </button>
+  <button class="gb-x" id="guideSkip" type="button" aria-label="초보자 가이드 건너뛰기"><span aria-hidden="true">✕</span></button>
+</div>
+<!-- ≡ 메뉴 드로어 — 기본 접힘(버튼 1개만) · 클릭하면 우측 상단 아래로 슬림 세로 메뉴가 펼쳐진다 (바깥 클릭/재클릭 시 닫힘) -->
+<nav id="menuDrawer" class="menu-drawer" role="menu" aria-label="게임 메뉴" aria-hidden="true">
+  <!-- 📢 v2.7 — 공지 읽음 추적(v2.seenNotices): 읽지 않은 공지가 있으면 빨간 N 배지 · ≡ 총계에도 합산 -->
+  <button id="menuNotice" class="menu-item" type="button" role="menuitem" data-menu="notice" aria-label="공지사항 · 새 공지 없음">
+    <span class="menu-ico" aria-hidden="true">📢</span><span class="menu-lb">공지사항</span>
+    <i class="menu-badge nt-nbadge" id="menuNoticeBadge" hidden>0</i>
+  </button>
+  <button id="menuMail" class="menu-item" type="button" role="menuitem" data-menu="mail">
+    <span class="menu-ico" aria-hidden="true">📬</span><span class="menu-lb">우편함</span>
+    <i class="menu-ndot" id="menuMailDot" hidden></i>
+  </button>
+  <button id="menuMission" class="menu-item" type="button" role="menuitem" data-menu="mission" aria-label="일일 미션 · 받을 보상 없음">
+    <span class="menu-ico" aria-hidden="true">📋</span><span class="menu-lb">일일 미션</span>
+    <i class="menu-badge" id="missionBadge" hidden>0</i>
+  </button>
+  <!-- 📅🏆 PREVIEW 2026-12-27 — 7일 출석 체크 · 업적(누적 다이아) -->
+  <button id="menuAttend" class="menu-item" type="button" role="menuitem" data-menu="attend" aria-label="출석 체크 · 오늘 받을 수 있어요">
+    <span class="menu-ico" aria-hidden="true">📅</span><span class="menu-lb">출석 체크</span>
+    <i class="menu-ndot" id="menuAttendDot" hidden></i>
+  </button>
+  <button id="menuAch" class="menu-item" type="button" role="menuitem" data-menu="ach" aria-label="업적 · 받을 보상 없음">
+    <span class="menu-ico" aria-hidden="true">🏆</span><span class="menu-lb">업적</span>
+    <i class="menu-ndot" id="menuAchDot" hidden></i>
+  </button>
+  <!-- 🌙 v2.9 — 절전 모드 (OLED 번인·배터리·발열 절약) 한 번에 진입 · 일부러 .menu-item 을 쓰지 않는다(기존 ≡ 메뉴 항목 수 6 유지 · 스타일은 #menuSleep 공용) -->
+  <button id="menuSleep" class="menu-sleep" type="button" role="menuitem" data-menu="sleep" aria-label="절전 모드 켜기 · 화면은 끄고 사냥은 그대로">
+    <span class="menu-ico" aria-hidden="true">🌙</span><span class="menu-lb">절전 모드</span>
+    <i class="menu-go" aria-hidden="true">›</i>
+  </button>
+  <!-- 🐞 v2.6 — 버그 제보 / 건의하기 (⚙️ 설정 팝업에도 같은 항목 1개 · 같은 #fbModal 열림) -->
+  <button id="menuFeedback" class="menu-item" type="button" role="menuitem" data-menu="feedback">
+    <span class="menu-ico" aria-hidden="true">🐞</span><span class="menu-lb">버그 제보 / 건의하기</span>
+  </button>
+</nav>
+
+<!-- 🔻 상단 중앙 STAGE 뱃지 — 미니 프로필 줄 바로 아래 · 테마 이름(#themeBanner) 위 중앙 · 🗺️ PREVIEW 2026-12-28: 탭 가능한 버튼(▾ 힌트) → 🗺️ 스테이지 이동 팝업(#stageModal) -->
+<div id="stageWrap">
+  <button type="button" class="pill stage-pill" id="stageHud" aria-label="스테이지 · 탭해서 스테이지 이동" aria-haspopup="dialog" aria-controls="stageModal">
+    <span class="stage-top"><span class="stage-cap">STAGE</span><b id="stageNum">1</b><span class="stage-caret" aria-hidden="true">▾</span></span>
+    <span class="stage-prog" id="stageProg">
+      <span class="stage-track" aria-hidden="true"><i id="stageFill"></i></span>
+      <b id="stageCount">0/20</b>
+    </span>
+    <span class="stage-boss-tag" id="stageBossTag">BOSS</span>
+  </button>
+</div>
+<!-- ⚔ [보스 도전] — ⏱ 보스 30초 시간 초과 · 💀 영웅 사망(보스층) 뒤 일반 파밍 스테이지에서만 표시 (열쇠·재화 소모 0 · 누르면 보스층 재도전) -->
+<button id="bossRetryBtn" class="boss-retry" type="button" hidden aria-label="보스 도전 · 다시 도전"><i aria-hidden="true">⚔</i> 보스 도전 <span id="bossRetryStage">STAGE 10</span></button>
+
+<div id="gemGain" role="status" aria-live="polite" aria-hidden="true"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 2.4h7.6l2.6 3.7L8 14.2 1.6 6.1z" fill="#49c8ff" stroke="#13235c" stroke-width="1.15" stroke-linejoin="round"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="#a6f5ff"/><path d="M5.7 6.1h4.6L8 14.2z" fill="#7ce9ff"/><path d="M4.2 2.4L1.6 6.1h4.1z" fill="#d9fdff"/><path d="M11.8 2.4l2.6 3.7h-4.1z" fill="#c4faff"/><path d="M5.7 6.1L8 14.2 1.6 6.1z" fill="#2f9bea" opacity=".8"/><path d="M10.3 6.1L8 14.2l6.4-8.1z" fill="#2f9bea" opacity=".8"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="none" stroke="#2fb6f2" stroke-width=".7" stroke-linejoin="round"/><path d="M5.7 6.1L8 14.2l2.3-8.1" fill="none" stroke="#d9fdff" stroke-width=".6" stroke-linejoin="round" opacity=".8"/><circle cx="5.4" cy="4.2" r=".75" fill="#fff"/></svg><b id="gemGainNum">+10</b></div>
+
+<div id="stageBanner" aria-live="polite"></div>
+<!-- 🎰💥 필드 장비 드랍 획득 토스트 (일반 '톡!' · 희귀/영웅 이름) · 💀 영웅 사망 비네트 (흑백 + 붉은 비네트 · 1.75s) -->
+<div id="dropToast" role="status" aria-live="polite" aria-hidden="true"></div>
+<div id="deathVeil" aria-hidden="true"></div>
+<!-- ✨ 별빛 가루 성소 등장 컷신 — WARNING! 경고 띠 (보스 이름 병기 · 점멸/슬라이드) -->
+<div id="golemWarn" role="status" aria-live="assertive" aria-hidden="true">
+  <div class="gw-stripe top" aria-hidden="true"></div>
+  <div class="gw-band"><span class="gw-mark" aria-hidden="true">▲</span><span class="gw-warn">WARNING!</span><span class="gw-mark" aria-hidden="true">▲</span></div>
+  <div class="gw-name"><span id="gwGlyph">☀️</span><span id="gwName">태양의 별빛 수호자</span></div>
+  <div class="gw-stripe bot" aria-hidden="true"></div>
+</div>
+<div id="themeBanner" role="status" aria-live="polite" aria-hidden="true"></div>
+
+<!-- 스테이지 클리어 리본: 100마리/보스 처치 후 3박자 오픈 연출 — ① 흔들림 0.35s → ② 팡! 오픈 + 금빛·청록 빛살·별가루 → ③ 보상 배지(+🪙·+EXP·+💎) → 약 1.8s 뒤 자동 진행 · 탭하면 바로 건너뛰기 -->
+<div id="stageClear" role="status" aria-hidden="true">
+  <div class="clear-band">
+    <span class="clear-text">스테이지 클리어</span>
+    <div class="clear-stage">
+      <canvas id="clearChest" class="clear-chest" width="600" height="340" aria-hidden="true"></canvas>
+      <div class="clear-badges" id="clearBadges" aria-hidden="true">
+        <span class="cw-badge cw-gold" id="cwGold"><i class="cw-ico cw-coin" aria-hidden="true"></i><b id="cwGoldNum">+0</b><em class="cw-mul" id="cwGoldMul">×1.0</em></span>
+        <span class="cw-badge cw-exp" id="cwExp"><i class="cw-ico cw-exp-ico" aria-hidden="true">EXP</i><b id="cwExpNum">+0</b></span>
+        <span class="cw-badge cw-gem" id="cwGem"><i class="cw-ico cw-gem-ico" aria-hidden="true"></i><b id="cwGemNum">+10</b></span>
+      </div>
+    </div>
+    <span class="clear-skip" id="clearSkipHint">탭하여 건너뛰기</span>
+  </div>
+</div>
+<div id="clearSkip" aria-hidden="true"></div>
+
+<div id="bossHud" aria-hidden="true">
+  <div class="boss-top">
+    <span class="boss-tag">BOSS</span>
+    <img class="boss-elem" id="bossElem" alt="" aria-hidden="true" hidden>
+    <span class="boss-name" id="bossName"></span>
+    <span class="boss-death-hint" id="bossDeathHint" hidden aria-hidden="true">💀 HP 0 시 쓰러짐</span>
+    <span class="boss-timer" id="bossTimer" hidden aria-label="보스 남은 시간 30.0초"><i aria-hidden="true">⏱</i><b id="bossTimerTxt">30.0</b><em>s</em></span>
+  </div>
+  <div class="boss-track" role="progressbar" aria-label="보스 체력"><i id="bossFill"></i></div>
+</div>
+
+<!-- 🏰 던전 전투 중 상단 바 — 던전 타이틀 + 남은 시간 게이지 + [나가기] (상단 HUD 바로 아래 · 던전 중에만) -->
+<div id="dungeonHud" aria-hidden="true">
+  <span class="dgh-ico" id="dghIco" aria-hidden="true">👑</span>
+  <div class="dgh-main">
+    <div class="dgh-top">
+      <b class="dgh-title" id="dghTitle">황금 금고</b>
+      <img class="dgh-elem" id="dghElem" alt="" aria-hidden="true" hidden>
+      <span class="dgh-stage" id="dghStage">처치 0</span>
+      <span class="dgh-time" id="dghTime">30.0</span>
+    </div>
+    <div class="dgh-sub" id="dghSub" hidden>누적 딜 0 · ✨ +0</div>
+    <div class="dgh-track" role="progressbar" aria-label="남은 시간"><i id="dghFill"></i></div>
+  </div>
+  <!-- ✨ 2026-12-29 성소 통합 슬림 HUD — 골렘 HP 바 (#bossHud 대신 #dungeonHud 한 장에 통합 · 성소 전투 중에만 표시) -->
+  <div class="dgh-hp" id="dghHp" role="progressbar" aria-label="골렘 체력" hidden><i id="dghHpFill"></i></div>
+  <button class="dgh-quit" id="dghQuit" type="button" aria-label="던전 나가기">나가기</button>
+</div>
+
+<!-- ⚔️⚡🛡️ 버프 발동 중 HUD 칩 — 전장의 기세 ATK +XX% · 별빛 가속 SPD +XX% · 불굴의 보호막 보호막 XX% (발동 중일 때만) -->
+<div id="buffChips" aria-live="off">
+  <div class="buff-chip batk" id="buffChipBatk" aria-hidden="true">
+    <span class="bc-ico" aria-hidden="true">⚔️</span><b class="bc-txt" id="buffChipBatkTxt">ATK +20%</b><span class="bc-sec" id="buffChipBatkSec">8.0s</span>
+    <i class="bc-bar" aria-hidden="true"><i id="buffChipBatkFill"></i></i>
+  </div>
+  <div class="buff-chip bspd" id="buffChipBspd" aria-hidden="true">
+    <span class="bc-ico" aria-hidden="true">⚡</span><b class="bc-txt" id="buffChipBspdTxt">SPD +15%</b><span class="bc-sec" id="buffChipBspdSec">8.0s</span>
+    <i class="bc-bar" aria-hidden="true"><i id="buffChipBspdFill"></i></i>
+  </div>
+  <div class="buff-chip shield" id="buffChipShield" aria-hidden="true">
+    <span class="bc-ico" aria-hidden="true">🛡️</span><b class="bc-txt" id="buffChipShieldTxt">보호막 26%</b><span class="bc-sec" id="buffChipShieldSec">8.0s</span>
+    <i class="bc-bar" aria-hidden="true"><i id="buffChipShieldFill"></i></i>
+  </div>
+</div>
+
+<!-- 🎯 스킬 도크 플로팅 (PREVIEW 2026-12-26) — 하단 패널(#shop) 바로 위에 떠 있는 글래스 바. #shop 안이 아니라 앞(형제)에 둔다:
+     #shop 에는 backdrop-filter 가 있어 fixed 자식이 #shop 기준으로 잡히므로, 뷰포트 기준 fixed 로 뜨려면 밖에 있어야 한다.
+     위치(top)는 JS placeShop 이 [스킬 바 top = 스택 최상단][패널 top = 최상단 + 바 높이] 로 실측 배치한다. -->
+<section id="skillBar" aria-label="스킬">
+  <span class="dock-cap" aria-hidden="true"><i class="dock-spark"></i>스킬</span>
+  <div class="sk-slots" id="skillSlots"></div>
+  <div class="dock-ctl" id="dockCtl">
+    <!-- ⚡ 무료 상시 배속 토글 (1× ↔ 2×) — 누구나 바로 켜기 · v2.speedMode 재접속 유지 -->
+    <button id="speedBtn" class="speed-pill" type="button" aria-label="배속 전환 · 현재 1배속 (누르면 2배속)" aria-pressed="false">
+      <i class="speed-bolt" aria-hidden="true">⚡</i><span class="speed-txt" id="speedTxt">1×</span>
+    </button>
+    <button id="autoBtn" class="auto-pill" type="button" aria-label="자동 스킬" aria-pressed="false">
+      <i class="auto-dot" aria-hidden="true"></i><span class="auto-txt">AUTO</span>
+    </button>
+  </div>
+</section>
+<section id="shop" aria-label="강화 · 성장 · 스킬 · 장비 · 상점 · 던전">
+  <div class="shop-head">
+    <div class="shop-tabs" role="tablist" aria-label="강화 · 성장 · 스킬 · 장비 · 상점 · 던전">
+      <button class="shop-tab on" id="tabUp" type="button" role="tab" aria-selected="true" aria-controls="upBody">강화</button>
+      <button class="shop-tab" id="tabStat" type="button" role="tab" aria-selected="false" aria-controls="spBody">성장<i class="tab-dot" id="spDot" hidden></i></button>
+      <button class="shop-tab" id="tabSkill" type="button" role="tab" aria-selected="false" aria-controls="skBody">스킬<i class="tab-dot" id="skillDot" hidden></i></button>
+      <button class="shop-tab" id="tabEq" type="button" role="tab" aria-selected="false" aria-controls="eqBody">장비<i class="tab-dot" id="eqDot" hidden></i></button>
+      <button class="shop-tab" id="tabShop" type="button" role="tab" aria-selected="false" aria-controls="shopBody">상점<i class="tab-dot" id="shopDot" hidden></i></button>
+      <button class="shop-tab" id="tabDgn" type="button" role="tab" aria-selected="false" aria-controls="dgnBody">던전</button>
+    </div>
+    <div class="up-bulk" id="upBulk" role="group" aria-label="강화 일괄 구매 단위">
+      <button class="bulk-btn" type="button" data-bulk="1" aria-pressed="true">×1</button>
+      <button class="bulk-btn" type="button" data-bulk="10" aria-pressed="false">×10</button>
+      <button class="bulk-btn" type="button" data-bulk="100" aria-pressed="false">×100</button>
+      <button class="bulk-btn" type="button" data-bulk="max" aria-pressed="false">MAX</button>
+    </div>
+    <!-- 🆕 2026-12-30 v2.1 — 스킬 일괄합성 버튼: 스킬 탭일 때만 shop-head 오른쪽(강화 탭 ×1|×10|×100|MAX 자리)에 표시 -->
+    <button class="sk-bulk" id="skBulk" type="button" aria-label="보유 스킬 일괄 합성"><i aria-hidden="true">🔄</i>일괄합성<b id="skBulkTag">0건</b></button>
+    <!-- 👑 성장 탭 서브탭 [스탯 | 전직] (PREVIEW 2026-12-26) — shop-head 오른쪽 빈 자리(강화 탭 ×1|×10|×100|MAX 자리)에 올려 세로 공간 0 소모 -->
+    <div class="sp-subtabs" id="spSubtabs" role="tablist" aria-label="성장 보기 — 스탯 · 전직">
+      <button class="sp-subtab on" id="spSubStat" type="button" role="tab" aria-selected="true" data-sub="stat">스탯</button>
+      <button class="sp-subtab" id="spSubPromo" type="button" role="tab" aria-selected="false" data-sub="promo"><span class="sp-sub-g" aria-hidden="true">👑</span>전직</button>
+    </div>
+    <!-- ✨ 별빛 가루 칩 — 장비 탭에서만 shop-head 오른쪽에 표시 (총 보유 효과 띠는 프로필 팝업으로 이동 → 장비 8칸 공간 확보) -->
+    <span class="eq3-chip dust head-dust" id="eqSumDust" aria-label="✨ 별빛 가루 보유량"><img class="dust-bottle chip-bottle" data-dust-ico alt="" aria-hidden="true"><i><span class="hd-full">별빛 </span>가루</i><b id="eqSumDustVal">500</b></span>
+  </div>
+  <!-- 강화(슬레이어 키우기식) — Lv·EXP 스트립 + 5행 스크롤 리스트 -->
+  <div class="up-wrap" id="upBody">
+  <div class="lv-strip" id="lvStrip">
+    <canvas id="lvPortrait" class="lv-portrait" width="40" height="40" aria-hidden="true"></canvas>
+    <div class="lv-main">
+      <div class="lv-top"><b id="lvNum">Lv.1</b><span id="lvPct">0.0%</span></div>
+      <div class="lv-bar" role="progressbar" aria-label="경험치"><i id="lvFill"></i></div>
+    </div>
+    <button class="lv-up" id="lvUpBtn" type="button" aria-label="레벨 업">LEVEL UP!</button>
+  </div>
+  <div class="up-list" id="upList">
+    <button class="up-row" type="button" data-key="atk" aria-label="공격력 강화">
+      <span class="up-ico atk" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_atk.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">공격력</b><i class="up-lv" data-lv>Lv.0</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>10</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>11</b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>6</b></span>
+    </button>
+    <button class="up-row" type="button" data-key="hp" aria-label="최대 체력 강화">
+      <span class="up-ico hp" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_hp.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">최대 체력</b><i class="up-lv" data-lv>Lv.0</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>100</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>102</b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>24</b></span>
+    </button>
+    <button class="up-row" type="button" data-key="critDmg" aria-label="치명타 공격력 강화">
+      <span class="up-ico critdmg" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_crit_dmg.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">치명타 공격력</b><i class="up-lv" data-lv>Lv.0</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>190%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>200%</b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>30</b></span>
+    </button>
+    <button class="up-row" type="button" data-key="crit" aria-label="치명타 확률 강화">
+      <span class="up-ico crit" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_crit_rate.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">치명타 확률</b><i class="up-lv" data-lv>Lv.0</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>0.0%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>0.1%</b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>3</b></span>
+    </button>
+    <button class="up-row locked" type="button" data-key="nebulaDmg" aria-label="성운의 일격 강화">
+      <span class="up-ico nebdmg" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_nebula_dmg.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">성운의 일격</b><i class="up-lv" data-lv>🔒</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>치명×1.15</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next></b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>잠김</b></span>
+    </button>
+    <button class="up-row locked" type="button" data-key="nebula" aria-label="성운의 일격 확률 강화">
+      <span class="up-ico nebula" aria-hidden="true"><img class="up-ico-img" src="assets/icons/up_nebula_rate.png" alt="" aria-hidden="true" draggable="false"></span>
+      <span class="up-main">
+        <span class="up-top"><b class="up-name">성운의 일격 확률</b><i class="up-lv" data-lv>🔒</i></span>
+        <span class="up-box"><span class="up-lock" data-lock>🔒 치확 100.0% 달성 시 해금</span><span class="up-cur" data-cur>0.0%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next></b><em class="up-cnt" data-cnt></em></span>
+      </span>
+      <span class="up-buy"><i class="coin"></i><b data-cost>잠김</b></span>
+    </button>
+  </div>
+    <div class="up-sum" id="statSum">공격 10 · 치명 5%</div>
+    <div class="up-goldmul" id="goldMulHint">골드 ×1.0 · 10층 ×1.2</div>
+  </div>
+
+  <!-- 성장(SP) 탭 — [스탯 | 전직] 서브탭 (PREVIEW 2026-12-26): 스탯 = LEVEL UP! 마다 +3 SP · 근력(STR) · 치명(CRI) · 행운(LUK) · SP 초기화 / 전직 = 슬레이어 키우기식 10티어 전체 목록 -->
+  <div class="sp-body" id="spBody" hidden>
+   <!-- 스탯 보기 -->
+   <div class="sp-pane" id="spStatPane">
+    <!-- 👑✨ 승급(전직) 티어 카드 — 성장 탭 맨 위 · 현재 티어 배지 + 영구 ATK·HP 배수 + 다음 티어/해금 + [승급 도전] -->
+    <div class="pr-card" id="promoCard" data-state="locked">
+      <div class="pr-row1">
+        <span class="pr-badge" id="promoBadge" aria-label="현재 승급 티어"><img id="promoTierEmblem" class="pr-emblem cur" alt="" aria-hidden="true" draggable="false"><b id="promoTierName">별먼지</b><em id="promoTierMul">×1.0</em></span>
+        <span class="pr-cur" id="promoCur">영구 공격력·HP ×1.0</span>
+      </div>
+      <div class="pr-row2">
+        <span class="pr-next" id="promoNext">다음 <b>새벽별</b> ×2.0 · STAGE 15 해금</span>
+        <span class="pr-reward" id="promoReward">+100💎</span>
+        <button class="pr-go" id="promoGo" type="button" aria-label="승급 도전 · 새벽별 ×2.0 · 제한 30초">⚔️ 승급 도전</button>
+      </div>
+    </div>
+    <!-- 승급 시험 진행 중 — 카드 자리를 대신하는 진행 패널 (상단 바 #dungeonHud · 보스 HP 바 #bossHud 와 함께) -->
+    <div class="pr-fight" id="promoFight" hidden>
+      <span class="pr-f-ico" aria-hidden="true">👑</span>
+      <div class="pr-f-main">
+        <b class="pr-f-title" id="promoFTitle">승급 시험 · 새벽별</b>
+        <span class="pr-f-sub" id="promoFSub">제한 30초 · 실패·포기 소모 0</span>
+      </div>
+      <span class="pr-f-mul" id="promoFMul">×2.0</span>
+    </div>
+    <div class="sp-head">
+      <span class="sp-hp">최대 HP <b id="hpNum">100</b></span>
+      <span class="sp-cap">STAT POINT : <b id="spNum">0</b></span>
+      <button class="sp-reset" id="spReset" type="button" aria-label="SP 초기화" title="SP 초기화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19.6 3.4v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="sp-tip" id="spTip" role="note">💡 치확 100% 이후엔 치명 ≈ 근력 균형 배분이 가장 강해요</div>
+    <div class="sp-list" id="spList">
+      <button class="up-row sp-row" type="button" data-key="stStr" aria-label="근력 강화">
+        <span class="up-ico ststr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l7.4 8.4h-4.3v10.4H8.9V11H4.6z" fill="#ff9a5c" stroke="#4a1600" stroke-width="1.35" stroke-linejoin="round"/><path d="M10 13.4h4v5.6h-4z" fill="#ffe27a" opacity=".85"/></svg></span>
+        <span class="up-main">
+          <span class="up-top"><b class="up-name">근력 (STR)</b><i class="up-lv" data-lv>Lv.0</i></span>
+          <span class="up-box"><span class="up-cur" data-cur>공격 +0%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>공격 +2%</b></span>
+        </span>
+        <span class="up-buy sp-buy" aria-hidden="true">+</span>
+      </button>
+      <button class="up-row sp-row" type="button" data-key="stCrit" aria-label="치명 강화">
+        <span class="up-ico stcrit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.2l2.3 7.5 7.5 2.3-7.5 2.3L12 21.8l-2.3-7.5-7.5-2.3 7.5-2.3z" fill="#c084fc" stroke="#2a0a5c" stroke-width="1.35" stroke-linejoin="round"/><path d="M12 7.6l1.1 3.3 3.3 1.1-3.3 1.1L12 16.4l-1.1-3.3-3.3-1.1 3.3-1.1z" fill="#67e8f9"/></svg></span>
+        <span class="up-main">
+          <span class="up-top"><b class="up-name">치명 (CRI)</b><i class="up-lv" data-lv>Lv.0</i></span>
+          <span class="up-box"><span class="up-cur" data-cur>치명타 피해 +0%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>치명타 피해 +5%</b></span>
+        </span>
+        <span class="up-buy sp-buy" aria-hidden="true">+</span>
+      </button>
+      <button class="up-row sp-row" type="button" data-key="stGold" aria-label="행운 강화">
+        <span class="up-ico stgold" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.2" fill="#ffd34e" stroke="#5a3700" stroke-width="1.35"/><circle cx="12" cy="13" r="5.6" fill="none" stroke="#b27a10" stroke-width="1.1"/><path d="M12 9.2v7.6M8.2 13h7.6" stroke="#7a4c00" stroke-width="1.5" stroke-linecap="round"/><path d="M19.4 3.2l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z" fill="#8cf7a8" stroke="#0e3a1c" stroke-width=".8"/></svg></span>
+        <span class="up-main">
+          <span class="up-top"><b class="up-name">행운 (LUK)</b><i class="up-lv" data-lv>Lv.0</i></span>
+          <span class="up-box"><span class="up-cur" data-cur>골드 +0%</span><span class="up-arr" aria-hidden="true">→</span><b class="up-next" data-next>골드 +4%</b></span>
+        </span>
+        <span class="up-buy sp-buy" aria-hidden="true">+</span>
+      </button>
+    </div>
+   </div>
+   <!-- 👑 전직 전용 보기 (PREVIEW 2026-12-26 · 슬레이어 키우기식) — 10티어 전체를 2열×5줄로 한눈에: 보석·성좌 엠블럼 + 배수 + 해금 스테이지 + 완료/현재/잠김 + [승급 도전] -->
+   <div class="sp-pane sp-promo" id="spPromoPane" hidden>
+    <div class="pt-grid" id="promoTierList" role="list" aria-label="전직 10티어 전체 목록"></div>
+   </div>
+  </div>
+
+  <!-- 통합 스킬 17종 드로어 (기존 10종 × 6등급 + 신규 7종 고정 등급) — 프리셋 1|2|3 · 자유 6슬롯 · 17종 카드 4열(탭=상세/장착) · 💎 소환 · 합성(기존 10종 중복 5장→다음 등급) -->
+  <div class="sk-body" id="skBody" hidden>
+    <div class="s10-presets" id="skPresets" role="tablist" aria-label="스킬 프리셋 1 · 2 · 3">
+      <span class="s10-pre-cap" aria-hidden="true">프리셋</span>
+      <button class="s10-pre on" id="skPre0" type="button" role="tab" aria-selected="true" data-preset="0"><b>1</b><span>기본</span></button>
+      <button class="s10-pre" id="skPre1" type="button" role="tab" aria-selected="false" data-preset="1"><b>2</b><span>쇄도·왜곡</span></button>
+      <button class="s10-pre" id="skPre2" type="button" role="tab" aria-selected="false" data-preset="2"><b>3</b><span>수확·가속</span></button>
+      <button class="eq-tool auto mini sk-auto-btn" id="skAuto" type="button" aria-label="보유 최강 스킬 자동 장착">최강 자동 장착</button>
+      <span class="s10-loadcap" aria-hidden="true">장착 <b id="s10LoadNum">6/6</b></span>
+    </div>
+    <div class="s10-load" id="s10Load" role="list" aria-label="장착 6슬롯 (탭하여 해제)"></div>
+    <!-- 🔄 교체 선택 모드 안내 바 — 6슬롯 가득 찼을 때 상세 [장착하기] → 팝업 닫힘 → 6슬롯 스트립 바로 아래 표시 -->
+    <div class="s10-swapbar" id="swapBar" role="status" aria-live="polite" aria-hidden="true" hidden>
+      <span class="swap-msg"><i class="swap-ico" aria-hidden="true">🔄</i>교체할 슬롯을 눌러 주세요!</span>
+      <button class="swap-cancel" id="swapCancel" type="button" aria-label="교체 취소">취소</button>
+    </div>
+    <div class="s10-grid" id="s10Grid" role="list" aria-label="스킬 17종 4열 (탭하여 상세 · 장착·해제)"></div>
+  </div>
+
+  <!-- 장비(⚔️ 무기 24종 · 🛡️ 방어구 24종 · 💍 반지 24종 = 6등급 × T1→T4) 드로어 — 강화 탭과 같은 하단 패널 안에서 내용만 바뀐다
+       🆕 2026-12-25 소환 분리: 소환 Lv.·1회/10연차/30연차 두 줄을 상점 → ✨ 소환 서브탭으로 옮기고 2줄 컴팩트 헤더만 남긴다
+       → 실제 폰 높이(390×720)에서도 장비 카드가 2줄(8칸) 이상 시원하게 보인다 -->
+  <div class="eq-body" id="eqBody" hidden>
+    <div class="eq3-top">
+      <div class="eq3-subs" role="tablist" aria-label="장비 부위 무기 24종 · 방어구 24종 · 반지 24종">
+      <button class="eq3-sub on" id="eqSubWeapon" type="button" role="tab" aria-selected="true" data-cat="weapon"><span class="eq3-sub-g" aria-hidden="true">⚔️</span>무기</button>
+      <button class="eq3-sub" id="eqSubArmor" type="button" role="tab" aria-selected="false" data-cat="armor"><span class="eq3-sub-g" aria-hidden="true">🛡️</span>방어구</button>
+      <button class="eq3-sub" id="eqSubRing" type="button" role="tab" aria-selected="false" data-cat="ring"><span class="eq3-sub-g" aria-hidden="true">💍</span>반지</button>
+      </div>
+      <div class="eq3-acts">
+        <button class="eq-tool auto mini" id="eqAuto" type="button" aria-label="보유 최강 장비 자동 장착">최강 자동 장착</button>
+        <button class="eq-tool bulk mini" id="eqBulkSynth" type="button" aria-label="보유 장비 일괄 합성">일괄 합성</button>
+      </div>
+    </div>
+    <!-- 🆕 2026-12-26: '총 보유 효과' 띠는 프로필 팝업(#statsModal)으로 이동 · ✨ 별빛 가루 칩은 탭바 오른쪽(#eqSumDust)으로 → 장비 그리드가 8칸(2줄) 온전히 보인다 -->
+    <div class="eq-grid" id="eqGrid" role="list" aria-label="보유 장비 72종 (무기·방어구·반지 24종씩)"></div>
+  </div>
+
+  <!-- 💎 상점 · ✨ 소환 탭 — 서브탭 [✨ 소환 | 💎 상점] · 기본은 ✨ 소환 (소환 Lv. + 게이지 + 확률표 + 소환 4카드: 무기·방어구·반지·스킬)
+       🆕 2026-12-25 소환 분리: 예전 장비·스킬 탭의 소환 Lv.·1회/10연차/30연차 두 줄을 이 탭의 ✨ 소환 서브탭 한곳에 모았다
+       · 💎 상점 서브탭 = 기존 무료 보급(1일 1회 +50💎) · 광고 보상 · 다이아 패키지 4종 (100% 보존) -->
+  <div class="shop-body" id="shopBody" hidden>
+    <div class="shop-subtabs" id="shopSubtabs" role="tablist" aria-label="소환 · 상점 서브탭">
+      <button class="shop-subtab on" id="shopSubSummon" type="button" role="tab" aria-selected="true" data-sub="summon">✨ 소환<i class="sub-dot" id="subDotSummon" hidden></i></button>
+      <button class="shop-subtab" id="shopSubStore" type="button" role="tab" aria-selected="false" data-sub="store">💎 상점<i class="sub-dot" id="subDotStore" hidden></i></button>
+    </div>
+    <!-- ✨ 소환 서브탭 (2026-12-30 v2.1: 소환 레벨 4풀 분리) — 풀 탭 [⚔️ 무기 | 🛡️ 방어구 | 💍 반지(악세서리) | ✨ 스킬] 각자 Lv 뱃지 · 고른 풀의 소환 Lv. 바 + 확정보상·확률 한 줄 + 그 풀 카드 1장 -->
+    <div class="summon-pane" id="summonPane" role="tabpanel" aria-label="소환">
+      <div class="sum-pools" id="sumPools" role="tablist" aria-label="소환 풀 4종 (무기 · 방어구 · 반지 · 스킬) — 풀마다 소환 Lv. 따로">
+        <button class="sum-pool on" type="button" role="tab" data-pool="weapon" aria-selected="true"><i aria-hidden="true">⚔️</i><span>무기</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
+        <button class="sum-pool" type="button" role="tab" data-pool="armor" aria-selected="false"><i aria-hidden="true">🛡️</i><span>방어구</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
+        <button class="sum-pool" type="button" role="tab" data-pool="accessory" aria-selected="false"><i aria-hidden="true">💍</i><span>반지</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
+        <button class="sum-pool" type="button" role="tab" data-pool="skill" aria-selected="false"><i aria-hidden="true">✨</i><span>스킬</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
+      </div>
+      <div class="sum-top">
+        <b class="sum-lv-tag"><span class="sum-pool-name" id="smSlvPool">무기</span> 소환 Lv.<span id="smSlvNum">1</span></b>
+        <div class="sum-lv-bar" aria-hidden="true"><i id="smSlvFill"></i></div>
+        <span class="sum-lv-cnt" id="smSlvCnt">0/126</span>
+        <button class="sum-lv-odds" id="smOddsBtn" type="button" aria-label="무기 소환 확률표 보기">확률표</button>
+      </div>
+      <div class="sum-cards" id="sumCards" role="list" aria-label="소환 카드 (고른 풀 1장 — 위 탭에서 무기 · 방어구 · 반지 · 스킬 전환)"></div>
+      <div class="sum-next" id="sumNext"></div>
+      <div class="sum-rates" id="sumRates"></div>
+    </div>
+    <!-- 💎 상점 서브탭 — 무료 보급 · 광고 보상 · 다이아 패키지 4종 (기존 그대로) -->
+    <div class="store-pane" id="storePane" role="tabpanel" aria-label="상점" hidden>
+    <div class="shop-free-row">
+      <button class="shop-free daily" id="shopDaily" type="button" aria-label="무료 보급 별빛 다이아 50 받기 · 1일 1회">
+        <span class="sf-ico daily" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 10.5h16v9.2H4z" fill="#ffd35c" stroke="#5a3200" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 7.2h18v3.3H3z" fill="#ffe58a" stroke="#5a3200" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 7.2v12.5" stroke="#c43a4c" stroke-width="2"/><path d="M12 7.2c-1.6-3.4-5.8-3.2-5.4-.6.3 2 3.2 1.3 5.4.6zm0 0c1.6-3.4 5.8-3.2 5.4-.6-.3 2-3.2 1.3-5.4.6z" fill="#ff6a7a" stroke="#8a1420" stroke-width="1.2" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="sf-main">
+          <b class="sf-name">무료 보급</b>
+          <span class="sf-sub" id="shopDailySub">1일 1회 · 매일 리셋</span>
+        </span>
+        <span class="sf-side">
+          <span class="sf-reward"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>+50</b></span>
+          <span class="sf-cta" id="shopDailyCta">받기</span>
+        </span>
+      </button>
+      <button class="shop-free ad" id="shopAd" type="button" aria-label="광고 보상 별빛 다이아 100 · 광고 연동 예정">
+        <span class="sf-ico ad" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="5" width="18" height="14" rx="3" fill="#241a66" stroke="#9c8cff" stroke-width="1.5"/><path d="M10 9.1l5.2 2.9-5.2 2.9z" fill="#8ef0ff" stroke="#13235c" stroke-width="1"/></svg>
+        </span>
+        <span class="sf-main">
+          <b class="sf-name">광고 보상</b>
+          <span class="sf-sub soon">광고 연동 예정</span>
+        </span>
+        <span class="sf-side">
+          <span class="sf-reward"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>+100</b></span>
+          <span class="sf-cta soon">준비중</span>
+        </span>
+      </button>
+    </div>
+    <div class="shop-packs" id="shopPacks" role="list" aria-label="별빛 다이아 패키지"></div>
+    </div>
+  </div>
+
+  <!-- 🏰 일일 던전 4종 (황금 금고 · 별빛 광산 · 보스 러시 · ✨ 별빛 가루 성소) — 하루 무료 열쇠 2/2 · 매일 자정(KST) 리셋 · 소탕 · 광고 +1회(연동 예정) -->
+  <div class="dgn-body" id="dgnBody" hidden>
+    <div class="dgn-list" id="dgnList">
+      <div class="dgn-cards" id="dgnCards"></div>
+      <div class="dgn-foot"><span id="dgnKeysSum">🗝 오늘의 열쇠 <b>8/8</b></span> · 매일 자정(KST) 2/2 리셋 · 📺 광고 +1회는 연동 예정</div>
+    </div>
+    <div class="dgn-fight" id="dgnFight" hidden>
+      <div class="dgn-f-head">
+        <span class="dgn-f-ico" id="dgnFIco" aria-hidden="true">👑</span>
+        <div class="dgn-f-title-wrap">
+          <b class="dgn-f-title" id="dgnFTitle">황금 금고 진행 중</b>
+          <span class="dgn-f-sub" id="dgnFSub">처치 0마리</span>
+        </div>
+        <span class="dgn-f-keys" id="dgnFKeys">🗝 1/2</span>
+      </div>
+      <div class="dgn-f-earn" id="dgnFEarn"></div>
+      <div class="dgn-f-tip">⚡ 2× · AUTO 를 켜면 더 빠르게! · 시간이 끝나면 보상이 자동 정산됩니다</div>
+    </div>
+  </div>
+
+  <div id="eqReveal" class="eq-reveal" role="status" aria-live="polite"></div>
+  <div id="skReveal" class="eq-reveal sk-reveal" role="status" aria-live="polite"></div>
+</section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="icoGem" viewBox="0 0 16 16"><path d="M4.2 2.4h7.6l2.6 3.7L8 14.2 1.6 6.1z" fill="#49c8ff" stroke="#13235c" stroke-width="1.15" stroke-linejoin="round"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="#a6f5ff"/><path d="M5.7 6.1h4.6L8 14.2z" fill="#7ce9ff"/><path d="M4.2 2.4L1.6 6.1h4.1z" fill="#d9fdff"/><path d="M11.8 2.4l2.6 3.7h-4.1z" fill="#c4faff"/><path d="M5.7 6.1L8 14.2 1.6 6.1z" fill="#2f9bea" opacity=".8"/><path d="M10.3 6.1L8 14.2l6.4-8.1z" fill="#2f9bea" opacity=".8"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="none" stroke="#2fb6f2" stroke-width=".7" stroke-linejoin="round"/><path d="M5.7 6.1L8 14.2l2.3-8.1" fill="none" stroke="#d9fdff" stroke-width=".6" stroke-linejoin="round" opacity=".8"/><circle cx="5.4" cy="4.2" r=".75" fill="#fff"/></symbol></defs></svg>
+
+<!-- 상점 토스트 · IAP 안내 모달 (결제·지급 없음) -->
+<div id="shopToast" role="status" aria-live="polite" aria-hidden="true"></div>
+<div id="iapModal" role="dialog" aria-modal="true" aria-labelledby="iapTitle" aria-hidden="true">
+  <div class="iap-card">
+    <span class="iap-badge">COMING SOON</span>
+    <b class="iap-title" id="iapTitle">구글 플레이 결제 연동 예정</b>
+    <div class="iap-prod"><span id="iapProdName">스타터 팩</span><b id="iapProdPrice">₩1,100</b></div>
+    <p class="iap-desc">정식 출시 후 Google Play 인앱결제로 연결됩니다.<br>지금은 결제되지 않으며, 다이아도 지급되지 않습니다.</p>
+    <button class="iap-ok" id="iapOk" type="button">확인</button>
+  </div>
+</div>
+
+<!-- 📖✨ 스킬 상세 팝업 — 스킬 카드·장착 슬롯 탭 → 설명 · 데미지 % · 다음 레벨 · 장착/해제 · 강화(합성) -->
+<div id="skillDetailModal" role="dialog" aria-modal="true" aria-labelledby="skdName" aria-hidden="true">
+  <div class="skd-pos">
+    <div class="skd-card" id="skdCard">
+      <div class="skd-head">
+        <div class="skd-ico-box" id="skdIcoBox" aria-hidden="true">
+          <span class="skd-ico-glow"></span>
+          <img class="skd-ico" id="skdIcon" alt="" draggable="false">
+        </div>
+        <div class="skd-title">
+          <div class="skd-name-row"><h2 class="skd-name" id="skdName">스킬</h2><span class="skd-lv" id="skdLv">Lv.1</span></div>
+          <div class="skd-badges"><span class="skd-badge skd-role" id="skdRole">액티브</span><span class="skd-badge skd-grade" id="skdGrade">일반</span><span class="skd-own" id="skdOwn">×1</span></div>
+          <div class="skd-sub" id="skdSub">직선 관통</div>
+          <!-- ☀️🌙⭐ 3원소 상성 1줄 — 속성 · 유리한 상대(+30%) · 불리(−15%) -->
+          <div class="skd-elem" id="skdElem" hidden><img class="skd-elem-ico" id="skdElemIco" alt="" aria-hidden="true"><b class="skd-elem-name" id="skdElemName">☀️ 태양</b><span class="skd-elem-adv" id="skdElemAdv">유리: 🌙 달 +30% · 불리: ⭐ 별 −15%</span></div>
+        </div>
+        <button class="skd-x" id="skdClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="skd-body">
+        <div class="skd-stats" id="skdStats"></div>
+        <div class="skd-formula" id="skdFormula"></div>
+        <p class="skd-desc" id="skdDesc"></p>
+        <div class="skd-next" id="skdNext"><span class="skd-next-cap" id="skdNextCap">다음 레벨</span><span class="skd-next-val" id="skdNextVal"></span></div>
+        <div class="skd-foot" id="skdFoot"></div>
+      </div>
+      <div class="skd-actions">
+        <button class="skd-btn equip" id="skdEquip" type="button" aria-pressed="false">장착하기</button>
+        <button class="skd-btn merge" id="skdMerge" type="button">강화(합성)<i class="skd-merge-tag" id="skdMergeTag">0/5</i></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ⚔️🛡️💍 장비 상세 팝업 — [강화 | 합성] · 등급 · 이름 · 아이콘(+N·T) · n/5 합성 바 · ◀ ▶ 넘김 · 장착 효과 / 보유 효과(15% · OWNED_RATE 자동) · ✨ 별빛 가루 강화 · 5개 합성 -->
+<div id="eqDetailModal" role="dialog" aria-modal="true" aria-labelledby="eqdName" aria-hidden="true">
+  <div class="eqd-pos">
+    <div class="eqd-card" id="eqdCard">
+      <div class="eqd-tabs" role="tablist" aria-label="강화 · 합성">
+        <button class="eqd-tab on" id="eqdTabUp" type="button" role="tab" aria-selected="true" data-tab="upgrade">강화</button>
+        <button class="eqd-tab" id="eqdTabSynth" type="button" role="tab" aria-selected="false" data-tab="synth">합성</button>
+        <button class="eqd-x" id="eqdClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="eqd-head">
+        <div class="eqd-grade" id="eqdGrade">일반</div>
+        <h2 class="eqd-name" id="eqdName">장비</h2>
+        <div class="eqd-stage">
+          <button class="eqd-arrow prev" id="eqdPrev" type="button" aria-label="이전 장비"><span aria-hidden="true">◀</span></button>
+          <div class="eqd-ico-box" id="eqdIcoBox">
+            <span class="eqd-ico-glow" aria-hidden="true"></span>
+            <img class="eqd-ico" id="eqdIcon" alt="" draggable="false">
+            <i class="eqd-enh" id="eqdEnh">+0</i>
+            <i class="eqd-tnum" id="eqdTnum">T1</i>
+          </div>
+          <button class="eqd-arrow next" id="eqdNext" type="button" aria-label="다음 장비"><span aria-hidden="true">▶</span></button>
+        </div>
+        <div class="eqd-synbar" id="eqdSynBar" aria-label="합성 게이지"><i class="eqd-synfill" id="eqdSynFill"></i><b class="eqd-syntxt" id="eqdSynTxt">1 / 5</b></div>
+      </div>
+      <div class="eqd-body" id="eqdBody">
+        <div class="eqd-fx">
+          <div class="eqd-fx-title">장착 효과</div>
+          <div class="eqd-fx-row">
+            <span class="eqd-fx-lb" id="eqdEqLb">공격력 증가</span>
+            <span class="eqd-fx-val"><b id="eqdEqCur">10%</b><i class="eqd-step" aria-hidden="true">▶</i><b class="eqd-nxt" id="eqdEqNext">11%</b></span>
+          </div>
+        </div>
+        <div class="eqd-fx owned">
+          <div class="eqd-fx-title">보유 효과 <small id="eqdOwRate">15% 누적</small></div>
+          <div class="eqd-fx-row">
+            <span class="eqd-fx-lb" id="eqdOwLb">공격력 증가</span>
+            <span class="eqd-fx-val"><b id="eqdOwCur">+3%</b><i class="eqd-step" aria-hidden="true">▶</i><b class="eqd-nxt" id="eqdOwNext">+3.3%</b></span>
+          </div>
+        </div>
+        <div class="eqd-synth" id="eqdSynthBox" hidden>
+          <div class="eqd-synth-cap" id="eqdSynthCap">합성 결과 미리보기</div>
+          <div class="eqd-synth-row"><b class="eqd-synth-name" id="eqdSynthName">다음 단계</b><span class="eqd-synth-fx" id="eqdSynthFx"></span></div>
+          <div class="eqd-synth-sub" id="eqdSynthSub"></div>
+        </div>
+        <div class="eqd-note" id="eqdNote" hidden></div>
+      </div>
+      <!-- ✨ 별빛 가루 잔액·강화 비용 (골드와 완전 분리 — 장비 강화는 오직 ✨ 별빛 가루 · 금빛 유리병 아이콘 ZIP11) -->
+      <div class="eqd-dust" id="eqdDustBar">
+        <span class="eqd-dust-lb"><img class="dust-bottle sm" data-dust-ico alt="" aria-hidden="true"> 별빛 가루</span>
+        <b class="eqd-dust-have" id="eqdDustHave">500</b>
+        <span class="eqd-dust-cost" id="eqdDustCost">필요 30</span>
+      </div>
+      <button class="eqd-bulk" id="eqdBulk" type="button" hidden>일괄 합성 <i id="eqdBulkTag">0건 가능</i></button>
+      <div class="eqd-actions">
+        <button class="eqd-btn main" id="eqdMain" type="button"><span class="eqd-main-lb" id="eqdMainLb">강화</span><span class="eqd-main-sub" id="eqdMainSub"><img class="dust-bottle sm dust-main-ico" data-dust-ico alt="" aria-hidden="true"><b id="eqdMainCost">30</b></span></button>
+        <button class="eqd-btn equip" id="eqdEquip" type="button" aria-pressed="false">장착</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 📖 프롤로그 다시 보기는 ⚙️ 설정 팝업 안 [프롤로그 다시 보기] 버튼으로 이동 (떠 있던 밤하늘 📖 버튼 제거) -->
+
+<!-- ═══════════ 🎬 타이틀 화면 (ZIP(28) 움직이는 표지 · 48F 심리스 루프 Animated WebP · 화면 아무 데나 탭하면 시작) ═══════════ -->
+<div id="v2Title" class="hero-off" role="dialog" aria-modal="true" aria-label="타이틀 화면 — 화면을 터치해서 시작">
+  <div class="tt-frame">
+    <img class="tt-art" src="title/title_art.webp" alt="별빛 아래 별을 바라보는 용사" draggable="false">
+    <div class="tt-shade" aria-hidden="true"></div>
+    <div class="tt-inner">
+      <div class="tt-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs><linearGradient id="ttGoldRing" x1="10" y1="8" x2="54" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#fff4cc"/><stop offset=".5" stop-color="#f6c964"/><stop offset="1" stop-color="#b57a20"/></linearGradient></defs>
+          <circle cx="32" cy="32" r="29" stroke="url(#ttGoldRing)" stroke-width="1.7"/>
+          <circle cx="32" cy="32" r="24.6" stroke="#ffe6a8" stroke-width=".7" opacity=".42"/>
+          <path d="M32 14.8c1.7 9.4 6.5 14.2 16 16-9.5 1.8-14.3 6.6-16 16-1.7-9.4-6.5-14.2-16-16 9.5-1.8 14.3-6.6 16-16z" fill="#ffe9ad" stroke="#fff6d6" stroke-width=".8" stroke-linejoin="round"/>
+          <path d="M32 22.2c.85 4.7 3.3 7.2 8 8-4.7.8-7.15 3.3-8 8-.85-4.7-3.3-7.2-8-8 4.7-.8 7.15-3.3 8-8z" fill="#fffbe9"/>
+        </svg>
+      </div>
+      <div class="tt-sub">STARLIGHT HERO</div>
+      <h1 class="tt-logo"><span class="tt-l1">별빛 용사</span><span class="tt-l2">키우기</span></h1>
+    </div>
+    <div class="tt-bottom">
+      <button id="ttStart" class="tt-hint" type="button" aria-label="화면을 터치해서 시작">
+        <span class="tt-hint-main">화면을 터치해서 시작</span>
+        <span class="tt-hint-sub">TAP TO START</span>
+      </button>
+    </div>
+    <div class="tt-foot">© 바싹 게임즈</div>
+  </div>
+</div>
+
+<!-- ═══════════ 📖 공식 8컷 프롤로그 «여행의 시작» (ZIP(29) 720×1536 8컷 · 자막 없는 클린 원본) ═══════════ -->
+<div id="v2Pro" class="hero-off" role="dialog" aria-modal="true" aria-label="프롤로그: 여행의 시작">
+  <div class="pl-stage">
+    <div class="pl-layers" id="plLayers" aria-hidden="true"></div>
+    <div class="pl-flash" id="plFlash" aria-hidden="true"></div>
+    <div class="pl-top">
+      <span class="pl-count" id="plCount" aria-hidden="true">1 / 8</span>
+      <div class="pl-top-btns">
+        <button class="pl-skip" id="plSkip" type="button" aria-label="건너뛰기">건너뛰기 ›</button>
+      </div>
+    </div>
+    <div class="pl-dialogue" id="plDialogue" data-sp="none">
+      <div class="pl-speaker" id="plSpeaker" hidden></div>
+      <div class="pl-lines" id="plLines" aria-live="polite"></div>
+      <span class="pl-next" id="plNext" aria-hidden="true">▼</span>
+    </div>
+    <div class="pl-end" id="plEnd" aria-hidden="true">
+      <div class="pl-end-star">✦</div>
+      <div class="pl-end-title">별빛 용사 키우기</div>
+      <div class="pl-end-sub">프롤로그: 여행의 시작</div>
+    </div>
+    <div class="pl-black" id="plBlack" aria-hidden="true"></div>
+  </div>
+</div>
+
+<!-- ═══════════ 💤 오프라인 방치 보상 정산 모달 ═══════════ -->
+<div id="offlineModal" class="hero-off" role="dialog" aria-modal="true" aria-labelledby="offTitle">
+  <div class="off-card" id="offCard">
+    <div class="off-glow" aria-hidden="true"></div>
+    <div class="off-moon" aria-hidden="true"><span>💤</span></div>
+    <div class="off-kicker">OFFLINE REWARD</div>
+    <h2 class="off-title" id="offTitle">방치 보상 도착!</h2>
+    <div class="off-away"><span class="off-clock" aria-hidden="true">⏳</span><b id="offTime">3시간 24분</b><span>동안</span></div>
+    <p class="off-sub">자리를 비운 동안<br>용사가 별빛을 모아 왔어요!</p>
+    <div class="off-rewards">
+      <div class="off-row gold"><span class="off-ico coin" aria-hidden="true"></span><span class="off-name">골드</span><b class="off-amt" id="offGold">+0</b></div>
+      <div class="off-row exp"><span class="off-ico expico" aria-hidden="true">EXP</span><span class="off-name">경험치</span><b class="off-amt" id="offExp">+0</b></div>
+      <div class="off-row gem"><span class="off-ico gemico" aria-hidden="true"></span><span class="off-name">별빛 다이아</span><b class="off-amt" id="offGem">+0</b></div>
+      <div class="off-row dust" id="offDustRow"><span class="off-ico dustico" aria-hidden="true"><img class="dust-bottle off-bottle" data-dust-ico alt=""></span><span class="off-name">별빛 가루</span><b class="off-amt" id="offDust">+0</b></div>
+    </div>
+    <button class="off-claim" id="offClaim" type="button">받기</button>
+    <button class="off-ad" id="offAd" type="button">2× 광고 받기 <small>(준비중)</small></button>
+    <div class="off-note">최대 12시간 누적 · 실제 사냥의 60%</div>
+    <button class="off-later" id="offLater" type="button" aria-label="나중에 받기 · 창 닫기 (보상은 배지에 그대로 남아요)">나중에</button>
+    <div class="off-toast" id="offToast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<!-- 🏰 던전 결과 팝업 — 황금 금고 · 별빛 광산 · 보스 러시 · ✨ 별빛 가루 성소 종료(시간 종료 · 중도 종료 · 전 단계 클리어) -->
+<div id="dungeonResult" role="dialog" aria-modal="true" aria-labelledby="dgResTitle" aria-hidden="true">
+  <div class="dgr-pos">
+    <div class="dgr-card" id="dgResCard">
+      <span class="dgr-badge" id="dgResBadge">DUNGEON CLEAR</span>
+      <span class="dgr-ico" id="dgResIco" aria-hidden="true">👑</span>
+      <h2 class="dgr-title" id="dgResTitle">황금 금고</h2>
+      <div class="dgr-sub" id="dgResSub">제한시간 종료 · 처치 0마리</div>
+      <div class="dgr-record" id="dgResRecord" hidden>🏆 신기록!</div>
+      <div class="dgr-rewards" id="dgResRewards"></div>
+      <button class="dgr-ok" id="dgResOk" type="button">보상 받기</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 👑✨ 승급 결과 팝업 — 성공: 이전 → 새 티어 · 영구 배수 상승 · +💎 / 실패: TIME UP·RETIRED · 소모 0 · 다시 도전 -->
+<div id="promoResult" role="dialog" aria-modal="true" aria-labelledby="prResBadge" aria-hidden="true">
+  <div class="prr-pos">
+    <div class="prr-card" id="prResCard">
+      <span class="prr-badge" id="prResBadge">👑 승급 성공!</span>
+      <span class="prr-ico" id="prResIco" aria-hidden="true">✦</span>
+      <div class="prr-tiers">
+        <span class="prr-from" id="prResFrom">별먼지 ×1.0</span>
+        <span class="prr-arrow" id="prResArrow" aria-hidden="true">➜</span>
+        <b class="prr-to" id="prResTo">새벽별</b>
+        <em class="prr-mul" id="prResMul">×2.0</em>
+      </div>
+      <p class="prr-sub" id="prResSub">영구 공격력·최대 HP ×2.0 적용!</p>
+      <div class="prr-gain" id="prResGain">+100💎</div>
+      <div class="prr-note" id="prResNote">승급 티어 영구 저장 · 새벽별 ×2.0</div>
+      <div class="prr-acts">
+        <button class="prr-again" id="prResAgain" type="button" hidden>다시 도전</button>
+        <button class="prr-ok" id="prResOk" type="button">확인</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 📋💎 미션 · 업적 팝업 — [일일 | 주간 | 업적] · 진행 바 · 수령 · 모두 받기 +💎 플로팅 토스트 -->
+<div id="missionModal" role="dialog" aria-modal="true" aria-labelledby="msTitle" aria-hidden="true">
+  <div class="ms-pos">
+    <div class="ms-card" id="msCard">
+      <div class="ms-head">
+        <span class="ms-ico" aria-hidden="true">📋</span>
+        <div class="ms-title-wrap">
+          <h2 class="ms-title" id="msTitle">별빛 다이아 미션</h2>
+          <span class="ms-sub" id="msSub">일일 미션 · 매일 자정 리셋</span>
+        </div>
+        <button class="ms-x" id="msClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="ms-tabs" role="tablist" aria-label="일일 · 주간 · 업적">
+        <button class="ms-tab on" id="msTabDaily" type="button" role="tab" aria-selected="true" data-mtab="daily">일일<i class="ms-dot" id="msDotDaily" hidden></i></button>
+        <button class="ms-tab" id="msTabWeekly" type="button" role="tab" aria-selected="false" data-mtab="weekly">주간<i class="ms-dot" id="msDotWeekly" hidden></i></button>
+        <button class="ms-tab" id="msTabAch" type="button" role="tab" aria-selected="false" data-mtab="ach">업적<i class="ms-dot" id="msDotAch" hidden></i></button>
+      </div>
+      <div class="ms-body" id="msBody"></div>
+      <div class="ms-foot">
+        <span class="ms-total" id="msTotal">받을 보상 <b>0</b>개 · <svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>0</b></span>
+        <button class="ms-claimall" id="msClaimAll" type="button" disabled>모두 받기</button>
+      </div>
+      <div class="ms-gain" id="msGain" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 🎰 10·30연차 대량 소환 결과 모달 — ZIP(9) 픽셀 소환 연출 (은하수 제단 배경 · 별 문장 card_back · 등급 aura · 고등급 12F magic_circle)
+     5×6(30칸) / 5×2(10칸) 순차 공개 · 탭하면 즉시 전체 스킵 · 전설/신화/성좌 피날레 스포트라이트 · 다시 뽑기 -->
+<div id="gachaModal" role="dialog" aria-modal="true" aria-labelledby="gachaTitle" aria-hidden="true">
+  <div class="gc-scene" aria-hidden="true">
+    <div class="gc-bg" id="gcBg"></div>
+    <div class="gc-bgglow"></div>
+    <div class="gc-vig"></div>
+  </div>
+  <div class="gc-card" id="gcCard">
+    <div class="gc-head">
+      <div class="gc-titles">
+        <span class="gc-kicker" id="gcKicker">⚔️ 무기 소환</span>
+        <h2 class="gc-title" id="gachaTitle">30회 소환 결과</h2>
+      </div>
+    </div>
+    <div class="gc-summary" id="gcSummary" aria-label="등급별 획득 수"></div>
+    <div class="gc-gift" id="gcGift" hidden></div>
+    <div class="gc-grid n30" id="gcGrid" role="list" aria-label="소환 결과 카드"></div>
+    <div class="gc-foot">
+      <button class="gc-btn again" id="gcAgain" type="button"><span id="gcAgainTxt">다시 30연차</span><span class="gc-gem"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b id="gcAgainCost">90</b></span></button>
+      <button class="gc-btn ok" id="gcOk" type="button">확인</button>
+    </div>
+    <div class="gc-skip" id="gcSkip">화면을 탭하면 바로 모두 열려요</div>
+  </div>
+  <div class="gc-finale" id="gcFinale" aria-hidden="true" data-g="4">
+    <div class="gc-circle" id="gcCircle"><img id="gcCircleImg" alt="" draggable="false"></div>
+    <div class="gc-feature" id="gcFeature"></div>
+    <div class="gc-finale-hint" id="gcFinaleHint">탭하여 전체 결과 보기</div>
+  </div>
+  <div class="gc-flash" id="gcFlash" aria-hidden="true"></div>
+</div>
+
+<!-- 📊 소환 확률표 팝업 — 소환 Lv.1~10 등급 확률 · 필요 누적 소환 · 레벨업 확정 보상 -->
+<div id="summonOddsModal" role="dialog" aria-modal="true" aria-labelledby="soTitle" aria-hidden="true">
+  <div class="so-card">
+    <div class="so-head">
+      <span class="so-ico" aria-hidden="true">📊</span>
+      <div class="so-title-wrap">
+        <h2 class="so-title" id="soTitle">소환 확률표</h2>
+        <span class="so-sub" id="soSub">풀마다 Lv·누적 따로 · 장비 / 스킬 등급 확률표</span>
+      </div>
+      <button class="so-x" id="soClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+    </div>
+    <div class="so-body" id="soBody"></div>
+  </div>
+</div>
+
+<!-- 🔄 스킬 일괄합성 결과 모달 (2026-12-30 v2.1) — 총 N회 합성 · 등급별 건수 · 계열별 획득 목록 -->
+<div id="skBulkModal" role="dialog" aria-modal="true" aria-labelledby="skbTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card skb-card" id="skbCard">
+      <div class="um-head">
+        <span class="um-ico skb" aria-hidden="true">🔄</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="skbTitle">스킬 일괄합성</h2>
+          <span class="um-sub" id="skbSub">낮은 등급부터 연쇄 합성 · 같은 스킬 중복 5장 → 다음 등급 1장</span>
+        </div>
+        <button class="um-x" id="skbClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body skb-body" id="skbBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 📊✨ 종합 능력치 올인원 팝업 (PREVIEW 2026-12-26) — 왼쪽 상단 미니 프로필 탭 → 헤더 카드(초상화·승급 엠블럼·닉네임 인라인 편집·남/여 토글·Lv·EXP·종합 전투력 CP) + ⚔️공격 · 🛡️생존 · 💰성장·경제 · 🏆기록·도감 (모든 수치 실계산 바인딩) -->
+<div id="statsModal" role="dialog" aria-modal="true" aria-labelledby="stNick" aria-hidden="true">
+  <div class="st-pos">
+    <div class="st-card" id="stCard">
+      <div class="st-head">
+        <div class="st-avatar" id="stAvatar">
+          <canvas id="stPortrait" class="st-portrait" width="84" height="84" aria-hidden="true"></canvas>
+          <img id="stTierIco" class="st-tier-ico" alt="" draggable="false">
+        </div>
+        <div class="st-who">
+          <div class="st-name-row">
+            <h2 class="st-nick" id="stNick">별빛 용사</h2>
+            <button class="st-edit" id="stEdit" type="button" aria-label="닉네임 변경" title="닉네임 변경">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20l1.1-4.4L16.6 4.1l3.3 3.3L8.4 18.9z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M14.6 6.1l3.3 3.3" stroke="currentColor" stroke-width="2.1"/></svg>
+            </button>
+          </div>
+          <div class="st-nick-edit" id="stNickEdit" hidden>
+            <input type="text" id="stNickInput" class="st-nick-input" maxlength="12" placeholder="닉네임 (최대 12자)" aria-label="닉네임 입력" autocomplete="off">
+            <button class="st-nick-ok" id="stNickOk" type="button" aria-label="닉네임 저장">저장</button>
+            <button class="st-nick-cancel" id="stNickCancel" type="button" aria-label="닉네임 편집 취소">취소</button>
+          </div>
+          <div class="st-lv-row">
+            <b class="st-lv" id="stLv">Lv.1</b>
+            <div class="st-expbar" role="progressbar" aria-label="경험치"><i id="stExpFill"></i></div>
+            <span class="st-exp-pct" id="stExpPct">0.0%</span>
+          </div>
+          <div class="st-meta-row">
+            <span class="st-tier-chip" id="stTierChip"><b id="stTierName">별먼지</b><em id="stTierMul">ATK ×1.0</em></span>
+            <div class="st-gender" role="group" aria-label="성별 전환">
+              <button class="st-gbtn" id="stMale" type="button" aria-label="남자 전사로 전환" aria-pressed="true">남</button>
+              <button class="st-gbtn" id="stFemale" type="button" aria-label="여자 전사로 전환" aria-pressed="false">여</button>
+            </div>
+          </div>
+        </div>
+        <button class="st-x" id="stClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="st-cp" id="stCpBox">
+        <div class="st-cp-main"><span class="st-cp-cap">종합 전투력</span><b class="st-cp-val" id="stCp">—</b></div>
+        <span class="st-cp-sub" id="stCpSub"></span>
+      </div>
+      <div class="st-body" id="stBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ⚙️ 설정 팝업 (상용 방치형 스타일 · PREVIEW 2026-12-27) ═══════════
+     🔊 사운드: BGM·SFX 볼륨 슬라이더(0~100% → engine/sfx.js GainNode 실시간) + 전체 음소거(v2.mute 동기화)
+     📖 스토리: [프롤로그 다시 보기] → 8컷 프롤로그 즉시 실행(설정 자동 닫힘)
+     ℹ️ 게임 정보: 별빛 용사 키우기 v2 · 현재 STAGE/Lv/티어 · 자동 저장 안내 (위험 버튼 0) -->
+<div id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
+  <div class="set-pos">
+    <div class="set-card" id="setCard">
+      <div class="set-head">
+        <span class="set-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9.79 4.31L10.37 1.73L13.63 1.73L14.21 4.31L15.88 5.00L18.11 3.59L20.41 5.89L19.00 8.12L19.69 9.79L22.27 10.37L22.27 13.63L19.69 14.21L19.00 15.88L20.41 18.11L18.11 20.41L15.88 19.00L14.21 19.69L13.63 22.27L10.37 22.27L9.79 19.69L8.12 19.00L5.89 20.41L3.59 18.11L5.00 15.88L4.31 14.21L1.73 13.63L1.73 10.37L4.31 9.79L5.00 8.12L3.59 5.89L5.89 3.59L8.12 5.00Z M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z" fill="currentColor" fill-rule="evenodd"/></svg>
+        </span>
+        <div class="set-title-wrap">
+          <h2 class="set-title" id="setTitle">설정</h2>
+          <span class="set-sub">별빛 용사 키우기 v2</span>
+        </div>
+        <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="set-body" id="setBody">
+        <!-- 🔊 사운드 -->
+        <section class="set-sec" aria-label="사운드">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">🔊</span><h3 class="set-sec-title">사운드</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <div class="set-sound" id="setSound">
+            <div class="set-vol-row" data-kind="bgm">
+              <label class="set-vol-lb" for="setBgmVol"><span class="set-vol-ico" aria-hidden="true">🎵</span>배경음<em>BGM</em></label>
+              <input type="range" id="setBgmVol" class="set-range" min="0" max="100" step="5" value="100" aria-label="배경음 BGM 볼륨 0~100%">
+              <b class="set-vol-val" id="setBgmVal">100%</b>
+            </div>
+            <div class="set-vol-row" data-kind="sfx">
+              <label class="set-vol-lb" for="setSfxVol"><span class="set-vol-ico" aria-hidden="true">🔔</span>효과음<em>SFX</em></label>
+              <input type="range" id="setSfxVol" class="set-range" min="0" max="100" step="5" value="100" aria-label="효과음 SFX 볼륨 0~100%">
+              <b class="set-vol-val" id="setSfxVal">100%</b>
+            </div>
+            <button class="set-mute" id="setMute" type="button" role="switch" aria-checked="false" aria-label="전체 음소거">
+              <span class="set-mute-lb"><span class="set-mute-ico" aria-hidden="true">🔇</span>전체 음소거<em>모든 소리 끄기</em></span>
+              <span class="set-switch" aria-hidden="true"><i></i></span>
+            </button>
+          </div>
+        </section>
+        <!-- 📖 스토리 -->
+        <section class="set-sec" aria-label="스토리">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">📖</span><h3 class="set-sec-title">스토리</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <button class="set-story-btn" id="setStory" type="button" aria-label="프롤로그 다시 보기 · 여행의 시작 8컷">
+            <span class="set-story-ico" aria-hidden="true">📖</span>
+            <span class="set-story-txt"><b>프롤로그 다시 보기</b><em>여행의 시작 · 8컷</em></span>
+            <span class="set-story-go" aria-hidden="true">▶</span>
+          </button>
+        </section>
+        <!-- 🌙 v2.9 절전 모드 — 자동 진입 시간(끄기/1분/3분/5분 · 기본 3분 · v2.sleepIdleMin) + 지금 켜기 -->
+        <section class="set-sec" aria-label="절전 모드">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">🌙</span><h3 class="set-sec-title">절전 모드</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <div class="set-sleep">
+            <div class="set-sleep-row">
+              <div class="set-sleep-lb"><b>절전 자동 진입</b><em>손을 떼고 이 시간이 지나면 OLED 절전 화면으로 전환</em></div>
+              <div class="set-seg" id="setSleepSeg" role="radiogroup" aria-label="절전 자동 진입 시간">
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="false" data-sleep-min="0">끄기</button>
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="false" data-sleep-min="1">1분</button>
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="false" data-sleep-min="3">3분</button>
+                <button class="set-seg-btn" type="button" role="radio" aria-checked="false" data-sleep-min="5">5분</button>
+              </div>
+            </div>
+            <button class="set-bk-btn sleep" id="setSleepNow" type="button" aria-label="지금 절전 모드 켜기 · 화면은 끄고 사냥은 그대로">
+              <span class="set-bk-ico sleep" aria-hidden="true">🌙</span>
+              <span class="set-bk-txt"><b>지금 절전 모드 켜기</b><em>화면은 끄고 사냥·보상은 그대로 이어져요</em></span>
+              <span class="set-bk-go sleep" aria-hidden="true">켜기</span>
+            </button>
+            <div class="set-sleep-note" id="setSleepNote">순검정 OLED 화면 · 45초마다 표시가 조금씩 움직여 번인을 막아요 · <b>밀어서 잠금 해제</b></div>
+          </div>
+        </section>
+        <!-- 💾 세이브 백업 (v2.9 강화) — 마지막 백업 시각 · 코드 복사 · 파일(.json) 저장/불러오기 · 백업 권장 힌트 · 기존 v2.* 키·밸런스 변경 0 -->
+        <section class="set-sec" aria-label="세이브 백업">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">💾</span><h3 class="set-sec-title">세이브 백업</h3><i class="set-sec-line" aria-hidden="true"></i><i class="set-sec-dot" id="setBkDot" hidden aria-hidden="true"></i></div>
+          <div class="set-backup">
+            <div class="set-bk-last" id="setBkLast" role="status" aria-live="polite"><span aria-hidden="true">🕒</span> 마지막 백업: <b id="setBkLastVal">아직 백업 안 함</b></div>
+            <div class="set-bk-hint" id="setBkHint" hidden><i class="set-bk-hint-dot" aria-hidden="true"></i><span id="setBkHintTxt">7일 넘게 백업하지 않았어요 · 지금 백업해 두면 기기를 바꿔도 안전해요</span></div>
+            <button class="set-bk-btn copy" id="setBkCopy" type="button" aria-label="백업 코드 복사 · 현재 세이브를 코드로 내보내기">
+              <span class="set-bk-ico" aria-hidden="true">💾</span>
+              <span class="set-bk-txt"><b>백업 코드 복사</b><em>현재 기록을 코드로 내보내기</em></span>
+              <span class="set-bk-go" aria-hidden="true">복사</span>
+            </button>
+            <button class="set-bk-btn load" id="setBkLoad" type="button" aria-label="백업 코드 불러오기 · 붙여넣고 기록 복원">
+              <span class="set-bk-ico" aria-hidden="true">📂</span>
+              <span class="set-bk-txt"><b>백업 코드 불러오기</b><em>붙여넣고 기록 복원하기</em></span>
+              <span class="set-bk-go" aria-hidden="true">복원</span>
+            </button>
+            <div class="set-bk-file-row">
+              <button class="set-bk-file down" id="setBkFileDown" type="button" aria-label="백업 파일(.json) 다운로드 · 현재 세이브를 파일로 저장">⬇️ .json 저장</button>
+              <button class="set-bk-file up" id="setBkFileUp" type="button" aria-label="백업 파일(.json) 불러오기 · 파일에서 기록 복원">⬆️ .json 불러오기</button>
+              <input type="file" id="bkFileInput" accept=".json,application/json" hidden>
+            </div>
+            <div class="set-bk-status" id="setBkStatus" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+        <!-- 🐞 버그 제보 / 건의하기 (v2.6) — 🐞 작은 다크 모달(#fbModal): 비개인 진단 정보 미리보기 · 📋 복사 · ✉️ mailto -->
+        <section class="set-sec" aria-label="버그 제보 / 건의">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">🐞</span><h3 class="set-sec-title">버그 제보 / 건의</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <button class="set-story-btn set-fb-btn" id="setFeedback" type="button" aria-label="버그 제보 / 건의하기 열기">
+            <span class="set-story-ico fb" aria-hidden="true">🐞</span>
+            <span class="set-story-txt"><b>버그 제보 / 건의하기</b><em>불편한 점·아이디어를 알려 주세요</em></span>
+            <span class="set-story-go" aria-hidden="true">▶</span>
+          </button>
+        </section>
+        <!-- ℹ️ 게임 정보 -->
+        <section class="set-sec" aria-label="게임 정보">
+          <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
+          <div class="set-info">
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v2</b></div>
+            <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
+            <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 🐞 버그 제보 / 건의 팝업 (v2.6 · ⚙️ 설정 → 버그 제보 / 건의하기 · ≡ 메뉴 → 버그 제보 / 건의하기) ═══════════
+     · 진단 정보 미리보기(비개인 5줄): 앱 버전 · 현재 STAGE · 용사 Lv · 성별 · 화면 크기 — 이메일·기기 고유 ID·닉네임 등 개인정보 0
+     · [📋 진단 정보 복사] 원클릭 복사 + "복사 완료!" 토스트 (WebView 에서 mailto: 가 안 열려도 커뮤니티·카톡 제보에 붙여넣기)
+     · [✉️ 이메일 보내기] mailto:sksmasla15@gmail.com?subject=...[별빛 용사 키우기] 버그 제보/건의&body=... (encodeURIComponent · app.js 가 매번 갱신)
+     · [📝 온라인 폼] #fbForm 은 app.js 상단 FEEDBACK_FORM_URL 이 비어 있지 않을 때만 보인다 (빈 값 '' = 숨김) -->
+<div id="fbModal" role="dialog" aria-modal="true" aria-labelledby="fbTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card fb-card" id="fbCard">
+      <div class="um-head">
+        <span class="um-ico fb" aria-hidden="true">🐞</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="fbTitle">버그 제보 / 건의하기</h2>
+          <span class="um-sub">불편한 점·아이디어를 알려 주세요</span>
+        </div>
+        <button class="um-x" id="fbClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body fb-body">
+        <a class="fb-btn link" id="fbForm" href="#" target="_blank" rel="noopener" hidden>📝 온라인 폼으로 제보하기</a>
+        <p class="fb-how">어떤 상황에서 문제가 생겼는지 적어서 보내 주세요. 아래 <b>진단 정보</b>를 함께 보내면 원인을 훨씬 빨리 찾을 수 있어요.</p>
+        <div class="fb-cap"><span aria-hidden="true">🧾</span>진단 정보 미리보기<em>이 정보만 함께 전송돼요</em></div>
+        <pre class="fb-diag" id="fbDiag" aria-label="진단 정보 미리보기"></pre>
+        <div class="fb-btns">
+          <button class="fb-btn copy" id="fbCopy" type="button" aria-label="진단 정보 복사">📋 진단 정보 복사</button>
+          <a class="fb-btn mail" id="fbMail" href="mailto:sksmasla15@gmail.com" aria-label="이메일로 버그 제보 보내기">✉️ 이메일 보내기</a>
+        </div>
+        <div class="fb-note">개인정보(이메일·기기 고유 ID 등)는 진단 정보에 포함되지 않아요. 복사한 내용은 커뮤니티나 카카오톡 제보에도 그대로 붙여넣을 수 있어요.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ✨ 인게임 업데이트(패치) 안내 팝업 (v2.7 · #patchModal) ═══════════
+     · 최신 패치 = app.js PATCH_NOTE 상수 1곳 (id 'v2.9-patch' · v2.9) → 새 패치로 재사용
+     · 노출: 기존 유저(v2.seenPatchId !== PATCH_NOTE.id + 진행 흔적)에게 메인 안정 화면에서 딱 1회 자동
+     · 완전 신규 유저(초보자 가이드 진행 중)에게는 자동 노출 0 (v2.seenPatchId 만 조용히 기록) → ≡ → 📢 공지사항에서 언제든 열람
+     · 공용 .um-card 셸 재사용 · [확인] 닫기 + v2.seenPatchId 저장 · [🐞 버그 제보하기] → #fbModal 바로 오픈 -->
+<div id="patchModal" role="dialog" aria-modal="true" aria-labelledby="pkTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card pk-card" id="pkCard">
+      <div class="um-head">
+        <span class="um-ico pk" aria-hidden="true">🚀</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="pkTitle">✨ v2.9 절전·백업·스크롤 업데이트</h2>
+          <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
+        </div>
+        <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body pk-body">
+        <ul class="pk-list" id="pkList" aria-label="v2.9 변경 사항"></ul>
+        <div class="pk-btns">
+          <button class="pk-btn ok" id="pkOk" type="button">확인</button>
+          <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
+        </div>
+        <div class="pk-foot" id="pkFoot">≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 📢 공지사항 팝업 (≡ 메뉴 → 공지사항) — 최근 업데이트 내역 ═══════════ -->
+<div id="noticeModal" role="dialog" aria-modal="true" aria-labelledby="ntTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card nt-card">
+      <div class="um-head">
+        <span class="um-ico notice" aria-hidden="true">📢</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="ntTitle">공지사항</h2>
+          <span class="um-sub">별빛 용사 키우기 v2 · 출시 안내</span>
+        </div>
+        <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v2.7 — 업데이트 안내 공지 (읽지 않으면 제목 옆 N 태그 · ≡ 메뉴 빨간 N 배지) -->
+        <div class="nt-item" data-nid="patch_v27_20261230">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v2.7 업데이트 안내 — 공지 N 배지 · 뽑기 스포 방지</b><span class="nt-d">새 공지가 올라오면 ≡ 메뉴와 📢 공지사항에 빨간 N 배지로 알려 드려요. 카드를 열기 전에 최고 등급이 미리 보이던 문제, 본캐릭 LEVEL UP! 꾹 누르기, 초보자 가이드·빨간 점 정비, 버그 제보/건의, 용량 다이어트(−1.72MB)까지 함께 다듬었어요.</span></div>
+        </div>
+        <div class="nt-item" data-nid="open_prep_20261227">
+          <span class="nt-tag new">오픈</span>
+          <div class="nt-txt"><b class="nt-t">[오픈 안내] 별빛 용사 키우기 정식 오픈 준비</b><span class="nt-d">별빛 숲 · 달빛 설원 · 화산 협곡 · 별빛 신전 4개 테마를 지나며 17종 스킬과 72종 장비를 모아 보세요. 96F 별빛 가루 성소(60초)와 스테이지 보스 30초 제한에 도전하고, 7일 출석 체크와 누적 업적 보상도 챙길 수 있어요.</span></div>
+        </div>
+        <div class="nt-item" data-nid="odds_system_20261228">
+          <span class="nt-tag">시스템</span>
+          <div class="nt-txt"><b class="nt-t">[시스템 안내] 뽑기·소환 확률 및 광고 스크롤</b><span class="nt-d">소환은 1회 4💎 · 10연차 35💎 · 30연차 90💎이며, 무료 소환은 하루 공용 5회(자정 KST 리셋)예요. 등급별 확률과 소환 Lv. 보상은 소환 탭 [확률표]에서 확인할 수 있어요. 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음)이며, 누적 소환 횟수와 소환 Lv. 는 무기·방어구·반지(악세서리)·스킬 4풀 각자 따로 계산해요(기존 세이브는 4풀 모두 같은 Lv. 로 이관). 스킬 소환은 별도 확률표로 영웅·전설 등급 비중을 억제하고(성좌는 기존과 동일 유지), 같은 등급 안 모든 스킬은 100% 균등 추첨이에요. 확률표 기준일은 2026-12-30 (v2.1 · v2.8 표기 정정)이고, 필드 장비 드랍은 일반몹 1~50층 15.00% · 51~100층 8.57% · 101~150층 6.00% · 151~200층 4.29% · 201층~ 3.00% · 보스 30.00%(스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산되며 스테이지당 기대 드랍 수는 동일 · 등급 일반 78%·희귀 18%·영웅 4%, 단계 T1 60%·T2 32%·T3 8%·T4 0%, 부위 균등)이며 확률 변경 시 공지사항으로 사전 안내해요. 광고 버프 스크롤 3종(골드 · 경험치 · 별빛 가루 +100% · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적)은 출시 전 테스트 모드로 동작해요.</span></div>
+        </div>
+        <div class="nt-item" data-nid="save_info_20261227">
+          <span class="nt-tag">안내</span>
+          <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
+        </div>
+        <div class="nt-foot">별빛 용사 키우기 v2 · © 바싹 게임즈</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 📬 우편함 팝업 (≡ 메뉴 → 우편함) — 출시 오픈 기념 우편 2통 · 영구 1회 수령(v2.mail) · 중복 수령 차단 ═══════════ -->
+<div id="mailModal" role="dialog" aria-modal="true" aria-labelledby="mlTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card ml-card" id="mlCard">
+      <div class="um-head">
+        <span class="um-ico mail" aria-hidden="true">📬</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="mlTitle">우편함</h2>
+          <span class="um-sub" id="mlSub">받은 우편 2통 · 받을 보상 2통</span>
+        </div>
+        <button class="um-x" id="mlClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body ml-body" id="mlBody">
+        <div class="ml-empty" id="mlEmpty" hidden>
+          <span class="ml-empty-ico" aria-hidden="true">📭</span>
+          <b class="ml-empty-t">수령할 우편이 없습니다</b>
+          <span class="ml-empty-d">보상이나 소식이 도착하면<br>이곳에서 받을 수 있어요.</span>
+        </div>
+        <div class="ml-list" id="mlList" role="list" hidden></div>
+      </div>
+      <div class="ms-gain ml-gain" id="mlGain" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 📅 7일 출석 체크 팝업 (≡ 메뉴 → 출석 체크 · PREVIEW 2026-12-27) ═══════════
+     · 1~6일차 3×2 그리드 + 7일차 하단 와이드 골드 카드 · 오늘 수령 가능 카드만 금빛 테두리 + 펄스 + [받기]
+     · 하루 1회(KST 자정 갱신) · 누적 7일 순환 (연속이 끊겨도 리셋 없음 · 7일차 수령 다음 날 1일차 재시작)
+     · 저장 v2.attendance = { day: 0..7, lastDate: 'YYYY-MM-DD' } — 신규 키 1개 · 전투 스펙 영향 0 -->
+<div id="attendModal" role="dialog" aria-modal="true" aria-labelledby="atTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card at-card" id="atCard">
+      <div class="um-head">
+        <span class="um-ico attend" aria-hidden="true">📅</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="atTitle">7일 출석 체크</h2>
+          <span class="um-sub" id="atSub">7일 순환 · 하루 1회 · KST 자정 갱신</span>
+        </div>
+        <button class="um-x" id="atClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body at-body" id="atBody">
+        <div class="at-bar">
+          <span class="at-bar-track" role="progressbar" aria-label="이번 7일 주기 출석 진행" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" id="atProgBar"><i id="atProgFill"></i></span>
+          <span class="at-bar-txt">이번 주기 <b id="atProgTxt">0 / 7</b></span>
+        </div>
+        <div class="at-status" id="atStatus" role="status" aria-live="polite"></div>
+        <div class="at-grid" id="atGrid" role="list" aria-label="1일차 ~ 6일차 출석 보상"></div>
+        <div class="at-day7-wrap" id="atDay7Wrap" role="list" aria-label="7일차 스페셜 출석 보상"></div>
+        <div class="at-fine" id="atFine">연속 출석이 끊겨도 1일차로 돌아가지 않아요 · 받은 날만큼 누적되고, 7일차 수령 다음 날 1일차부터 새 주기!</div>
+      </div>
+      <div class="ms-gain at-gain" id="atGain" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 🏆 업적 팝업 (≡ 메뉴 → 업적 · 누적 다이아 · PREVIEW 2026-12-27) ═══════════
+     · 기존 실제 세이브 통계만 사용 (몬스터 처치 · 최고 스테이지 · 영웅 레벨 · 승급 티어 · 소환 누적 전 부위 합)
+     · 받을 수 있는 항목 맨 위 → 진행 중 → 완료(수령) 맨 아래 · 상단 [모두 받기] 일괄 수령
+     · 저장 v2.achievements = { claimed: {} } — 신규 키 1개 · 전투 스펙 영향 0 -->
+<div id="achModal" role="dialog" aria-modal="true" aria-labelledby="acTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card ac-card" id="acCard">
+      <div class="um-head">
+        <span class="um-ico ach" aria-hidden="true">🏆</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="acTitle">업적</h2>
+          <span class="um-sub" id="acSub">누적 다이아 업적 · 영구 1회 수령</span>
+        </div>
+        <button class="um-x" id="acClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="ac-top">
+        <span class="ac-total" id="acTotal">받을 보상 <b>0</b>개</span>
+        <button class="ac-claimall" id="acClaimAll" type="button" disabled>모두 받기</button>
+      </div>
+      <div class="um-body ac-body" id="acBody"></div>
+      <div class="ms-gain ac-gain" id="acGain" aria-hidden="true"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 📜 광고 버프 스크롤 팝업 (PREVIEW 2026-12-27 · 2026-12-30 v2.1 개편) ═══════════
+     · 순수 파밍 보너스 3종 — 🪙 골드 획득 +100% · ⭐ 경험치 획득 +100% · ✨ 별빛 가루 +100% (각 ×2.0)
+     · 🆕 v2.9: 1회 = +60분(3600초) · 스크롤 종류마다 각각 하루 2회(KST 자정 리셋 · v2.adScrollDaily) · 최대 120분(7200초) 누적 · 출시 전 테스트 모드 (AdMob 광고 SDK 연동 예정)
+     · 전투 스펙(ATK·HP·치확·치피·성운·공속·스킬 계수) 영향 0 · 저장 키 v2.adScrolls 1개만 추가 -->
+<div id="adScrollModal" role="dialog" aria-modal="true" aria-labelledby="adsTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card ads-card" id="adsCard">
+      <div class="um-head">
+        <span class="um-ico ads" aria-hidden="true">📜</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="adsTitle">광고 버프 스크롤</h2>
+          <span class="um-sub">전투 스펙 영향 없음 · 1회 +60분 · 각각 하루 2회 · 최대 120분 누적</span>
+        </div>
+        <button class="um-x" id="adsClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body ads-body" id="adsBody">
+        <div class="ads-test-note" id="adsTestNote"><span aria-hidden="true">※</span> 출시 전 테스트 모드 (AdMob 광고 SDK 연동 예정) · 스크롤마다 하루 2회 · 매일 자정(KST) 리셋</div>
+        <!-- v2.9 — 공용 2회 → 스크롤 종류마다 각각 하루 2회 (골드 · 경험치 · 별빛 가루 독립 카운터) -->
+        <div class="ads-daily" id="adsDaily" aria-label="오늘 남은 스크롤 횟수 · 스크롤마다 하루 2회"><span>오늘 남은 횟수 · 각각</span><b class="gold" id="adsCntGold">2/2</b><b class="exp" id="adsCntExp">2/2</b><b class="dust" id="adsCntDust">2/2</b></div>
+        <div class="ads-rows">
+          <div class="ads-row gold" data-ad="gold" id="adsRowGold">
+            <span class="ads-ico" aria-hidden="true">🪙</span>
+            <div class="ads-main">
+              <div class="ads-top"><b class="ads-name">골드 획득</b><i class="ads-eff">+100% · ×2.0</i></div>
+              <div class="ads-state">
+                <span class="ads-timer" id="adsTimerGold">비활성</span>
+                <span class="ads-track" aria-hidden="true"><i id="adsFillGold" style="width:0%"></i></span>
+                <i class="ads-left" id="adsLeftGold">남은 2/2</i>
+              </div>
+            </div>
+            <button class="ads-add" id="adsAddGold" type="button" data-ad="gold" aria-label="골드 획득 스크롤 · 광고 보고 60분 추가 (테스트)">▶ +60분</button>
+          </div>
+          <div class="ads-row exp" data-ad="exp" id="adsRowExp">
+            <span class="ads-ico" aria-hidden="true">⭐</span>
+            <div class="ads-main">
+              <div class="ads-top"><b class="ads-name">경험치 획득</b><i class="ads-eff">+100% · ×2.0</i></div>
+              <div class="ads-state">
+                <span class="ads-timer" id="adsTimerExp">비활성</span>
+                <span class="ads-track" aria-hidden="true"><i id="adsFillExp" style="width:0%"></i></span>
+                <i class="ads-left" id="adsLeftExp">남은 2/2</i>
+              </div>
+            </div>
+            <button class="ads-add" id="adsAddExp" type="button" data-ad="exp" aria-label="경험치 획득 스크롤 · 광고 보고 60분 추가 (테스트)">▶ +60분</button>
+          </div>
+          <div class="ads-row dust" data-ad="dust" id="adsRowDust">
+            <span class="ads-ico" aria-hidden="true">✨</span>
+            <div class="ads-main">
+              <div class="ads-top"><b class="ads-name">별빛 가루</b><i class="ads-eff">+100% · ×2.0</i></div>
+              <div class="ads-state">
+                <span class="ads-timer" id="adsTimerDust">비활성</span>
+                <span class="ads-track" aria-hidden="true"><i id="adsFillDust" style="width:0%"></i></span>
+                <i class="ads-left" id="adsLeftDust">남은 2/2</i>
+              </div>
+            </div>
+            <button class="ads-add" id="adsAddDust" type="button" data-ad="dust" aria-label="별빛 가루 스크롤 · 광고 보고 60분 추가 (테스트)">▶ +60분</button>
+          </div>
+        </div>
+        <div class="ads-fine">※ 실제 사냥·던전에서 얻는 골드·EXP·별빛 가루에만 ×2.0 · 방치(오프라인) 보상은 미적용 · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적</div>
+        <div class="ads-foot">
+          <span class="ads-sum" id="adsSum">현재 적용 중: <b>0 / 3</b></span>
+          <button class="ads-close-btn" id="adsCloseBtn" type="button">닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 🗺️✨ 스테이지 이동 팝업 (상단 STAGE 뱃지 탭 → #stageModal · PREVIEW 2026-12-28) ═══════════
+     · 헤더: 현재 STAGE · 최고 도달 MAX (v2.missions.all.maxStage 와 v2.stage 중 큰 값 — 이동해도 절대 내려가지 않음)
+     · 빠른 점프 바: −10 · −1 · [이동할 스테이지 입력] · +1 · +10 · 👑 최고층  (1 ~ MAX 범위 클램프)
+     · 4테마 필터: 🌲 별빛 숲 · ❄️ 달빛 설원 · 🌋 화산 협곡 · 🏛️ 별빛 신전 — 도달한 층만 그리드로 표시 (10의 배수 보스층 👑)
+     · 선택 미리보기: 테마 · 몬스터/보스 · 처치/클리어 골드 · 처치 EXP · 골드 배수 (전부 V2Combat 실제 계수)
+     · 이동 규칙: 1 <= target <= MAX · 던전/승급 시험/사망 연출 중 차단(토스트 "전투가 끝난 뒤 이동할 수 있어요") · 신규 저장 키 0 -->
+<div id="stageModal" role="dialog" aria-modal="true" aria-labelledby="stgTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card stg-card" id="stgCard">
+      <div class="um-head">
+        <span class="um-ico stg" aria-hidden="true">🗺️</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="stgTitle">스테이지 이동</h2>
+          <span class="um-sub" id="stgSub">현재 STAGE 1 · 최고 도달 MAX 1</span>
+        </div>
+        <button class="um-x" id="stgClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body stg-body">
+        <div class="stg-badges">
+          <span class="stg-badge cur">현재 <b id="stgCur">STAGE 1</b></span>
+          <span class="stg-badge max">👑 최고 도달 <b id="stgMax">MAX 1</b></span>
+        </div>
+        <div class="stg-jump" role="group" aria-label="빠른 스테이지 선택">
+          <button class="stg-jbtn" id="stgM10" type="button" aria-label="10스테이지 아래로">−10</button>
+          <button class="stg-jbtn" id="stgM1" type="button" aria-label="1스테이지 아래로">−1</button>
+          <label class="stg-num-wrap" for="stgInput">
+            <span class="stg-num-cap">이동할 스테이지</span>
+            <input class="stg-num" id="stgInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" spellcheck="false" value="1" aria-label="이동할 스테이지 번호 · 1 에서 최고 도달까지">
+          </label>
+          <button class="stg-jbtn" id="stgP1" type="button" aria-label="1스테이지 위로">+1</button>
+          <button class="stg-jbtn" id="stgP10" type="button" aria-label="10스테이지 위로">+10</button>
+          <button class="stg-jbtn top" id="stgTopBtn" type="button" aria-label="최고 도달 스테이지로 선택">👑 최고층</button>
+        </div>
+        <div class="stg-tabs" role="tablist" aria-label="테마 구간 선택">
+          <button class="stg-tab" type="button" role="tab" data-theme="0" aria-selected="false">🌲 별빛 숲</button>
+          <button class="stg-tab" type="button" role="tab" data-theme="1" aria-selected="false">❄️ 달빛 설원</button>
+          <button class="stg-tab" type="button" role="tab" data-theme="2" aria-selected="false">🌋 화산 협곡</button>
+          <button class="stg-tab" type="button" role="tab" data-theme="3" aria-selected="false">🏛️ 별빛 신전</button>
+        </div>
+        <div class="stg-grid" id="stgGrid" role="listbox" aria-label="이동할 스테이지 목록"></div>
+        <div class="stg-preview" id="stgPreview" aria-live="polite"></div>
+        <div class="stg-fine" id="stgFine">최고 도달 스테이지까지만 이동할 수 있어요 · 최고 도달 기록은 내려가지 않아요</div>
+      </div>
+      <div class="stg-foot">
+        <button class="stg-btn cancel" id="stgCancel" type="button">취소</button>
+        <button class="stg-btn go" id="stgGo" type="button">이 스테이지로 이동</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 🚪 게임 종료 확인 모달 (안드로이드 뒤로가기 · PREVIEW 2026-12-28) ═══════════
+     · 열린 창이 없는 메인 화면에서 뒤로가기 → 이 확인 모달만 표시 ([취소] / [종료])
+     · [종료]: Capacitor App.exitApp() 있으면 즉시 종료 · 없으면 history 가드를 소비해 다음 뒤로가기로 이탈 -->
+<div id="exitModal" role="dialog" aria-modal="true" aria-labelledby="exitTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card exit-card" id="exitCard">
+      <span class="exit-ico" aria-hidden="true">🚪</span>
+      <h2 class="exit-title" id="exitTitle">게임을 종료할까요?</h2>
+      <p class="exit-sub">진행 상황은 이 기기에 자동 저장돼요.</p>
+      <div class="exit-btns">
+        <button class="exit-btn cancel" id="exitCancel" type="button">취소</button>
+        <button class="exit-btn ok" id="exitOk" type="button">종료</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 💾 백업 코드 불러오기 / 내보내기 모달 (⚙️ 설정 → 세이브 백업 · PREVIEW 2026-12-28) ═══════════
+     · 불러오기: 코드 붙여넣기 → 체크섬·JSON 구조·v2. 키 검증 → 실패 시 절대 덮어쓰지 않고 안내
+     · 내보내기 fallback: 클립보드 API 실패 시 이 창에 코드 표시 + 텍스트창 자동 선택 -->
+<div id="bkModal" role="dialog" aria-modal="true" aria-labelledby="bkTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card bk-card" id="bkCard">
+      <div class="um-head">
+        <span class="um-ico bk" aria-hidden="true">💾</span>
+        <div class="um-title-wrap">
+          <h2 class="um-title" id="bkTitle">백업 코드 불러오기</h2>
+          <span class="um-sub" id="bkSub">붙여넣은 코드로 기록 복원</span>
+        </div>
+        <button class="um-x" id="bkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div class="um-body bk-body">
+        <textarea class="bk-text" id="bkText" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="백업 코드" placeholder="V2S1. … 백업 코드를 여기에 붙여넣어 주세요"></textarea>
+        <div class="bk-msg" id="bkMsg" role="status" aria-live="polite"></div>
+        <div class="bk-note" id="bkNote">복원하면 지금 이 기기의 기록을 덮어써요. 잘못된 코드는 적용되지 않아요.</div>
+        <div class="bk-btns">
+          <button class="bk-btn cancel" id="bkCancel" type="button">취소</button>
+          <button class="bk-btn save" id="bkOutFile" type="button" hidden>⬇️ .json 파일 저장</button>
+          <button class="bk-btn ok" id="bkApply" type="button">복원</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 💾 복원 최종 확인 모달 (덮어쓰기 경고) ═══════════ -->
+<div id="bkConfirm" role="dialog" aria-modal="true" aria-labelledby="bkCfTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card exit-card" id="bkCfCard">
+      <span class="exit-ico" aria-hidden="true">⚠️</span>
+      <h2 class="exit-title" id="bkCfTitle">현재 기록을 덮어쓰고 복원할까요?</h2>
+      <p class="exit-sub" id="bkCfSummary">복원할 항목을 확인해 주세요.</p>
+      <!-- 🔁 v2.9 — 현재 세이브 vs 불러올 백업 나란히 비교 (Lv · STAGE · 다이아 · 백업 일시) -->
+      <div class="bkcmp" id="bkCfCmp" aria-label="현재 세이브와 불러올 백업 비교">
+        <div class="bkcmp-col cur" id="bkCfCur">
+          <div class="bkcmp-h"><span aria-hidden="true">🎮</span> 현재 세이브</div>
+          <div class="bkcmp-row"><span>레벨</span><b id="bkCfCurLv">-</b></div>
+          <div class="bkcmp-row"><span>스테이지</span><b id="bkCfCurStage">-</b></div>
+          <div class="bkcmp-row"><span>다이아</span><b id="bkCfCurGem">-</b></div>
+          <div class="bkcmp-when" id="bkCfCurWhen">지금 이 기기</div>
+        </div>
+        <div class="bkcmp-arrow" aria-hidden="true">→</div>
+        <div class="bkcmp-col new" id="bkCfNew">
+          <div class="bkcmp-h"><span aria-hidden="true">💾</span> 불러올 백업</div>
+          <div class="bkcmp-row"><span>레벨</span><b id="bkCfNewLv">-</b></div>
+          <div class="bkcmp-row"><span>스테이지</span><b id="bkCfNewStage">-</b></div>
+          <div class="bkcmp-row"><span>다이아</span><b id="bkCfNewGem">-</b></div>
+          <div class="bkcmp-when" id="bkCfNewWhen">백업 일시 -</div>
+        </div>
+      </div>
+      <div class="exit-btns">
+        <button class="exit-btn cancel" id="bkCfCancel" type="button">취소</button>
+        <button class="exit-btn ok danger" id="bkCfOk" type="button">덮어쓰기 복원</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 🌙 v2.9 절전 모드 — OLED 번인·배터리·발열 절약 오버레이 ═══════════
+     · 순검정 #000000 전체 화면 (z 100 = 모든 모달 위 · 원격 운영 게이트 z 120 아래) · touch-action: none
+     · 정보 블록(#psInfo)은 45초마다 ±18px 궤도 이동 → OLED 번인 방지 · 45초 미만이면 정지
+     · 밀어서 잠금 해제(#psSlide/#psKnob) + 키보드(→ 25%씩 · Enter/Space 해제) · 절전 중 사냥·보상은 그대로 누적 -->
+<div id="sleepOverlay" class="ps-overlay" role="dialog" aria-modal="true" aria-label="절전 모드 · 밀어서 잠금 해제" aria-hidden="true">
+  <div class="ps-info" id="psInfo">
+    <div class="ps-clock" id="psClock">00:00</div>
+    <div class="ps-stage" id="psStage">STAGE 1 · 일반 사냥</div>
+    <div class="ps-elapsed" id="psElapsed">절전 00:00:00</div>
+    <div class="ps-earned" id="psEarned">
+      <span>+<b id="psGold">0</b> 골드</span><span>+<b id="psExp">0</b> 경험치</span><span>+<b id="psGem">0</b> 다이아</span><span>+<b id="psKill">0</b> 처치</span>
+    </div>
+    <div class="ps-badge" id="psBadge">🌙 절전 모드 · 화면 터치 유지</div>
+    <div class="ps-sub" id="psSub">배터리·발열 절약 중 · 사냥은 계속돼요</div>
+  </div>
+  <div class="ps-slide" id="psSlide" role="slider" tabindex="0" aria-label="밀어서 잠금 해제" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="밀어서 잠금 해제">
+    <i class="ps-slide-fill" id="psSlideFill" aria-hidden="true"></i>
+    <span class="ps-slide-txt" id="psSlideTxt">밀어서 잠금 해제</span>
+    <i class="ps-knob" id="psKnob" aria-hidden="true">🌙</i>
+  </div>
+</div>
+
+<!-- ═══════════ 📡 원격 운영(Live-Ops) 게이트 — 🛠️ 서버 점검 안내 · 📲 강제 업데이트 안내 (PREVIEW 2026-12-28) ═══════════
+     · GitHub Pages 의 status.json 1개로 원격 제어 (서버비 0원) · 앱 시작 + 포그라운드 복귀(60초 쿨다운) + [다시 확인]
+     · maintenance.enabled === true → 점검 팝업 · minVersionCode > 1 → 업데이트 안내 팝업 (둘 다면 업데이트 우선)
+     · 오프라인/실패/3.0초 타임아웃/파싱 오류 → 완전 무음 무시 (정상 플레이) · 게임 루프·입력·결제 차단
+     · [업데이트] = storeUrl 로 여는 <a> (기본값은 플레이 스토어 주소 · status.json 의 storeUrl 로 갱신) -->
+<div id="opsGate" role="dialog" aria-modal="true" aria-labelledby="opsTitle" aria-describedby="opsMsg" aria-hidden="true">
+  <div class="ops-pos">
+    <div class="ops-card" id="opsCard" data-mode="maintenance">
+      <i class="ops-sky" aria-hidden="true"></i>
+      <span class="ops-ico" id="opsIco" aria-hidden="true">🛠️</span>
+      <span class="ops-chip" id="opsChip">서버 점검</span>
+      <h2 class="ops-title" id="opsTitle">서버 점검 안내</h2>
+      <p class="ops-msg" id="opsMsg">더 나은 서비스를 위해 점검 중입니다.</p>
+      <div class="ops-end" id="opsEnd" hidden><span aria-hidden="true">⏰</span> 종료 예정 <b id="opsEndVal"></b></div>
+      <div class="ops-actions">
+        <a class="ops-btn store" id="opsStore" href="https://play.google.com/store/apps/details?id=com.bassakgames.starhero" target="_blank" rel="noopener noreferrer" hidden>📲 업데이트</a>
+        <button class="ops-btn retry" id="opsRetry" type="button">다시 확인</button>
+      </div>
+      <div class="ops-note" id="opsNote" role="status" aria-live="polite"></div>
+      <div class="ops-foot">별빛 용사 키우기 v2 · © 바싹 게임즈</div>
+    </div>
+  </div>
+</div>
+
+<script src="data/assets.js"></script>
+<script src="data/monsters.js"></script>
+<script src="data/pack_bg4.js"></script>
+<script src="data/pack_equip.js"></script>
+<script src="data/equip3.js"></script>
+<script src="data/weapons.js"></script>
+<script src="data/skills10.js"></script>
+<script src="data/missions.js"></script>
+<script src="data/pack_gacha.js"></script>
+<script src="engine/sfx.js"></script>
+<script src="engine/combat.js"></script>
+<script src="engine/renderer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
