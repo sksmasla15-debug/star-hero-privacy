@@ -4779,7 +4779,14 @@
           } else {
             h.angle = target;
           }
-          h.lungeX = 0; h.lean = 0; h.sx = 1; h.sy = 1;
+          // ⚡ v3.4 — 질주감: walk 이동 중 발바닥 피벗 앞기울기 3°~5° 리듬 (한 걸음 = 4프레임마다 0→1→0 으로 앞으로 쏠림)
+          //   · 상하 바운스(h.runBob)와 발밑 먼지/바람선은 renderer drawHero 가 같은 walkT 리듬으로 그린다
+          {
+            const stepPh = ((h.walkT * beat) % 4) / 4;            // 한 걸음 진행 0..1
+            const surge = Math.sin(Math.PI * stepPh);
+            h.lungeX = 0; h.lean = 3.0 + 2.0 * surge; h.sx = 1; h.sy = 1;
+            h.runBob = 2.2 * surge;
+          }
           h.trail = null;
         }
       }

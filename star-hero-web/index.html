@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.3</title>
+<title>별빛 용사 키우기 v3.4</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -933,7 +933,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.3</span>
+          <span class="set-sub">별빛 용사 키우기 v3.4</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1039,7 +1039,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.3</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.4</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1091,13 +1091,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">☄️ v3.3 첫 보스 완화 · 스킬 밸런스 패치</h2>
+          <h2 class="um-title" id="pkTitle">🎨 v3.4 무광 다크 UI · 임팩트 리뉴얼</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.3 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.4 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
@@ -1116,11 +1116,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v3.3 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.4 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.4 — 무광 다크 하단 패널 · 슬레이어식 임팩트 · 질주감 공지 (2027-01-01) -->
+        <div class="nt-item" data-nid="patch_v34_20270101">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.4 무광 다크 UI · 임팩트 리뉴얼 안내</b><span class="nt-d">하단 패널(강화 · 성장 · 스킬 · 장비 · 상점 · 던전)을 차분한 무광 다크(#1b1a1c · #242329) 톤으로 다시 칠했어요. 이중 네온 테두리와 과한 글로우를 걷어내고, 노란 구매 버튼은 깔끔한 단색 바탕에 진한 단색 글자로 바꿔 눈이 편해졌어요(재화가 부족해 비활성인 버튼도 읽히는 대비를 유지). 6개 탭은 평평한 바 하나에 선택된 탭만 주황색으로 꽉 채우고, ×1 · ×10 · ×100 · MAX 와 소환 풀 · 장비 부위 탭도 같은 규칙으로 맞췄어요. EXP 수치는 진한 배경 칩 위에 또렷하게 올렸고, 하단 패널 글자의 검은 아웃라인 그림자는 걷어냈어요. 장비 카드 4열은 등급을 테두리 색으로만 구분하고 +강화 · T등급 · 카드 아래 N/5 합성 게이지를 한 줄에 모았어요. 전투에서는 주요 스킬(별빛 심판 · 태양의 창 · 월식 참격 · 은하 쇄도 · 유성우 · 성운 폭발 등)이 꽂히는 순간 0.22~0.35초 동안 배경을 살짝 누르는 암전과 함께 흰 코어 · 고채도 충격 링 · 사방으로 뻗는 직선 파편 스파크가 터지고, 이동할 때는 몸이 한 걸음마다 3~5° 앞으로 쏠리며 살짝 뜨는 바운스와 발밑 먼지 · 바람선으로 시원한 질주감을 살렸어요. 확률표 기준일과 시스템 안내는 v3.2.7 기준을 그대로 유지합니다.</span></div>
+        </div>
         <!-- 🆕 v3.3 — 첫 보스 완화 · 스킬 밸런스 패치 공지 (2027-01-01) -->
         <div class="nt-item" data-nid="patch_v33_20270101">
           <span class="nt-tag new">업데이트</span>
@@ -1148,7 +1153,7 @@
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v3.3 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.4 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>

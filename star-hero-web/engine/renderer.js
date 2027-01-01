@@ -156,6 +156,26 @@
     let jCross = [];     // 임팩트 픽셀 십자 별 { x, y, r, age, life, col }
     let jRim = [];       // 막타 림 플래시 (몬스터 흰 실루엣 1.08× halo) { m, age, life, a }
     let jDome = [];      // 성운 폭발 충격파 돔 { x, y, r, age, life, col }
+    // ── ⚡ v3.4 — 슬레이어식 임팩트 3종 (배경 대비 암전 · 흰 코어/직선 파편 · 질주감) ──
+    //  ① 짧은 배경 암전(Contrast Flash): 주요 액티브 스킬 착탄 순간 0.22~0.35초 동안 캔버스 전체를 α 0.28~0.42 로 한 겹 눌러
+    //     스킬 VFX·흰 코어·스파크·데미지 숫자가 칼같이 튀게 한다. HUD 는 DOM 이라 영향 0 · fillRect 1장(블러/shadowBlur 0)
+    const impFlash = { on: false, age: 9, life: 0, peak: 0, last: null, count: 0 };
+    const impFlashDrawn = { active: false, alpha: 0, age: 0, life: 0, peak: 0, fam: null };
+    let impCrisps = [];   // 흰 코어 + 고채도 링 + 사방 직선 파편 { x, y, age, life, r, ring, w, col, col2, rays, fam, g }
+    const impDrawn = { crisps: 0, rays: 0, rings: 0, whiteCore: 0, frames: 0, total: 0 };
+    const heroRunDrawn = { active: false, frame: null, lean: 0, bob: 0, dust: 0, streak: 0, walkT: 0 };
+    let heroRunBobDbg = 0;
+    //  주요 액티브 스킬별 암전 강도/지속 · 링 색 (전부 순수 캔버스)
+    const IMPACT_SKILLS = {
+      meteor:        { a: 0.28, life: 0.22, col: '#ffb347', crisp: 0.16 },   // 유성 일섬
+      judgement:     { a: 0.34, life: 0.30, col: '#ffd35c', crisp: 0.22 },   // 별빛 심판
+      sun_spear:     { a: 0.30, life: 0.26, col: '#ff9a3c', crisp: 0.20 },   // 태양의 창
+      eclipse_slash: { a: 0.34, life: 0.28, col: '#a78bfa', crisp: 0.22 },   // 월식 참격
+      galaxy:        { a: 0.40, life: 0.34, col: '#c084fc', crisp: 0.24 },   // 은하 쇄도
+      meteor_shower: { a: 0.34, life: 0.28, col: '#ff7a2e', crisp: 0.20 },   // 유성우
+      explosion:     { a: 0.42, life: 0.32, col: '#ff8ad8', crisp: 0.24 },   // 성운 폭발
+      holy_dash:     { a: 0.30, life: 0.24, col: '#38bdf8', crisp: 0.18 },   // 성광 돌진
+    };
     let monFlashPeak = 0;   // 이번 프레임 몬스터 히트 플래시 실루엣 최대 알파 (검증/리더빌리티 측정용)
     // 카메라(셰이크 + 방향성 리코일 + 마이크로 줌 펀치) — render() 가 매 프레임 설정, draw* 가 같은 변환을 쓴다
     let cam = { x: 0, y: 0, z: 1, tx: 0, ty: 0 };
@@ -2648,6 +2668,9 @@
         s.vy += s.grav * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt;
         s.vx *= Math.pow(0.90, dt / 0.016);
       }
+      // ⚡ v3.4 — 임팩트 암전·크리스프 진행
+      if (impFlash.on) { impFlash.age += dt; if (impFlash.age >= impFlash.life) { impFlash.on = false; } }
+      for (let i = impCrisps.length - 1; i >= 0; i--) { impCrisps[i].age += dt; if (impCrisps[i].age >= impCrisps[i].life) impCrisps.splice(i, 1); }
       skillAdvance(dt, S);
       shieldFx.onAge += dt; shieldFx.offAge += dt; leechFx.age += dt;
     }
@@ -3077,6 +3100,43 @@
     // ── 스킬 명중 1회 — 등급 비례 섬광 · 슬래시 · 별 스파크 · 충격파 링 · 데미지 숫자 ──
     const SLASH_GEO = { meteor: { dx: 0.78, dy: 0.63 }, crescent: { dx: 0.72, dy: -0.69 }, judgement: { dx: -0.50, dy: 0.866 }, explosion: { dx: 0.78, dy: -0.63 }, galaxy: { dx: 0.72, dy: -0.69 }, time: { dx: 0.0, dy: 1.0 },
       sun_spear: { dx: 1.0, dy: 0.16 }, eclipse_slash: { dx: 0.72, dy: -0.69 }, meteor_shower: { dx: 0.0, dy: 1.0 }, moon_weaken: { dx: 0.72, dy: 0.69 }, star_lifesteal: { dx: 0.0, dy: -1.0 }, holy_dash: { dx: 1.0, dy: 0.0 } };
+    // ⚡ v3.4 — 주요 액티브 스킬 착탄 순간: 짧은 배경 암전 + 흰 코어/고채도 링/직선 파편 스파크 (순수 캔버스 · 발열 0)
+    function triggerImpact(fam, x, y, g, pal) {
+      const C = IMPACT_SKILLS[fam];
+      if (!C) return false;
+      // 연타 폭주 방지 — 직전 암전이 아직 짙게 남아 있으면 새로 켜지 않는다 (다중 파동·다중 명중에도 1번만)
+      if (impFlash.on && impFlash.age < impFlash.life * 0.72) return false;
+      impFlash.on = true; impFlash.age = 0; impFlash.life = C.life; impFlash.peak = C.a; impFlash.count++;
+      impFlash.last = { fam: fam, a: C.a, life: C.life, g: g, x: Math.round(x), y: Math.round(y), at: +(impFlash.count) };
+      // 흰 코어 + 고채도 링 + 사방 직선 파편 스파크
+      const idx = (impDrawn.total = (impDrawn.total || 0) + 1);
+      const rr = mulberry32(4200 + idx * 31 + g * 7);
+      const nR = 8 + g * 2;                       // 직선 파편 10~20개
+      const rays = [];
+      for (let i = 0; i < nR; i++) rays.push({ ang: (i / nR) * TAU + (rr() - 0.5) * 0.5, len: 0.6 + rr() * 0.7, w: (i % 3 === 0) ? 2.8 : 1.9 });
+      impCrisps.push({ x: x, y: y, age: 0, life: C.crisp || 0.20, r: 7 + 1.5 * g, ring: 22 + 5.5 * g, w: 2.4 + 0.18 * g,
+        col: C.col, col2: (pal && pal.hot) || '#ffffff', rays: rays, fam: fam, g: g });
+      if (impCrisps.length > 8) impCrisps.shift();
+      return true;
+    }
+    function drawContrastFlash() {
+      if (!impFlash.on) { impFlashDrawn.active = false; impFlashDrawn.alpha = 0; return; }
+      const k = clamp(impFlash.age / impFlash.life, 0, 1);
+      const atk = 0.035 / impFlash.life, hold = 0.45;      // 0.035초 상승 → 유지 → 부드러운 소멸
+      const e = k < atk ? (k / atk) : (k < hold ? 1 : 1 - (k - hold) / (1 - hold));
+      const a = impFlash.peak * clamp(e, 0, 1);
+      if (a <= 0.004) { impFlashDrawn.active = false; impFlashDrawn.alpha = 0; return; }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);                  // 화면 전체 1장 — 정수 픽셀 사각형 · 블러 0
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(6,6,14,' + a.toFixed(3) + ')';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+      impFlashDrawn.active = true; impFlashDrawn.alpha = +a.toFixed(3); impFlashDrawn.age = +impFlash.age.toFixed(3);
+      impFlashDrawn.life = impFlash.life; impFlashDrawn.peak = impFlash.peak; impFlashDrawn.fam = impFlash.last ? impFlash.last.fam : null;
+    }
+
     function onSkillHit(e, S) {
       const cfg = skCfg(e.id);
       if (!cfg) return;
@@ -3100,6 +3160,12 @@
       const dens = skStars.length + jShards.length + jCross.length + jDebris.length;
       const heavyOK = dens < 240;
       const starK = clamp((340 - dens) / 140, 0, 1);
+      // ⚡ v3.4 — 슬레이어식 임팩트: 주요 액티브 스킬의 '첫 착탄/막타' 순간에만 배경 암전 + 흰 코어/직선 파편 (연타 폭주는 triggerImpact 가 제한)
+      if (IMPACT_SKILLS[fam]) {
+        const keyHit = (fam === 'galaxy') ? !!e.fin
+          : ((e.wave | 0) === 0 && (e.idx | 0) === 0 && (fam === 'judgement' ? !!e.first : true));
+        if (keyHit) triggerImpact(fam, a.bx, a.by, g, pal);
+      }
       // ⑦ 은하 쇄도 — 베기는 ZIP(7) 8F 투명 아트(drawGalaxyRushFx)가 담당(절차적 니들 없음).
       //   명중마다 실루엣 섬광 + 글린트 + 별 스파크, 막타(fin)엔 2.0× 폭발 노바
       if (fam === 'galaxy') {
@@ -6127,7 +6193,7 @@
       }
     }
     function drawJuiceOverlay(txDev, tyDev, S, time) {
-      if (!(jRings.length || jBursts.length || jDebris.length || jShards.length || jCross.length || jRim.length || jDome.length)) return;
+      if (!(jRings.length || jBursts.length || jDebris.length || jShards.length || jCross.length || jRim.length || jDome.length || impCrisps.length)) return;
       ctx.save();
       applyWorld(true);
       ctx.imageSmoothingEnabled = false;
@@ -6198,6 +6264,43 @@
         ctx.fillRect(px - (td >> 1), py - rd, td, rd * 2);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(px - Math.max(1, td >> 2), py - Math.max(1, td >> 2), Math.max(2, td >> 1), Math.max(2, td >> 1));
+      }
+      // ❼ ⚡ v3.4 크리스프 임팩트 — 흰 코어 + 고채도 링 충격파 + 사방 직선 파편 스파크 (정수 픽셀 · source-over · 블러 0)
+      impDrawn.crisps = impCrisps.length; impDrawn.rays = 0; impDrawn.rings = 0; impDrawn.whiteCore = 0;
+      if (impCrisps.length) impDrawn.frames++;
+      for (let i = 0; i < impCrisps.length; i++) {
+        const c = impCrisps[i], k = clamp(c.age / c.life, 0, 1);
+        const ex = easeOutCubic(Math.min(1, k * 1.9));
+        const a = Math.pow(1 - k, 1.25);
+        // (1) 직선 파편 스파크 — 중심에서 사방으로 뻗는 고채도 선 + 흰 코어 팁
+        for (let j = 0; j < c.rays.length; j++) {
+          const ry = c.rays[j], ca = Math.cos(ry.ang), sa = Math.sin(ry.ang);
+          const r0 = c.r * 0.5 + c.ring * 0.30 * ex;
+          const len = c.ring * 1.05 * ry.len * (0.35 + 0.65 * ex);
+          pixelRay(c.x + ca * r0, c.y + sa * r0, c.x + ca * (r0 + len), c.y + sa * (r0 + len), ry.w + 1.2, c.col, a * 0.92);
+          pixelRay(c.x + ca * (r0 + 2), c.y + sa * (r0 + 2), c.x + ca * (r0 + len * 0.62), c.y + sa * (r0 + len * 0.62), ry.w, c.col2, a);
+          impDrawn.rays++;
+        }
+        // (2) 고채도 링 충격파 (바깥 색 링 + 안쪽 흰 링)
+        const rr = c.ring * (0.30 + 0.70 * ex);
+        pixelRing(c.x, c.y, rr, rr * 0.92, c.col, a * 0.95, c.w);
+        pixelRing(c.x, c.y, rr * 0.70, rr * 0.64, c.col2, a * 0.9, Math.max(1.2, c.w * 0.55));
+        impDrawn.rings += 2;
+        // (3) 흰 코어 — 찰나의 백색 4각 섬광
+        const ck = clamp(1 - k * 1.7, 0, 1);
+        if (ck > 0.01) {
+          const px = Math.round(c.x * DPR), py = Math.round(c.y * DPR);
+          const rc = Math.max(2, Math.round(c.r * DPR * (0.55 + 0.45 * Math.min(1, k * 4))));
+          const tc = Math.max(2, Math.round(rc * 0.36));
+          ctx.globalAlpha = ck; ctx.fillStyle = c.col;
+          ctx.fillRect(px - rc, py - (tc >> 1), rc * 2, tc); ctx.fillRect(px - (tc >> 1), py - rc, tc, rc * 2);
+          ctx.globalAlpha = ck; ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px - Math.round(rc * 0.72), py - Math.max(1, tc >> 2), Math.round(rc * 1.44), Math.max(2, tc >> 1));
+          ctx.fillRect(px - Math.max(1, tc >> 2), py - Math.round(rc * 0.72), Math.max(2, tc >> 1), Math.round(rc * 1.44));
+          const d = Math.max(2, Math.round(rc * 0.5));
+          ctx.fillRect(px - (d >> 1), py - (d >> 1), d, d);
+          impDrawn.whiteCore = +ck.toFixed(3);
+        }
       }
       ctx.restore();
 
@@ -6427,9 +6530,50 @@
       return hi;
     }
 
+    // ⚡ v3.4 — 질주감 발밑 연출: walk 이동 중 발밑 먼지 퍼프 2 + 몸 뒤 바람선 2 (h.walkT 리듬에 100% 결정적 · 할당 0)
+    function drawRunTrail(h, px, on) {
+      if (!on) return;
+      const cyc = ((h.walkT || 0) * 12.5) / 4;      // 걸음(4프레임 = 0.32s) 단위
+      const ph = cyc - Math.floor(cyc);             // 한 걸음 진행 0..1
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalCompositeOperation = 'source-over';
+      // ① 발밑 먼지 퍼프 2개 — 걸음마다 뒤로 톡 튀어 나가며 사라진다
+      for (let i = 0; i < 2; i++) {
+        const p = (ph + i * 0.5) % 1;
+        const a = (1 - p) * (1 - p) * 0.6;
+        if (a < 0.03) continue;
+        const dx = px - 5 - p * 16 - i * 2;
+        const dy = groundY - 1.5 - p * 3.5 - i * 1.2;
+        const sz = p < 0.45 ? 3 : 2;
+        ctx.globalAlpha = a; ctx.fillStyle = i ? '#b9b3a2' : '#e9e3d2';
+        ctx.fillRect(Math.round(dx), Math.round(dy - sz), sz, sz);
+        ctx.fillRect(Math.round(dx + sz), Math.round(dy - sz + 1), sz - 1, sz - 1);
+        heroRunDrawn.dust++;
+      }
+      // ② 바람선(스피드 스트릭) 2개 — 몸 뒤쪽에서 뒤로 빠르게 스쳐 지나간다
+      for (let i = 0; i < 2; i++) {
+        const q = ((cyc / 2) + i * 0.5) % 1;
+        const a = Math.sin(Math.PI * q) * 0.55;
+        if (a < 0.04) continue;
+        const len = 10 + i * 5;
+        const x1 = px - 9 - q * 26;
+        const y = groundY - (i ? 27 : 13) - q * 2;
+        ctx.globalAlpha = a; ctx.fillStyle = i ? '#cfe8ff' : '#ffffff';
+        ctx.fillRect(Math.round(x1 - len), Math.round(y), Math.round(len), 1);
+        heroRunDrawn.streak++;
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      heroRunDrawn.active = true; heroRunDrawn.frame = h.frame; heroRunDrawn.lean = +(h.lean || 0).toFixed(2);
+      heroRunDrawn.bob = +heroRunBobDbg.toFixed(2); heroRunDrawn.walkT = +(h.walkT || 0).toFixed(3);
+      heroRunDrawn.state = h.state;
+    }
+
     function drawHero(S, time) {
       const g = S.gender, h = S.hero, HM = window.V2.HERO, swObj = swordFor(S), SW = swObj.geo, sImg = swObj.im;
       heroSwordDrawn = false; heroTipDrawn.active = false;
+      heroRunDrawn.active = false; heroRunDrawn.dust = 0; heroRunDrawn.streak = 0; heroRunBobDbg = 0;
       // 🎞️ v3.2 hero-motion — idle 4F 호흡 (260ms/프레임, 4F = 1.04s 한 호흡) · 프레임 이름이 'idle' 일 때만
       let hfIdle = null;
       if (h.frame === 'idle' && HM.motion && HM.motion.idle && img.hero[g].idle_2) {
@@ -6533,7 +6677,12 @@
       const hkx = (S.heroHkx || 0) + hdHold;   // 🐉✨ 영웅 피격 미세 넉백 + 성광 돌진 임팩트 스탑 고정
       const fx = Math.round(h.x + hkx - anchorFor(g, hf) * HS);
       // v4-headlock: 고개 고정 세로 오프셋을 같은 fx·fy 원점에 얹는다 — 검 그립·손 감싸기 패치도 같은 원점을 쓰므로 0.0px 유지
-      const fy = Math.round(groundY - HM.footY * HS) + Math.round(headDyFor(g, hf) * ky);
+      // ⚡ v3.4 — 질주감: walk 이동 중 한 걸음(4프레임)마다 위로 살짝 뜨는 바운스 (그림자는 지면 고정 · 스프라이트·검 그립이 같은 fy 를 쓴다)
+      const runOn = (h.state === 'march' && typeof h.frame === 'string' && h.frame.indexOf('walk') === 0);
+      let walkBob = 0;
+      if (runOn) walkBob = -Math.sin(Math.PI * ((((h.walkT || 0) * 12.5) % 4) / 4)) * 2.2;
+      heroRunBobDbg = walkBob;
+      const fy = Math.round(groundY - HM.footY * HS) + Math.round(headDyFor(g, hf) * ky) + Math.round(walkBob);
 
       // 접지 그림자 (표시 배율에 비례: 0.3 → rx 11 · ry 3)
       //  v4-headlock: 고개를 고정한 공격 프레임은 몸이 좌우로 밀리므로 그림자가 그 프레임 '발 중심'(HERO.footCxByFrame)을 따라간다.
@@ -6546,6 +6695,7 @@
       const fcx = HM.footCxByFrame && HM.footCxByFrame[g] && HM.footCxByFrame[g][hf];
       const shx = (fcx != null) ? (fx + fcx * kx) : (h.x + hkx);
       const pivX = shx + hlx;
+      drawRunTrail(h, pivX, runOn);     // ⚡ v3.4 — 질주감: 발밑 작은 먼지 2 + 바람선 2 (그림자·몸 뒤)
       ellipse(pivX, groundY + 2, 11 + Math.abs(hlx) * 0.30, 3, 0.42);
 
       // 몸통 스프라이트 (픽셀아트 → imageSmoothingEnabled=false 로 또렷하게)
@@ -7930,6 +8080,7 @@
       drawHeroSlashArcs(S);       // 🛠️ v3.1 — 평타 검기 아크를 영웅 뒤에 (공격 시 흰 플래시가 실루엣을 덮지 않게)
       drawHero(S, time);
       drawPassiveAura('front', S, time);  // 앞면 입자 + 별빛 가속 청록 잔상
+      drawContrastFlash();        // ⚡ v3.4 — 배경·몬스터·영웅을 짧게 눌러 스킬·스파크·숫자를 칼같이 (HUD 위 제외 · 이 위에 V3/스킬/임팩트가 그려짐)
       drawV3World(txDev, tyDev, S);   // v3 고스트·검기·컷·글린트·스파크·코인
       drawSkillWorld(txDev, tyDev, S, time);   // 스킬 1탄 연출 — 잔상·빔·초승달·낙하검·링·별
       drawJuiceOverlay(txDev, tyDev, S, time); // JUICE MAX — 픽셀 충격파 링·스타버스트·크리스털·십자 별·림 플래시
@@ -7994,7 +8145,17 @@
       weatherAdvance: function (ms) { wxSt.clock += Math.max(0, +ms || 0); return Math.round(wxSt.clock); },
       weatherRules: function () { return { cycleMs: WX_CYCLE_MS, phases: WX_PHASES.slice(), tint: WX_TINT.map(function (k) { return k.slice(); }), conf: JSON.parse(JSON.stringify(WX_CONF)) }; },
       clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
-        jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; },
+        jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; impCrisps = []; impFlash.on = false; impFlash.age = 9; impFlash.life = 0; impFlashDrawn.active = false; impFlashDrawn.alpha = 0; impDrawn.crisps = 0; impDrawn.rays = 0; impDrawn.rings = 0; impDrawn.whiteCore = 0; impDrawn.frames = 0; },
+      // ⚡ v3.4 — 검증 훅: 임팩트 암전·크리스프 실측 (마지막 render 기준)
+      impactInfo: function () {
+        return { flash: { on: impFlash.on, age: +impFlash.age.toFixed(3), life: impFlash.life, peak: impFlash.peak, count: impFlash.count, last: impFlash.last },
+          drawn: { active: impFlashDrawn.active, alpha: impFlashDrawn.alpha, age: impFlashDrawn.age, life: impFlashDrawn.life, peak: impFlashDrawn.peak, fam: impFlashDrawn.fam },
+          crisps: impCrisps.length, crispDrawn: { crisps: impDrawn.crisps, rays: impDrawn.rays, rings: impDrawn.rings, whiteCore: impDrawn.whiteCore, frames: impDrawn.frames },
+          cfg: JSON.parse(JSON.stringify(IMPACT_SKILLS)) };
+      },
+      impactReset: function () { impFlash.on = false; impFlash.age = 9; impFlash.life = 0; impFlash.count = 0; impFlash.last = null; impCrisps = []; impDrawn.total = 0; impDrawn.frames = 0; impDrawn.crisps = 0; impDrawn.rays = 0; impDrawn.rings = 0; impDrawn.whiteCore = 0; impFlashDrawn.active = false; impFlashDrawn.alpha = 0; return true; },
+      // ⚡ v3.4 — 검증 훅: 질주감(걷기 앞기울기·바운스·먼지/바람선) 마지막 render 실측
+      runInfo: function () { return JSON.parse(JSON.stringify(heroRunDrawn)); },
       // 검증용 — 지금 마지막 render 에서 실제로 그린 무기(장착 id · geo · 이미지 로드 여부)
       debugSword: function () { return { id: activeSword.id, geo: activeSword.geo, hasImg: !!activeSword.im }; },
       // ⚡ v3.2.6 — 해상도(DPR) 상한 실측 훅 (메인 캔버스·오프스크린 배경 캔버스 크기)

@@ -7701,3 +7701,386 @@ body.fs-large .up-sum,body.fs-large .ms-sub,body.fs-large .set-sub{font-size:13p
 .pt-row .pt-need{letter-spacing:-0.3px; white-space:normal; line-height:1.15; word-break:keep-all}
 /* ⑨ 확률표 부제(#soSub) 360px 말줄임 21px · 소환 풀 탭 라벨 '방어구' 3px 잘림(390) → 작은 화면에서만 살짝 축소 */
 @media (max-width: 400px){ .so-sub{font-size:10.5px} .sum-pool{font-size:11px} }
+
+
+/* ============================================================
+   🎨 v3.4 — 하단 패널 무광 다크 리디자인 (2027-01-01)
+   · 원칙: 하단 패널(#shop) 안에서만 적용. 색 = 무광 다크(#17161a / #242329) + 단색 강조(앰버/민트).
+   · 버튼 = 단색 채움 + 진한 글자(text-shadow none) · 이중 네온 테두리/글로우 제거.
+   · 지우면 v3.3 원상복구 (독립 레이어).
+   ============================================================ */
+#shop{
+  --p-bg:#17161a; --p-bg2:#1f1e23; --p-card:#232227; --p-card2:#2b2a31; --p-deep:#111014;
+  --p-line:#302e38; --p-line2:#423f4c;
+  --p-txt:#f4f2f8; --p-txt2:#c2bfcd; --p-txt3:#8f8c9c;
+  --p-amber:#f2a52b; --p-amber-hi:#f7bb3d; --p-amber-ink:#1d1200;
+  --p-mint:#2ec4a6; --p-mint-ink:#052a22;
+  border-radius: 16px 16px 0 0;
+  border-top: 1px solid #3d3a47;
+  background: #17161a;
+  box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.5);
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px);
+}
+/* 공통 리셋 — #shop 안 버튼/탭에 남아 있던 별빛 별무늬·2px 금테·3D 그림자·아웃라인 글자를 지운다 */
+#shop button, #shop [role="tab"]{
+  text-shadow: none;
+  background: #26252b;
+  border: 1px solid #34323c;
+  border-radius: 7px;
+  box-shadow: none;
+  min-height: 0;
+  color: #e6e3ee;
+  image-rendering: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.06s ease-out, background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+#shop button:active, #shop [role="tab"]:active{ transform: translateY(1px); filter: brightness(1.07); }
+#shop button:focus-visible, #shop [role="tab"]:focus-visible{ outline: 2px solid #ffd35c; outline-offset: 2px; }
+
+/* ───────── ① 헤드: 6탭 평평한 바 + 선택 탭만 앰버 채움 / ×1~MAX 세그먼트 ───────── */
+#shop .shop-head{ padding: 0 1px 6px; gap: 5px; align-items: center; }
+#shop .shop-tabs{ gap: 2px; padding: 2px; border-radius: 9px; border: 1px solid #2f2d37; background: #0f0e12; box-shadow: none; }
+#shop .shop-tab{ height: 28px; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #a6a3b5; font-size: 12px; letter-spacing: -0.1px; line-height: 1; white-space: nowrap; }
+#shop .shop-tab.on, #shop .shop-tab[aria-selected="true"]{ background: #f2a52b; color: #1d1200; border: 0; box-shadow: none; }
+#shop .tab-dot{ top: 1px; right: 1px; width: 6px; height: 6px; background: #ff4d5e; box-shadow: 0 0 0 1.5px #17161a; }
+#shop .up-bulk{ gap: 2px; padding: 2px; border-radius: 9px; border: 1px solid #2f2d37; background: #0f0e12; box-shadow: none; }
+#shop .bulk-btn{ height: 28px; min-height: 28px; min-width: 30px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #b6b3c4; font-size: 11.5px; }
+#shop .bulk-btn.on, #shop .bulk-btn[aria-pressed="true"]{ background: #f2a52b; color: #1d1200; border: 0; box-shadow: none; }
+@media (max-width: 460px){
+  #shop .shop-tab{ padding: 0 5px; font-size: 11.5px; }
+  #shop .shop-head{ gap: 4px; }
+  #shop .bulk-btn{ min-width: 28px; padding: 0 4px; font-size: 11px; }
+}
+@media (max-width: 380px){
+  #shop .shop-tab{ padding: 0 4px; font-size: 11px; }
+  #shop .bulk-btn{ min-width: 26px; padding: 0 3px; }
+}
+@media (max-width: 370px){
+  #shop .shop-tab{ padding: 0 3px; font-size: 11px; }
+  #shop .shop-head{ gap: 3px; }
+  #shop .bulk-btn{ min-width: 22px; padding: 0 2px; font-size: 10.5px; }
+}
+
+/* ───────── ② 강화 탭: Lv·EXP 스트립 + 행 ───────── */
+#shop .lv-strip{ height: 46px; padding: 0 6px 0 5px; margin: 0 0 6px; gap: 7px; border-radius: 10px; border: 1px solid #2f2d37; background: #201f24; box-shadow: none; }
+#shop .lv-strip.flash{ animation: none; }
+#shop .lv-portrait{ width: 36px; height: 36px; border-radius: 8px; border: 1px solid #3b3945; box-shadow: none; background: #14133a; }
+#shop .lv-main{ gap: 5px; }
+#shop #lvNum{ font-size: 16px; color: #ffffff; text-shadow: none; }
+#shop #lvPct{ font-size: 12px; color: #9fe8ff; text-shadow: none; }
+#shop #lvPct.ready{ color: #ffcf5a; text-shadow: none; }
+/* EXP 바 — 어두운 트랙 + 단색 채움 (글로우 0) */
+#shop .lv-bar{ height: 14px; border-radius: 5px; background: #0b0a0e; border: 1px solid #2c2a33; box-shadow: none; overflow: hidden; }
+#shop .lv-bar.ready{ height: 14px; border-radius: 5px; border-color: #8a6520; box-shadow: none; }
+#shop #lvFill{ border-radius: 4px; background: #2fa9c9; box-shadow: none; }
+#shop #lvFill.ready{ background: #e09a24; box-shadow: none; }
+/* EXP 수치 = 진한 배경 칩 위 단색 글자 (바 위에서 뭉개짐 0) */
+#shop .lv-exp-num, #shop #lvExpNum{ left: 3px; top: 50%; transform: translateY(-50%); height: 12px; line-height: 12px; padding: 0 5px; border-radius: 3px; background: #08080b; color: #e8f1ff; font-size: 10px; letter-spacing: 0; text-shadow: none; }
+#shop #lvExpNum.ready{ left: 50%; right: auto; transform: translate(-50%, -50%); background: #f2a52b; color: #1d1200; font-size: 10px; padding: 0 6px; text-shadow: none; }
+/* LEVEL UP! = 민트 단색 + 다크 잉크 / 일괄 = 민트 외곽선 */
+#shop .lv-btns{ gap: 4px; }
+#shop .lv-strip .lv-up{ height: 30px; min-height: 30px; padding: 0 9px; border-radius: 7px; border: 1px solid #2a5a50; background: #1b3833; color: #8fd8c6; font-size: 11px; letter-spacing: 0; box-shadow: none; }
+#shop .lv-strip .lv-up.ready{ border-color: #35c7a5; background: #2ec4a6; color: #052a22; box-shadow: none; animation: none; }
+#shop .lv-max{ height: 30px; min-height: 30px; padding: 0 7px; border-radius: 7px; border: 1px solid #2a5a50; background: #1b3833; color: #8fd8c6; font-size: 10.5px; box-shadow: none; }
+#shop .lv-max.ready{ border-color: #35c7a5; background: #16544a; color: #c8fff2; box-shadow: none; }
+@media (max-width: 380px), (max-height: 700px){
+  #shop .lv-strip{ height: 44px; }
+  #shop .lv-strip .lv-up{ height: 28px; min-height: 28px; padding: 0 7px; font-size: 10px; }
+  #shop .lv-max{ height: 28px; min-height: 28px; padding: 0 5px; font-size: 9.5px; }
+  #shop .lv-exp-num, #shop #lvExpNum{ font-size: 9px; }
+}
+
+#shop .up-list{ gap: 5px; }
+#shop .up-row{ height: 58px; padding: 6px 7px 6px 6px; gap: 8px; border-radius: 9px; border: 1px solid #2f2d37; background: #232227; box-shadow: none; }
+#shop .up-ico{ width: 42px; height: 42px; border-radius: 8px; border: 1px solid #3a3843; box-shadow: none; }
+#shop .up-ico img.up-ico-img{ filter: none; }
+#shop .up-top{ padding: 0 1px; }
+#shop .up-name{ color: #f4f2f8; font-size: 14px; text-shadow: none; }
+#shop .up-lv{ color: #b9b6c6; font-size: 12px; }
+#shop .up-box{ height: 26px; padding: 0 7px; gap: 5px; border-radius: 5px; background: #131216; border: 1px solid #2c2a33; box-shadow: none; font-size: 12.5px; }
+#shop .up-cur{ color: #ffd35c; }
+#shop .up-arr{ color: #8f8c9e; font-size: 11px; margin: 0 1px; }
+#shop .up-next{ color: #8fe6ff; }
+#shop .up-cnt{ background: #2c3a44; color: #c5f1ff; box-shadow: none; font-size: 10px; }
+#shop .up-lock{ color: #ffbe55; font-size: 11.5px; }
+#shop .up-row.locked{ background: #1d1c21; }
+#shop .up-row.locked .up-box{ background: #141317; border-color: #2a2830; }
+/* 구매 버튼 — 단색 앰버 + 진한 글자 (text-shadow 0) · 비활성도 읽히는 대비 */
+#shop .up-buy{ width: 78px; height: 46px; gap: 2px; border-radius: 8px; border: 1px solid #c68a1c; background: #f2b33a; box-shadow: none; color: #1f1400; }
+#shop .up-buy .coin{ width: 11px; height: 11px; background: none; border: 2px solid #1f1400; box-shadow: none; }
+#shop .up-buy b{ font-size: 13px; color: #1f1400; letter-spacing: -0.2px; text-shadow: none; }
+#shop .up-row.can .up-buy{ background: #f7bb3d; border-color: #d59a22; filter: none; }
+#shop .up-row:not(.can):not(.maxed):not(.locked) .up-buy{ background: #3b3529; border-color: #4b4333; opacity: 1; filter: none; }
+#shop .up-row:not(.can):not(.maxed):not(.locked) .up-buy b{ color: #e6d5a6; }
+#shop .up-row:not(.can):not(.maxed):not(.locked) .up-buy .coin{ border-color: #e6d5a6; }
+#shop .up-row.maxed .up-buy{ background: #2b2721; border-color: #5d4d25; }
+#shop .up-row.maxed .up-buy b{ color: #ffd35c; font-size: 15px; letter-spacing: 0.5px; text-shadow: none; }
+#shop .up-row.locked .up-buy{ background: #26252b; border-color: #34323c; color: #908d9e; }
+#shop .up-row.locked .up-buy b{ color: #908d9e; font-size: 11.5px; }
+#shop .up-row.deny .up-buy{ filter: brightness(0.82); }
+#shop .up-sum{ margin-top: 4px; font-size: 11px; color: #8d8a9b; }
+#shop .up-goldmul{ font-size: 10.5px; color: #c9a45e; }
+
+/* ───────── ③ 성장(스탯·전직) 탭 ───────── */
+#shop .sp-subtabs{ gap: 2px; padding: 2px; border-radius: 9px; border: 1px solid #2f2d37; background: #0f0e12; box-shadow: none; }
+#shop .sp-subtab{ height: 28px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #a6a3b5; font-size: 12px; }
+#shop .sp-subtab.on, #shop .sp-subtab[aria-selected="true"]{ background: #f2a52b; color: #1d1200; border: 0; box-shadow: none; }
+/* 다음 성장 카드 */
+#shop .ng-card{ margin: 0 0 6px; padding: 9px 10px 10px; border-radius: 10px; border: 1px solid #35333f; background: #232227; color: #f4f2f8; box-shadow: none; }
+#shop .ng-head{ margin-bottom: 8px; }
+#shop .ng-head b{ font-size: 13.5px; color: #f4f2f8; }
+#shop .ng-sub{ font-size: 11.5px; color: #a6a3b5; opacity: 1; }
+#shop .ng-btns{ gap: 6px; }
+#shop .ng-btn{ padding: 9px 4px; border-radius: 8px; border: 1px solid #3d3b47; background: #2c2b32; color: #dedbe8; font-size: 12px; font-weight: 700; }
+#shop .ng-btn.ready{ border-color: #d59a22; background: #f2b33a; color: #1f1400; }
+#shop .ng-btn em{ font-size: 11.5px; color: #ffd35c; }
+#shop .ng-btn.ready em{ color: #1f1400; }
+/* 승급 카드 */
+#shop .pr-card{ border-radius: 10px; border: 1px solid #35333f; background: #232227; box-shadow: none; }
+#shop .pr-card[data-state="ready"]{ border-color: #8a6520; box-shadow: none; }
+#shop .pr-card[data-state="locked"]{ filter: none; opacity: 1; }
+#shop .pr-badge{ background: #2f2a3f; border: 1px solid #4d4468; box-shadow: none; color: #f4f2f8; }
+#shop .pr-badge i{ text-shadow: none; }
+#shop .pr-cur{ color: #b9b6c6; font-size: 11px; }
+#shop .pr-next{ color: #c9c6d6; font-size: 11px; }
+#shop .pr-next b{ color: #fff; }
+#shop .pr-reward{ color: #8fe6ff; text-shadow: none; }
+#shop .pr-go{ height: 27px; padding: 0 9px; border-radius: 7px; border: 1px solid #d59a22; background: #f2b33a; color: #1f1400; font-size: 11px; box-shadow: none; }
+#shop .pr-go.off, #shop .pr-go.warn{ border-color: #6b5626; background: #33291a; color: #ffcf5a; }
+#shop .pr-card .pr-compare{ background: #2b2a31; border: 1px solid #3a3845; color: #d7d4e2; }
+#shop .pr-card .sp-bar{ background: #131216; }
+#shop .pr-card .sp-bar i{ background: #f2a52b; }
+#shop .pr-fight{ border-radius: 10px; border: 1px solid #8a6520; background: #232227; box-shadow: none; }
+#shop .pr-f-ico{ background: #2c2b32; border: 1px solid #3d3b47; box-shadow: none; }
+#shop .pr-f-mul{ text-shadow: none; }
+/* 전직 10티어 */
+#shop .pt-row{ border-radius: 10px; border: 1px solid #322f3a; background: #232227; box-shadow: none; }
+#shop .pt-row.pt-cur{ border-color: #8a6520; box-shadow: none; }
+#shop .pt-row.pt-next-can{ border-color: #4a4358; }
+#shop .pt-name{ text-shadow: none; }
+#shop .pt-row.pt-cur .pt-name{ text-shadow: none; }
+#shop .pt-reward{ text-shadow: none; }
+#shop .pt-mul{ text-shadow: none; }
+#shop .pt-st.cur{ background: #f2a52b; border: 1px solid #d59a22; box-shadow: none; color: #1d1200; }
+#shop .pt-st.done{ background: #1d3a30; border: 1px solid #2a5a4a; color: #8fe6c8; }
+#shop .pt-go{ border-radius: 7px; border: 1px solid #d59a22; background: #f2b33a; color: #1f1400; box-shadow: none; animation: none; }
+#shop .pt-go.off{ border-color: #35333f; background: #26252b; color: #8f8c9c; }
+#shop .pt-go.warn{ border-color: #6b5626; background: #33291a; color: #ffcf5a; }
+/* 스탯 서브탭 헤드 · 행 */
+#shop .sp-head{ height: 24px; color: #b9b6c6; font-size: 11.5px; }
+#shop .sp-hp b{ color: #9ff0c4; }
+#shop .sp-cap{ color: #e6e3ee; }
+#shop .sp-cap b{ color: #5fe0c4; }
+#shop .sp-reset{ border-radius: 7px; border: 1px solid #3d3b47; background: #2b2a31; color: #c9c6d6; box-shadow: none; }
+#shop .sp-reset.has{ border-color: #2a6a5c; color: #7ff0d4; box-shadow: none; }
+#shop .sp-tip{ border: 1px solid #3a3220; background: #201d17; color: #e6c98a; font-size: 11px; border-radius: 7px; }
+#shop .sp-row{ height: 54px; padding: 4px 7px 4px 6px; }
+#shop .sp-row .sp-buy{ width: 48px; height: 40px; border-radius: 7px; border: 1px solid #35c7a5; background: #2ec4a6; color: #052a22; font-size: 22px; box-shadow: none; }
+#shop .sp-row:not(.can) .sp-buy{ background: #22352f; border-color: #2a4a42; color: #5f8f84; opacity: 1; filter: none; }
+
+/* ───────── ④ 스킬 탭 ───────── */
+#shop .sk-bulk{ height: 30px; padding: 0 9px; gap: 4px; border-radius: 7px; border: 1px solid #3d3b47; background: #2b2a31; color: #dedbe8; font-size: 11px; box-shadow: none; }
+#shop .sk-bulk.can{ border-color: #d59a22; background: #f2b33a; color: #1f1400; animation: none; }
+#shop .sk-bulk b{ background: #141317; color: #ffd35c; font-size: 10px; border-radius: 4px; }
+#shop .sk-bulk.can b{ background: #1d1200; color: #ffd35c; }
+#shop .sk-bulk.off, #shop .sk-bulk:disabled{ background: #232227; border-color: #302e38; color: #8f8c9c; opacity: 1; filter: none; }
+#shop .sk-bulk.off b, #shop .sk-bulk:disabled b{ color: #8f8c9c; background: #141317; }
+#shop .s10-pre{ border-radius: 6px; border: 1px solid #34323c; background: #26252b; color: #c2bfcd; box-shadow: none; }
+#shop .s10-pre b{ background: #3a3845; color: #e6e3ee; }
+#shop .s10-pre.on{ border-color: #d59a22; background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .s10-pre.on b{ background: #1d1200; color: #ffd35c; }
+#shop .s10-pre-cap{ color: #8f8c9c; }
+#shop .s10-loadcap{ color: #9a97a8; }
+#shop .s10-loadcap b{ color: #ffd35c; }
+#shop .s10-awake-btn{ border-radius: 6px; border: 1px solid #4a3d70; background: #2c2440; color: #d9c8ff; box-shadow: none; }
+#shop .s10-lcell{ border-radius: 7px; border: 1px solid #34323c; background: #1c1b21; box-shadow: none; }
+#shop .s10-lcell.on{ border-color: #6b6a8a; background: #26253a; box-shadow: none; }
+#shop .s10-lrank{ background: #3a3845; color: #e6e3ee; }
+#shop .s10-card{ height: 70px; padding: 2px 3px 14px; border-radius: 8px; border: 1.5px solid #302e38; background: #1d1c22; box-shadow: none; }
+#shop .s10-card.owned{ border-color: var(--td); background: #232227; }
+#shop .s10-card.locked{ background: #1a191e; opacity: 1; }
+#shop .s10-card.eq{ border-color: var(--tc); background: #2a2932; box-shadow: none; }
+#shop .s10-card[data-grade="6"].eq{ border-color: #6ef2ff; box-shadow: none; }
+#shop .s10-card img{ filter: none; }
+#shop .s10-card.locked img{ filter: grayscale(0.85) brightness(0.62); opacity: 0.6; }
+#shop .s10-name{ color: #f1eff7; font-size: 10px; line-height: 1.2; text-shadow: none; }
+#shop .s10-lv{ text-shadow: none; }
+#shop .s10-cnt{ text-shadow: none; color: #ffd35c; }
+#shop .s10-meta{ background: #141317; }
+#shop .s10-card .sk-merge{ background: #f2b33a; color: #1f1400; box-shadow: none; animation: none; }
+#shop .s10-card .sk-eqbadge{ background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .s10-elem{ filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
+#shop .s10-swapbar{ border-radius: 8px; border: 1px solid #d59a22; background: #2a2418; color: #ffd35c; box-shadow: none; }
+#shop .s10-swapbar .swap-cancel{ border: 1px solid #3d3b47; background: #2b2a31; color: #dedbe8; box-shadow: none; }
+
+/* ───────── ⑤ 장비 탭 ───────── */
+#shop .eq3-subs{ gap: 2px; padding: 2px; border-radius: 9px; border: 1px solid #2f2d37; background: #0f0e12; }
+#shop #eqBody .eq3-subs .eq3-sub{ height: 30px; border: 0; border-radius: 6px; background: transparent; color: #a6a3b5; font-size: 12px; box-shadow: none; }
+#shop #eqBody .eq3-subs .eq3-sub.on{ background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .eq3-chip{ border-radius: 6px; border: 1px solid #34323c; background: #1f1e24; color: #ffd35c; box-shadow: none; }
+#shop .eq3-chip.dust i{ color: #a6a3b5; }
+#shop .eq3-chip.dust b{ color: #ffd35c; text-shadow: none; }
+#shop .eq-tool{ height: 30px; padding: 0 7px; border-radius: 7px; border: 1px solid #3d3b47; background: #2b2a31; color: #dedbe8; font-size: 11.5px; box-shadow: none; }
+#shop .eq3-top .eq3-subs{ min-width: 0; }
+#shop .eq3-acts{ gap: 3px; }
+@media (max-width: 430px){
+  #shop .eq-tool{ padding: 0 4px; font-size: 10px; }
+}
+@media (max-width: 380px){
+  #shop .eq-tool{ padding: 0 3px; font-size: 9.5px; }
+  #shop #eqBody .eq3-subs .eq3-sub{ padding: 0 2px; gap: 2px; font-size: 11.5px; }
+  #shop #eqBody .eq3-subs .eq3-sub-g{ display: none; }
+}
+#shop .eq-tool.auto{ border-color: #3d3b47; background: #2b2a31; color: #f0edf8; }
+#shop .eq-tool.bulk.can{ border-color: #d59a22; background: #f2b33a; color: #1f1400; box-shadow: none; }
+#shop .eq-tool.bulk:not(.can){ border-color: #302e38; background: #232227; color: #8f8c9c; opacity: 1; }
+#shop .eq-tool:not(.can):not(.auto){ opacity: 1; }
+#shop .eq3-ghead{ height: 18px; }
+#shop .eq3-ghead b{ font-size: 10.5px; text-shadow: none; }
+#shop .eq3-ghead span{ font-size: 9.5px; color: #8f8c9c; }
+#shop .eq3-ghead::after{ opacity: 0.35; }
+#shop .eq3-grp{ margin: 0 0 6px; }
+#shop .eq3-row4{ gap: 5px; }
+/* 장비 카드 — 무광 다크 + 등급 테두리 색 · +강화(오른쪽 위) · T등급 · 아래 N/5 합성 게이지 */
+#shop .eq3-cell{ display: flex; flex-direction: column; height: 76px; padding: 0; border-radius: 8px; border: 1.5px solid #302e38; background: #1c1b21; box-shadow: none; overflow: hidden; }
+#shop .eq3-cell.owned{ border-color: var(--td); background: #232227; }
+#shop .eq3-cell.locked{ border-color: #2a2830; background: #1a191e; }
+#shop .eq3-cell.on{ border-color: var(--tc); background: #2a2932; box-shadow: none; }
+#shop .eq3-cell.sq{ height: 92px; }
+#shop .eq3-wthumb{ flex: 1 1 auto; height: auto; min-height: 0; display: flex; align-items: center; justify-content: center; width: 100%; padding-top: 2px; }
+#shop .eq3-wthumb img{ max-height: 50px; max-width: 42px; filter: none; }
+#shop .eq3-wthumb.sq{ height: auto; }
+#shop .eq3-wthumb.sq img{ width: 44px; height: 44px; max-width: 44px; max-height: 44px; }
+#shop .eq3-cell.locked .eq3-wthumb img{ filter: grayscale(1) brightness(0.6); opacity: 0.5; }
+#shop .eq3-enh{ top: 3px; right: 4px; padding: 0; border: 0; background: none; border-radius: 0; font-size: 10.5px; color: #ffffff; box-shadow: none; }
+#shop .eq3-enh.zero{ color: #8f8c9c; border: 0; }
+#shop .eq3-enh.max{ color: #ffd35c; background: none; border: 0; box-shadow: none; letter-spacing: 0; }
+#shop .eq3-cell.locked .eq3-enh{ display: none; }
+#shop .eq3-cellfx{ height: 13px; line-height: 13px; margin-top: 0; font-size: 10px; color: #ffd35c; }
+#shop .eq3-cell.locked .eq3-cellfx{ color: #6f6c80; }
+#shop .eq3-cell.on .eq3-cellfx{ color: #ffd35c; }
+#shop .eq3-cell.on::before{ top: 3px; left: 3px; padding: 1px 4px; border-radius: 4px; background: #f2a52b; color: #1d1200; box-shadow: none; font-size: 8.5px; }
+#shop .eq3-foot{ position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; height: 19px; padding: 0 5px 5px; background: #121115; overflow: hidden; }
+#shop .eq3-syn{ position: absolute; left: 0; right: 0; bottom: 0; height: 4px; width: 100%; background: #0b0a0d; }
+#shop .eq3-syn b{ display: block; height: 100%; width: 0%; background: #2fae6c; }
+#shop .eq3-syn.full b{ background: #4be38e; }
+#shop .eq3-cnt{ position: static; z-index: 1; font-size: 10px; line-height: 1; color: #eafff2; text-shadow: none; }
+#shop .eq3-cell.locked .eq3-cnt{ color: #6f6c80; }
+#shop .eq3-sublb{ position: static; z-index: 1; font-size: 10px; line-height: 1; color: var(--tc); text-shadow: none; }
+#shop .eq3-cell.locked .eq3-sublb{ color: #6f6c80; }
+#shop .eq3-cell:not(.owned) .eq3-sublb{ color: #6f6c80; }
+
+/* ───────── ⑥ 상점(소환 · 상점) 탭 ───────── */
+#shop .shop-subtabs{ height: 30px; gap: 4px; }
+#shop .shop-subtab{ flex: 1 1 0; height: 30px; min-height: 30px; padding: 0 6px; border-radius: 7px; border: 1px solid #34323c; background: #232227; color: #c2bfcd; font-size: 12px; box-shadow: none; }
+#shop .shop-subtab.on{ border-color: #d59a22; background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .sub-dot{ top: 2px; right: 4px; width: 6px; height: 6px; background: #ff4d5e; box-shadow: none; }
+/* 소환 풀 탭 [무기 | 방어구 | 반지 | 스킬] — 높이 고정(28) 안에 꼭 맞춤 (이전 40px 강제로 아래 줄과 겹치던 문제 해결) */
+#shop .sum-pools{ height: 28px; gap: 3px; }
+#shop .sum-pool{ height: 28px; min-height: 28px; padding: 0 4px; gap: 3px; border-radius: 6px; border: 1px solid #34323c; background: #232227; color: #b6b3c4; font-size: 11px; box-shadow: none; }
+#shop .sum-pool.on{ border-color: #d59a22; background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .sum-pool-lv{ color: #ffcf5a; font-size: 9px; }
+#shop .sum-pool-lv b{ font-size: 10px; }
+@media (max-width: 380px), (max-height: 790px){
+  #shop .sum-pool{ font-size: 10px; gap: 2px; padding: 0 2px; }
+  #shop .sum-pool i{ font-size: 10px; }
+  #shop .sum-pool-lv{ font-size: 8px; }
+  #shop .sum-pool-lv b{ font-size: 9px; }
+}
+#shop .sum-pool.on .sum-pool-lv{ color: #1d1200; }
+#shop .sum-top{ height: 26px; }
+#shop .sum-lv-tag{ color: #ffd35c; font-size: 10.5px; text-shadow: none; }
+#shop .sum-lv-tag span{ color: #f4f2f8; }
+#shop .sum-lv-tag .sum-pool-name{ color: #8fe6ff; }
+#shop .sum-lv-bar{ height: 8px; border-radius: 4px; background: #0b0a0e; border: 1px solid #2c2a33; box-shadow: none; }
+#shop .sum-lv-bar i{ border-radius: 3px; background: #2fa9c9; box-shadow: none; }
+#shop .sum-lv-cnt{ color: #b9b6c6; font-size: 10px; }
+#shop .sum-lv-odds{ height: 24px; min-height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid #3d3b47; background: #2b2a31; color: #dedbe8; font-size: 10.5px; box-shadow: none; }
+#shop .sum-card{ height: 52px; gap: 7px; padding: 0 8px; border-radius: 9px; border: 1px solid #322f3a; background: #232227; box-shadow: none; }
+#shop .sum-card.k-skill{ border-color: #3d3560; background: #232227; }
+#shop .sum-ic{ width: 32px; height: 32px; border-radius: 8px; background: #1a191f; box-shadow: none; font-size: 17px; }
+#shop .sum-nm b{ color: #f4f2f8; font-size: 13px; text-shadow: none; }
+#shop .sum-nm i{ color: #a6a3b5; }
+#shop .sum-free{ height: 21px; min-height: 21px; padding: 0 6px; gap: 3px; border-radius: 5px; border: 1px solid #2a6a5c; background: #1c3b34; color: #c8fff2; font-size: 10px; line-height: 1.25; box-shadow: none; }
+#shop .sum-card .sum-nm{ overflow: visible; }
+#shop .sum-free i{ color: #7fe8d4; font-size: 8px; }
+#shop .sum-free b{ color: #ffd35c; font-size: 10px; }
+#shop .sum-free.can{ animation: none; }
+#shop .sum-free.done, #shop .sum-free:not(.can){ opacity: 1; border-color: #322f3a; background: #202025; color: #7e7b8e; }
+#shop .sum-free.done b, #shop .sum-free:not(.can) b{ color: #7e7b8e; }
+#shop .sum-btn{ height: 32px; padding: 0 7px; gap: 2px; border-radius: 7px; border: 1px solid #3d3b47; background: #2b2a31; color: #e6e3ee; font-size: 10px; box-shadow: none; }
+#shop .sum-btn b{ color: #ffd35c; font-size: 12px; text-shadow: none; }
+#shop .sum-btn.one b{ color: #ffd35c; }
+#shop .sum-btn.ten b{ color: #d9c4ff; }
+#shop .sum-btn.thirty b{ color: #ffd35c; text-shadow: none; }
+#shop .sum-btn.can{ border-color: #d59a22; background: #f2b33a; color: #1f1400; box-shadow: none; animation: none; }
+#shop .sum-btn.can b, #shop .sum-btn.can.one b, #shop .sum-btn.can.ten b, #shop .sum-btn.can.thirty b{ color: #1f1400; text-shadow: none; }
+#shop .sum-btn:not(.can){ opacity: 1; border-color: #302e38; background: #232227; color: #8f8c9c; }
+#shop .sum-btn:not(.can) b{ color: #8f8c9c; }
+#shop .sum-btn .eq-sale{ background: #c93a4c; color: #fff; box-shadow: none; font-size: 8px; }
+#shop .sum-next, #shop .sum-rates{ border-radius: 7px; border: 1px solid #2c2a33; background: #1c1b21; color: #b9b6c6; }
+#shop .sum-next b{ color: #ffd35c; }
+#shop .sum-rates{ color: #9fb8cc; }
+#shop .sum-pity{ border-radius: 8px; border: 1px solid #3a3430; background: #1f1e23; color: #d9d6e2; }
+#shop .sum-pity .sp-g{ background: #2b2a31; }
+#shop .sum-pity .sp-g i{ color: #ffd35c; }
+#shop .sum-pity .sp-cnt b{ color: #8fe6ff; }
+/* 💎 상점 서브탭 */
+#shop .store-test-note{ border-radius: 8px; border: 1px solid #3a3845; background: #232227; color: #c2bfcd; }
+#shop .store-test-note b{ color: #ffd35c; }
+#shop .shop-free{ border-radius: 9px; border: 1px solid #3a3845; background: #232227; box-shadow: none; }
+#shop .shop-free.daily{ border-color: #6b5626; background: #262219; }
+#shop .shop-free.ad{ border-color: #2c3a44; background: #1f2328; }
+#shop .shop-free .sf-ico{ border-radius: 7px; background: #1a191f; border: 1px solid #34323c; box-shadow: none; }
+#shop .sf-name{ color: #f4f2f8; }
+#shop .sf-sub{ color: #a6a3b5; }
+#shop .sf-sub.soon{ color: #d7b06a; }
+#shop .shop-free.daily .sf-reward{ color: #ffd35c; }
+#shop .shop-free.ad .sf-reward{ color: #8fe6ff; }
+#shop .sf-cta{ border-radius: 5px; padding: 0 8px; background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .sf-cta.soon{ background: #2c2b32; color: #a6a3b5; }
+#shop .shop-free.daily.can{ animation: none; }
+#shop .shop-free.daily.done{ filter: none; }
+#shop .shop-free.daily.done .sf-cta{ background: #2c2b32; color: #8f8c9c; }
+#shop .pack-card{ border-radius: 9px; border: 1px solid #322f3a; background: #232227; box-shadow: none; }
+#shop .pack-card.best{ border-color: #d59a22; background: #2a2519; box-shadow: none; }
+#shop .pack-card.noads{ border-color: #4a3d70; background: #262233; }
+#shop .pack-best{ background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .pack-name{ color: #f4f2f8; }
+#shop .pack-gem{ color: #8fe6ff; }
+#shop .pack-card.best .pack-gem{ color: #ffd35c; }
+#shop .pack-gem.noads-txt{ color: #c9b8ff; }
+#shop .pack-price{ background: #f2b33a; color: #1f1400; box-shadow: none; }
+#shop .pack-card.noads .pack-price{ background: #c9b8ff; color: #1c0e44; }
+#shop .pack-note{ color: #8f8c9c; }
+#shop .pack-card.best .pack-note{ color: #d7b06a; }
+#shop .store-policy{ border-radius: 8px; border: 1px solid #322f3a; background: #1c1b21; color: #b9b6c6; }
+#shop .store-policy b{ color: #ffd35c; }
+
+/* ───────── ⑦ 던전 탭 ───────── */
+#shop .dgn-card{ border-radius: 9px; border: 1px solid #3a3845; background: #232227; box-shadow: none; }
+#shop .dgn-card.gem{ border-color: #2a5a66; background: #1e2a30; }
+#shop .dgn-card.boss{ border-color: #6b3a2c; background: #2a2020; }
+#shop .dgn-card.empty{ filter: none; opacity: 0.72; }
+#shop .dgn-ico{ border-radius: 6px; background: #1a191f; box-shadow: none; }
+#shop .dgn-name{ color: #f4f2f8; text-shadow: none; }
+#shop .dgn-keys{ border-radius: 5px; background: #f2a52b; color: #1d1200; box-shadow: none; }
+#shop .dgn-keys.zero{ background: #2c2b32; color: #8f8c9c; box-shadow: none; }
+#shop .dgn-act{ height: 24px; padding: 0 6px; border-radius: 6px; border: 1px solid #3d3b47; background: #2b2a31; color: #dedbe8; font-size: 10.5px; box-shadow: none; }
+#shop .dgn-act.enter{ border-color: #d59a22; background: #f2b33a; color: #1f1400; box-shadow: none; }
+#shop .dgn-act.sweep{ border-color: #2a6a6e; background: #1d3a3f; color: #9ff0f4; box-shadow: none; }
+#shop .dgn-act.ad{ border-color: #34323c; background: #232227; color: #9a97a8; font-size: 9px; }
+#shop .dgn-act.off{ border-color: #34323c; background: #202025; color: #9a97a8; }
+#shop .dgn-foot{ color: #8f8c9c; }
+#shop .dgn-foot b{ color: #ffd35c; }
+#shop .dgn-f-ico{ border-radius: 8px; background: #1a191f; box-shadow: none; }
+#shop .dgn-f-title{ color: #f4f2f8; }
+#shop .dgn-f-sub{ color: #ffd35c; }
+#shop .dgn-f-keys{ color: #ffd35c; }
+#shop .dgn-f-row{ border-radius: 7px; border: 1px solid #3a3845; background: #232227; color: #d7d4e2; }
+#shop .dgn-f-row b{ color: #ffd35c; }
+#shop .dgn-f-row.gem{ border-color: #2a5a66; background: #1e2a30; }
+#shop .dgn-f-row.gem b{ color: #8fe6ff; }
+#shop .dgn-f-row.exp{ border-color: #4a3d70; background: #262233; }
+#shop .dgn-f-row.exp b{ color: #c9b8ff; }
+#shop .dgn-f-tip{ color: #8f8c9c; }

@@ -4117,14 +4117,18 @@
         const th = document.createElement('span'); th.className = 'eq3-wthumb' + (sq ? ' sq' : '');
         const img = document.createElement('img'); img.src = it.img; img.alt = ''; img.draggable = false; th.appendChild(img);
         const enh = document.createElement('i'); enh.className = 'eq3-enh'; enh.textContent = '+0'; th.appendChild(enh);
-        const cnt = document.createElement('i'); cnt.className = 'eq3-cnt'; cnt.textContent = ''; th.appendChild(cnt);
-        const sb = document.createElement('i'); sb.className = 'eq3-sublb'; sb.textContent = it.sub; th.appendChild(sb);
         btn.appendChild(th);
         let fx = null;
         if (sq) { fx = document.createElement('i'); fx.className = 'eq3-cellfx'; fx.textContent = ''; btn.appendChild(fx); }
+        // 🎨 v3.4 — 카드 아래 합성 게이지 줄: [N/5 채움 바] + 보유 N/5 + T등급 (E3.MERGE_NEED = 5개 → 다음 단계)
+        const ft = document.createElement('span'); ft.className = 'eq3-foot';
+        const syn = document.createElement('i'); syn.className = 'eq3-syn'; const synFill = document.createElement('b'); syn.appendChild(synFill);
+        const cnt = document.createElement('i'); cnt.className = 'eq3-cnt'; cnt.textContent = '';
+        const sb = document.createElement('i'); sb.className = 'eq3-sublb'; sb.textContent = it.sub;
+        ft.appendChild(syn); ft.appendChild(cnt); ft.appendChild(sb); btn.appendChild(ft);
         btn.addEventListener('click', function () { openEquipDetail(it.id); });
         row.appendChild(btn);
-        eqCards.push({ el: btn, id: it.id, st: null, cnt: cnt, enh: enh, fx: fx, img: img, name: it.name, cap: cap });
+        eqCards.push({ el: btn, id: it.id, st: null, cnt: cnt, enh: enh, fx: fx, syn: synFill, synBox: syn, img: img, name: it.name, cap: cap });
       });
       sec.appendChild(row); elEqGrid.appendChild(sec);
     });
@@ -4147,7 +4151,14 @@
       c.enh.classList.toggle('zero', enh <= 0 && !atMax);
       c.enh.classList.toggle('max', owned > 0 && atMax);
     }
-    if (c.cnt) c.cnt.textContent = owned > 0 ? ('×' + owned) : '';
+    // 🎨 v3.4 — 아래 합성 게이지: 보유 N/5 (5개 = 다음 단계 1개 합성) · 채움 = min(보유,5)/5
+    {
+      const need = (window.V2Equip3 && window.V2Equip3.MERGE_NEED) || 5;
+      const have = Math.max(0, owned | 0), k = Math.min(need, have) / need;
+      if (c.cnt) c.cnt.textContent = have + '/' + need;
+      if (c.syn) c.syn.style.width = (k * 100).toFixed(1) + '%';
+      if (c.synBox) c.synBox.classList.toggle('full', have >= need);
+    }
     if (c.st) c.st.textContent = on ? '장착 중' : (owned > 0 ? '장착' : '미보유');
     if (c.fx) c.fx.textContent = it.statShort + ' +' + E3.numStr(efx) + '%';
     // 🛠️ v3.1 — 장비 비교 툴팁: 같은 부위 장착 장비와의 효과 차이를 title(툴팁)·aria-label 에 표기
@@ -8472,7 +8483,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.3';   // v3.3 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.4';   // v3.4 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8628,25 +8639,24 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.3-patch',
-    version: 'v3.3',
-    title: '☄️ v3.3 첫 보스 완화 · 스킬 밸런스 패치',
-    sub: '첫 보스 벽 완화 · 스킬 밸런스 정리 · 승급 상시 도전 · 프리셋 버프 리필 차단 · 쿨타임 후딜 캡',
+    id: 'v3.4-patch',
+    version: 'v3.4',
+    title: '🎨 v3.4 무광 다크 UI · 임팩트 리뉴얼',
+    sub: '하단 패널 무광 다크 가독성 · 구매 버튼 단색 글자 · 슬레이어식 임팩트(배경 암전 · 흰 코어/직선 파편) · 뛰는 질주감',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🐉', title: '첫 보스 벽을 낮췄어요', desc: 'STAGE 10 보스 체력이 358,400 → 112,000 (약 1/3) 으로 줄고, 20·30·40층 보스도 단계적으로 완화됐어요 · 50층부터는 기존과 같고 승급 시험 난이도는 그대로예요' },
-      { icon: '🧮', title: '권장 전투력을 하나의 식으로', desc: '보스 실패 안내 · 승급 카드 · 전투력 계산이 같은 식을 써요 · STAGE 10 권장 CP 1,680 · 실패 카드에 내 CP 가 권장의 몇 % 인지와 예상 처치 시간을 보여줘요' },
-      { icon: '🚀', title: '다음 성장 카드', desc: '성장 탭 맨 위에서 [일괄 장착] · [일괄 합성] · [보상 일괄 수령] 을 한 번에 · 합성·보상은 가능한 건수를 표시해요' },
-      { icon: '👑', title: '승급 도전은 언제든', desc: '다음 티어 승급 시험은 스테이지와 상관없이 도전할 수 있어요 · 권장 CP 와 내 CP 비율을 보여주고 권장 미만이면 경고만 띄우며, 실패해도 소모는 0 이에요' },
-      { icon: '🔮', title: '스킬 밸런스 정리', desc: '코어 4종은 파동마다 위력이 100 → 60 → 40 → 30 → 25% 로 줄어요 · 액티브 레벨 배율 +12%/Lv, 버프·패시브 % 수치 +7%/Lv 로 분리했어요 · 받는 피해 증가 60% · 보호막 받는 피해 감소 50% · 시간 왜곡 60% · 별빛 흡혈 초당 1.5% 상한' },
-      { icon: '☀️', title: '신규 스킬 4종 상향', desc: '태양의 창 · 월식 참격 · 성광 돌진 · 유성우 위력을 올려 코어 스킬과 어울리게 맞췄어요 (보호막·달의 약화·별빛 흡혈 수치는 그대로)' },
-      { icon: '☄️', title: '유성우 자동 시전 개선', desc: '앞줄 몬스터가 화면 안에 있으면 8번째 몬스터가 화면 끝 밖이어도 자동으로 유성우가 떨어져요' },
-      { icon: '🔒', title: '프리셋 교체로 버프·보호막 리필 안 돼요', desc: '전투 중 스킬 프리셋을 번갈아 바꿔도 전장의 기세 · 별빛 가속 · 불굴의 보호막의 남은 시간과 보호막 양이 그대로 유지돼요' },
-      { icon: '⏱️', title: '스킬 후딜 0.25초 캡', desc: '마지막 타격 뒤 꼬리 시간을 0.25초로 줄여 평타와 다음 스킬이 더 빨리 나가요 · 성좌 6액티브 편성의 시전 점유가 82~86% → 약 69% 로 줄어요' },
-      { icon: '🎁', title: '천장 카운터 · 승급 전후 비교 · 확률표 정리', desc: '소환 화면 천장 카운터에 진행 바를 더하고, 확률표 위에 같은 기준의 한 줄 안내를 넣었어요 · 승급 카드에 승급 전후 ATK·HP·CP 비교 한 줄을 추가했어요' },
-      { icon: '🏷️', title: '표시 버전 v3.3 통일', desc: '타이틀·설정·게임 정보·진단 정보·패치노트 표기를 v3.3 으로 맞췄어요 · 확률표 기준일과 시스템 안내는 v3.2.7 기준을 그대로 유지해요' },
+      { icon: '🎨', title: '하단 패널을 무광 다크로', desc: '강화·성장·스킬·장비·상점·던전 패널을 차분한 무광 다크(#1b1a1c · #242329) 톤으로 정리했어요 · 이중 네온 테두리와 과한 글로우를 걷어내 제목 · 결과 수치 · 레벨이 한눈에 들어와요' },
+      { icon: '🟡', title: '구매 버튼 글자 가독성', desc: '노란 · 민트 · 골드 버튼을 깔끔한 단색으로 바꾸고 글자는 진한 단색으로 통일했어요(검은 외곽선 그림자 제거) · 재화가 부족해 비활성인 버튼도 또렷하게 읽혀요' },
+      { icon: '📑', title: '탭바 · ×1~MAX 정리', desc: '6개 탭을 평평한 바 하나로 묶고 선택된 탭만 주황색으로 꽉 채웠어요 · ×1 / ×10 / ×100 / MAX 와 소환 풀 · 장비 부위 탭도 같은 규칙으로 맞췄어요' },
+      { icon: '📊', title: 'EXP 게이지 글자 분리', desc: 'EXP 수치가 반투명 바 위에서 뭉개지지 않도록 진한 배경 칩 위에 또렷하게 올렸어요 · 레벨업이 가능할 때는 주황 바 위 진한 글자로 바뀌어요' },
+      { icon: '✨', title: '외곽선 그림자 정리', desc: '하단 패널의 본문 · 수치 · 설명에 얇게 깔려 있던 검은 아웃라인을 빼고 단색 글자로 정리했어요' },
+      { icon: '🗡️', title: '장비 카드 4열 정리', desc: '등급은 카드 테두리 색으로만 구분하고, 오른쪽 위 +강화 · 왼쪽 위 장착 표시 · 카드 아래 N/5 합성 게이지를 한 줄에 모았어요 · 일괄 합성 · 자동 장착 버튼도 선명하게 유지했어요' },
+      { icon: '⚡', title: '짧은 배경 암전(콘트라스트 플래시)', desc: '별빛 심판 · 태양의 창 · 월식 참격 · 은하 쇄도 · 유성우 · 성운 폭발 같은 주요 스킬이 꽂히는 순간 0.22~0.35초 동안 배경을 살짝 눌러 스킬과 스파크가 칼같이 튀어요 (HUD 는 그대로)' },
+      { icon: '💥', title: '흰 코어 + 직선 파편 스파크', desc: '착탄 순간 흰 코어가 번쩍이고 고채도 충격 링과 사방으로 뻗는 직선 파편 스파크가 터져요 · 연타가 많은 스킬은 자동으로 한 번만 켜져 화면이 묻히지 않아요' },
+      { icon: '🏃', title: '뛰는 질주감', desc: '이동할 때 한 걸음마다 몸이 3~5° 앞으로 쏠리고 살짝 뜨는 바운스가 붙어요 · 발밑에는 작은 먼지와 바람선이 스쳐 지나가요' },
+      { icon: '🏷️', title: '표시 버전 v3.4 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.4 로 맞췄어요 · 확률표 기준일과 시스템 안내는 v3.2.7 기준을 그대로 유지해요' },
     ],
   };
 
