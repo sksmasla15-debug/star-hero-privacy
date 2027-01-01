@@ -353,7 +353,7 @@
   const elBossRetryStage = document.getElementById('bossRetryStage');
   const elDropToast = document.getElementById('dropToast');       // 🎰💥 필드 드랍 획득 토스트 (가벼운 톡!/핑! — 번쩍·기둥·큰 배너는 뽑기로 이동)
   const elDeathVeil = document.getElementById('deathVeil');       // 💀 영웅 사망 흑백/붉은 비네트
-  const elStatSum = document.getElementById('statSum');
+  const elStatSum = document.getElementById('statSum');   // 🧹 v3.5 — 강화 탭 2줄 요약 바 제거로 보통 null (아래 갱신은 if (elStatSum) 안전 가드)
   const elGoldMulHint = document.getElementById('goldMulHint');   // 강화 탭 아래 스테이지 골드 영구 배수 안내 (10층마다 +0.2×)
   const elClear = document.getElementById('stageClear');
   const elChest = document.getElementById('clearChest');
@@ -456,8 +456,14 @@
   const elHpNum = document.getElementById('hpNum');
   // 상점(Shop) 탭 DOM — 무료 보급 · 광고 보상 · 다이아 패키지 4종(V2IAP) · 안내 모달/토스트
   const elTabShop = document.getElementById('tabShop');
-  // 🏰 일일 던전 4종 DOM (탭·목록·진행 중 본문·상단 바·결과 팝업)
-  const elTabDgn = document.getElementById('tabDgn');
+  // 🏰 v3.5 — 던전 DOM: 하단 탭(#tabDgn) 제거 → 우측 [던전] 버튼(#dgnBtn) + 전용 모달(#dgnModal) 안 #dgnBody (목록·진행 중 본문·상단 바·결과 팝업은 그대로)
+  const elDgnModal = document.getElementById('dgnModal');
+  const elDgnCard = document.getElementById('dgnCard');
+  const elDgnmClose = document.getElementById('dgnmClose');
+  const elDgnTitle = document.getElementById('dgnTitle');
+  const elDgnmSub = document.getElementById('dgnmSub');
+  const elDgnBtn = document.getElementById('dgnBtn');
+  const elDgnBtnBadge = document.getElementById('dgnBtnBadge');
   const elDgnBody = document.getElementById('dgnBody');
   const elDgnList = document.getElementById('dgnList');
   const elDgnCards = document.getElementById('dgnCards');
@@ -723,16 +729,7 @@
     //   스킬 탭에서는 도크가 숨겨져(display:none) 높이 0. 바 높이는 CSS(54/50/56px)가 정하고 여기서는 실측만 한다.
     const barOn = !!(elSkillBar && getComputedStyle(elSkillBar).display !== 'none');
     const barH = barOn ? elSkillBar.offsetHeight : 0;
-    // 🏰 던전 목록(4장 카드)만은 내용 높이에 맞춰 패널을 조금 올린다 — 360/390/430 전부 카드 잘림·스크롤 0 (전투 중에는 기본 위치)
-    //    🆕 2026-12-26: 지면이 내려온 만큼 스킬 바 윗변은 groundY − 4 보다 더 올라가지 않게(x 영웅·몬스터 가림 0)
-    if (document.body.dataset.tab === 'dungeon' && !document.body.classList.contains('in-dungeon')) {
-      const need = dgnListNeedHeight();
-      if (need > 0) {
-        const fit = Math.max(Math.round(window.innerHeight * 0.40), window.innerHeight - need - barH);
-        const floor = Math.round((L && L.groundY ? L.groundY : 0) - 4);
-        top = Math.min(top, Math.max(fit, floor));
-      }
-    }
+    // 🏰 v3.5 — 던전 목록은 전용 모달(#dgnModal)로 분리 · 하단 패널 높이 보정 없음 (data-tab 에 dungeon 없음)
     // 스킬 탭 17종(4열 × 4줄 + 1) — 카드 전체가 한 화면에 들어오도록 패널을 올린다 (화면 위 30% 는 전장으로 남김)
     if (document.body.dataset.tab === 'skill') {
       const needS = skPanelNeedHeight();
@@ -763,15 +760,7 @@
     const bodyGap = parseFloat(getComputedStyle(elSkBody).rowGap) || 3;
     return Math.ceil(padT + padB + hh + hOf(elSkPresets) + hOf(elS10Load) + gridNeed + bodyGap * 2 + 4);
   }
-  // 던전 탭 목록이 한 화면에 들어가려면 패널이 얼마나 높아야 하는가 (패딩 + 헤드 + 카드 목록 + 푸터)
-  function dgnListNeedHeight() {
-    if (!elShop || !elDgnList || elDgnList.hidden) return 0;
-    const head = elShop.querySelector('.shop-head');
-    const cs = getComputedStyle(elShop);
-    const padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
-    const hh = head ? head.getBoundingClientRect().height : 0;
-    return Math.ceil(padT + hh + elDgnList.scrollHeight + padB + 2);
-  }
+  // 던전 목록 높이(dgnListNeedHeight)는 v3.5 전용 모달 분리로 제거 — 모달 카드가 자체 스크롤로 맞춘다
 
   // ───────── '스테이지 클리어' 보상 상자 — 3박자 오픈 연출 ─────────
   //  ① 0.00~0.35s 닫힌 상자 흔들림 → ② 팡! 열린 상자 + 금빛·청록 빛살/섬광/별가루(confetti)
@@ -1431,10 +1420,12 @@
     stGold: { k: 'gold', cur: function (n) { return '골드 +' + (4 * n) + '%'; } },
   };
 
+  var dgnBadgeReady = false;   // 🏰 v3.5 — 던전 모듈(DGN_ORDER · dg) 초기화 전에 refreshHud 가 먼저 불려도 안전하도록
   function refreshHud() {
     const st = combat.stats();
     refreshSummonLv();
     refreshOfflineBadge();   // 🆕 v2.1: 방치 보상 배지 (대기 중일 때만 · 상태 변화 없으면 DOM 터치 0)
+    refreshDgnBtn();         // 🏰 v3.5: 우측 [던전] 버튼 빨간 입장권 배지 (남은 무료 입장권 1장 이상일 때만 · 변화 없으면 DOM 터치 0)
 
     if (hudCache.gold !== S.gold) {
       elGold.textContent = fmtHud(S.gold);
@@ -1485,8 +1476,11 @@
       }
       hudCache.sk = S.stageKills;
     }
-    const sum = '공격 ' + fmtBig(st.atk) + ' · 치확 ' + fmtPct1(st.crit) + ' · 치피 ' + fmtPctInt(st.critMult) + (st.nebulaUnlocked ? ' · 성운 ' + fmtPct1(st.nebula) + ' ×' + (st.nebulaMult).toFixed(1) : '');
-    if (hudCache.sum !== sum) { elStatSum.textContent = sum; hudCache.sum = sum; }
+    // 🧹 v3.5 — 요약 바(#statSum) 제거: 요소가 없으면 계산·갱신 모두 건너뛴다 (null 에러 0 · 성장 탭 스탯에서 같은 수치 확인)
+    if (elStatSum) {
+      const sum = '공격 ' + fmtBig(st.atk) + ' · 치확 ' + fmtPct1(st.crit) + ' · 치피 ' + fmtPctInt(st.critMult) + (st.nebulaUnlocked ? ' · 성운 ' + fmtPct1(st.nebula) + ' ×' + (st.nebulaMult).toFixed(1) : '');
+      if (hudCache.sum !== sum) { elStatSum.textContent = sum; hudCache.sum = sum; }
+    }
 
     // ── Lv · EXP 스트립 (Lv.N · XX.X% · 시안 EXP 바 · LEVEL UP!) ──
     // 🆕 v3.2.3 — '자동' 레벨업 제거: 경험치 자동 소모 루프 없음 (레벨업은 LEVEL UP! · 일괄 버튼으로만)
@@ -4764,10 +4758,12 @@
 
   function onEqdMain() { return eqd.tab === 'synth' ? onEqdSynth() : onEqdEnhance(); }
 
-  // 탭: 'upgrade'(강화) | 'stat'(성장) | 'skill'(스킬) | 'equip'(장비) | 'shop'(상점) | 'dungeon'(던전)
+  // 탭: 'upgrade'(강화) | 'stat'(성장) | 'skill'(스킬) | 'equip'(장비) | 'shop'(상점)   · 🏰 v3.5: 던전은 하단 탭이 아니라 우측 [던전] 버튼 → 전용 모달(#dgnModal)
   function setTab(mode) {
+    // 🏰 v3.5 하위 호환 — setTab('dungeon') · __V2.openTab('dungeon') · __V2.tab('dungeon') 은 전용 던전 모달을 연다 (하단 탭 상태는 그대로)
+    if (mode === 'dungeon') { if (typeof openDungeonModal === 'function') openDungeonModal(); return; }
     if (swap.on) exitSwapMode('tab');   // 다른 탭 이동 = 교체 모드 깔끔하게 해제
-    const m = (mode === 'stat' || mode === 'skill' || mode === 'equip' || mode === 'shop' || mode === 'dungeon') ? mode : 'upgrade';
+    const m = (mode === 'stat' || mode === 'skill' || mode === 'equip' || mode === 'shop') ? mode : 'upgrade';
     eqOpen = m === 'equip';
     document.body.classList.toggle('eq-open', eqOpen);
     document.body.dataset.tab = m;
@@ -4778,18 +4774,15 @@
     if (elSkBody) elSkBody.hidden = m !== 'skill';
     if (elEqBody) elEqBody.hidden = m !== 'equip';
     if (elShopBody) elShopBody.hidden = m !== 'shop';
-    if (elDgnBody) elDgnBody.hidden = m !== 'dungeon';
     if (elTabUp) { elTabUp.classList.toggle('on', m === 'upgrade'); elTabUp.setAttribute('aria-selected', m === 'upgrade' ? 'true' : 'false'); }
     if (elTabStat) { elTabStat.classList.toggle('on', m === 'stat'); elTabStat.setAttribute('aria-selected', m === 'stat' ? 'true' : 'false'); }
     if (elTabSkill) { elTabSkill.classList.toggle('on', m === 'skill'); elTabSkill.setAttribute('aria-selected', m === 'skill' ? 'true' : 'false'); }
     if (elTabEq) { elTabEq.classList.toggle('on', m === 'equip'); elTabEq.setAttribute('aria-selected', m === 'equip' ? 'true' : 'false'); }
     if (elTabShop) { elTabShop.classList.toggle('on', m === 'shop'); elTabShop.setAttribute('aria-selected', m === 'shop' ? 'true' : 'false'); }
-    if (elTabDgn) { elTabDgn.classList.toggle('on', m === 'dungeon'); elTabDgn.setAttribute('aria-selected', m === 'dungeon' ? 'true' : 'false'); }
     hideReveal(); hideSkReveal();
     if (eqOpen) { if (!eqCards.length) buildEqCards(); refreshEq(); } else refreshHud();
     if (m === 'skill') refreshSkillGrid();
     if (m === 'shop') { refreshShop(); setShopSub(shopSub); }
-    if (m === 'dungeon') { ensureDungeonDay(); refreshDungeonView(); }
     if (m === 'stat') refreshPromotion(true);
     placeShop();
   }
@@ -4801,14 +4794,13 @@
   if (elTabSkill) elTabSkill.addEventListener('click', function () { if (document.body.dataset.tab !== 'skill') { Sound.ui(); setTab('skill'); } });
   if (elTabEq) elTabEq.addEventListener('click', function () { if (document.body.dataset.tab !== 'equip') { Sound.ui(); setTab('equip'); } });
   if (elTabShop) elTabShop.addEventListener('click', function () { if (document.body.dataset.tab !== 'shop') { Sound.ui(); setTab('shop'); } });
-  if (elTabDgn) elTabDgn.addEventListener('click', function () { if (document.body.dataset.tab !== 'dungeon') { Sound.ui(); setTab('dungeon'); } });
   // 🔄 교체 선택 모드 — [취소] 버튼 · ESC 로 해제 (슬롯 변화 0)
   if (elSwapCancel) elSwapCancel.addEventListener('click', function (e) { e.stopPropagation(); Sound.ui(); exitSwapMode('cancel'); });
   if (elShopDaily) elShopDaily.addEventListener('click', function () { claimDaily(); });
   if (elShopAd) elShopAd.addEventListener('click', function () { onAdClick(); });
   if (elIapOk) elIapOk.addEventListener('click', function () { Sound.ui(); closeIapModal(); });
   if (elIapModal) elIapModal.addEventListener('click', function (e) { if (e.target === elIapModal) closeIapModal(); });
-  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof awkCloseModal === 'function' && awk.step) awkCloseModal(); if (typeof closeMissions === 'function') closeMissions(); } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (typeof dgnModalOpen !== 'undefined' && dgnModalOpen) { Sound.ui(); closeDungeonModal(); return; } if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof awkCloseModal === 'function' && awk.step) awkCloseModal(); if (typeof closeMissions === 'function') closeMissions(); } });
   // 📖✨ 스킬 상세 팝업 — 바깥 탭(딤 배경) · ✕ · 장착/해제 · 강화(합성)
   if (elSkd) elSkd.addEventListener('click', function (e) { if (e.target === elSkd || (e.target && e.target.classList && e.target.classList.contains('skd-pos'))) closeSkillDetail(); });
   if (elSkdClose) elSkdClose.addEventListener('click', function () { Sound.ui(); closeSkillDetail(); });
@@ -6839,6 +6831,7 @@
     return out;
   }
   const dg = loadDungeonSave();
+  dgnBadgeReady = true;   // 🏰 v3.5 — 이제 refreshDgnBtn 이 dg/DGN_ORDER 를 읽어도 된다
   function saveDungeon() {
     try { localStorage.setItem(K.dungeon, JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best })); } catch (e) { /* noop */ }
   }
@@ -6848,7 +6841,7 @@
     dg.date = t;
     for (const k of DGN_ORDER) dg.keys[k] = 2;   // KST 자정 리셋 — 던전별 무료 열쇠 2/2 (최고 기록은 유지)
     saveDungeon();
-    if (document.body.dataset.tab === 'dungeon') refreshDungeonView();
+    if (dgnModalOpen) refreshDungeonView();   // 🏰 v3.5 — 던전 전용 모달이 열려 있을 때만 목록 갱신
     return true;
   }
 
@@ -6858,6 +6851,58 @@
   let dgResultOpen = false;
   let dgPausePrev = false;
   let dgLastRes = null;
+
+  // ════════════════════════════════════════════════════════════════════
+  //  🏰✨ v3.5 — 던전 전용 모달(#dgnModal) · 우측 [던전] 버튼(#dgnBtn) 입장권 배지
+  //   · #dgnModal 이 .on 이면 프레임 루프의 modalOpen 규칙([id$="Modal"].on)으로 전투 · 보스 30초 · 던전 타이머가 그대로 정지
+  //     (기존 설정 · 공지 · 스테이지 · 스킬 상세 모달과 완전히 같은 규칙 · uiPause 별도 조작 없음)
+  //   · 닫기: ✕ · 바깥(딤 배경) 클릭 · Escape · 열기: [던전] 버튼 · __V2.openTab('dungeon') · 초보자 가이드 '보스 도전 또는 던전 입장'
+  //   · 입장권 데이터는 dg.keys 그대로 읽기만 한다 (새 저장 키 0 · 리셋/차감 로직 변경 0)
+  // ════════════════════════════════════════════════════════════════════
+  let dgnModalOpen = false;
+  let dgnBtnSig = '';
+  function dgnFreeKeys() { let n = 0; for (const k of DGN_ORDER) n += (dg.keys[k] | 0); return n; }
+  function refreshDgnBtn() {
+    if (!elDgnBtn || !dgnBadgeReady) return;
+    const n = dgnFreeKeys();
+    const sig = n + (dgnModalOpen ? '|m' : '');
+    if (dgnBtnSig === sig) return;
+    dgnBtnSig = sig;
+    if (elDgnBtnBadge) { elDgnBtnBadge.hidden = n <= 0; elDgnBtnBadge.textContent = n > 9 ? '9+' : String(n); }
+    elDgnBtn.classList.toggle('has', n > 0);
+    elDgnBtn.classList.toggle('empty', n <= 0);
+    elDgnBtn.setAttribute('aria-label', n > 0 ? ('던전 열기 · 오늘 남은 무료 입장권 ' + n + '장') : '던전 열기 · 오늘 남은 무료 입장권 없음 (매일 자정에 2장씩 리셋)');
+  }
+  function openDungeonModal(opts) {
+    if (!elDgnModal) return false;
+    closeMenu(); closeSettings(); closeNotice(); closeMail(); closeAdScroll();
+    try { if (ms && ms.open) closeMissions(); } catch (e) { /* noop */ }
+    ensureDungeonDay();
+    const was = dgnModalOpen;
+    dgnModalOpen = true;
+    document.body.classList.add('dgnm-open');
+    elDgnModal.classList.add('on');
+    elDgnModal.setAttribute('aria-hidden', 'false');
+    dgHudSig = ''; dgFightSig = '';
+    refreshDungeonView();
+    refreshDgnBtn();
+    if (!was) {
+      if (!(opts && opts.silent)) { try { Sound.ui(); } catch (e) { /* noop */ } }
+      if (elDgnCard) { elDgnCard.classList.remove('pop'); void elDgnCard.offsetWidth; elDgnCard.classList.add('pop'); }
+    }
+    return true;
+  }
+  function closeDungeonModal(quiet) {
+    if (!elDgnModal || !dgnModalOpen) return false;
+    dgnModalOpen = false;
+    elDgnModal.classList.remove('on');
+    elDgnModal.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('dgnm-open');
+    refreshDgnBtn();
+    if (!quiet) { try { Sound.ui(); } catch (e) { /* noop */ } }
+    return true;
+  }
+  function dgnModalOpenNow() { return !!dgnModalOpen && !!elDgnModal && elDgnModal.classList.contains('on'); }
 
   function buildDungeonCards() {
     if (!elDgnCards) return;
@@ -7094,6 +7139,7 @@
     hudCache.bossOn = undefined; hudCache.bossId = undefined; hudCache.bossPct = undefined;
     dgHudSig = ''; dgFightSig = '';
     refreshDungeonView();
+    if (dgnModalOpen) closeDungeonModal(true);   // 🏰 v3.5 — 입장 성공 = 전용 모달을 닫고 전투 화면으로 (열린 채면 일시정지라 진행 0)
     refreshHud();
     return { ok: true, keys: dg.keys[kind], dungeon: combat.dungeonState() };
   }
@@ -7237,6 +7283,10 @@
     showShopToast('광고 연동 예정 · 실제 광고가 아직 연결되지 않았어요 (열쇠는 지급되지 않습니다)');
     return { ok: false, reason: 'ad_not_ready', keys: dg.keys[kind] | 0, ready: !!window.V2AD.ready };
   }
+  // 🏰✨ v3.5 — 우측 [던전] 버튼 → 전용 모달 · ✕ · 바깥(딤 배경) 클릭 닫기
+  if (elDgnBtn) elDgnBtn.addEventListener('click', function (e) { e.stopPropagation(); try { Sound.unlock(); } catch (e2) { /* noop */ } openDungeonModal(); });
+  if (elDgnmClose) elDgnmClose.addEventListener('click', function () { closeDungeonModal(); });
+  if (elDgnModal) elDgnModal.addEventListener('click', function (e) { if (e.target === elDgnModal || (e.target && e.target.classList && e.target.classList.contains('dgnm-pos'))) closeDungeonModal(); });
   if (elDghQuit) elDghQuit.addEventListener('click', function () { if (S.promo && S.promo.on) quitPromotion(); else quitDungeon(); });
   if (elDgResOk) elDgResOk.addEventListener('click', function () {
     Sound.claim(); popEl(elDgResOk);
@@ -8483,7 +8533,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.4';   // v3.4 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.5';   // v3.5 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8639,24 +8689,21 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.4-patch',
-    version: 'v3.4',
-    title: '🎨 v3.4 무광 다크 UI · 임팩트 리뉴얼',
-    sub: '하단 패널 무광 다크 가독성 · 구매 버튼 단색 글자 · 슬레이어식 임팩트(배경 암전 · 흰 코어/직선 파편) · 뛰는 질주감',
+    id: 'v3.5-patch',
+    version: 'v3.5',
+    title: '🏰 v3.5 던전 우측 버튼 · 전용 모달',
+    sub: '하단 5탭화(강화 · 성장 · 스킬 · 장비 · 상점) · 전투 화면 우측 [던전] 버튼 + 입장권 배지 · 넓은 무광 다크 던전 모달',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🎨', title: '하단 패널을 무광 다크로', desc: '강화·성장·스킬·장비·상점·던전 패널을 차분한 무광 다크(#1b1a1c · #242329) 톤으로 정리했어요 · 이중 네온 테두리와 과한 글로우를 걷어내 제목 · 결과 수치 · 레벨이 한눈에 들어와요' },
-      { icon: '🟡', title: '구매 버튼 글자 가독성', desc: '노란 · 민트 · 골드 버튼을 깔끔한 단색으로 바꾸고 글자는 진한 단색으로 통일했어요(검은 외곽선 그림자 제거) · 재화가 부족해 비활성인 버튼도 또렷하게 읽혀요' },
-      { icon: '📑', title: '탭바 · ×1~MAX 정리', desc: '6개 탭을 평평한 바 하나로 묶고 선택된 탭만 주황색으로 꽉 채웠어요 · ×1 / ×10 / ×100 / MAX 와 소환 풀 · 장비 부위 탭도 같은 규칙으로 맞췄어요' },
-      { icon: '📊', title: 'EXP 게이지 글자 분리', desc: 'EXP 수치가 반투명 바 위에서 뭉개지지 않도록 진한 배경 칩 위에 또렷하게 올렸어요 · 레벨업이 가능할 때는 주황 바 위 진한 글자로 바뀌어요' },
-      { icon: '✨', title: '외곽선 그림자 정리', desc: '하단 패널의 본문 · 수치 · 설명에 얇게 깔려 있던 검은 아웃라인을 빼고 단색 글자로 정리했어요' },
-      { icon: '🗡️', title: '장비 카드 4열 정리', desc: '등급은 카드 테두리 색으로만 구분하고, 오른쪽 위 +강화 · 왼쪽 위 장착 표시 · 카드 아래 N/5 합성 게이지를 한 줄에 모았어요 · 일괄 합성 · 자동 장착 버튼도 선명하게 유지했어요' },
-      { icon: '⚡', title: '짧은 배경 암전(콘트라스트 플래시)', desc: '별빛 심판 · 태양의 창 · 월식 참격 · 은하 쇄도 · 유성우 · 성운 폭발 같은 주요 스킬이 꽂히는 순간 0.22~0.35초 동안 배경을 살짝 눌러 스킬과 스파크가 칼같이 튀어요 (HUD 는 그대로)' },
-      { icon: '💥', title: '흰 코어 + 직선 파편 스파크', desc: '착탄 순간 흰 코어가 번쩍이고 고채도 충격 링과 사방으로 뻗는 직선 파편 스파크가 터져요 · 연타가 많은 스킬은 자동으로 한 번만 켜져 화면이 묻히지 않아요' },
-      { icon: '🏃', title: '뛰는 질주감', desc: '이동할 때 한 걸음마다 몸이 3~5° 앞으로 쏠리고 살짝 뜨는 바운스가 붙어요 · 발밑에는 작은 먼지와 바람선이 스쳐 지나가요' },
-      { icon: '🏷️', title: '표시 버전 v3.4 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.4 로 맞췄어요 · 확률표 기준일과 시스템 안내는 v3.2.7 기준을 그대로 유지해요' },
+      { icon: '📑', title: '하단 5탭으로 쾌적하게', desc: '하단 탭바에서 던전을 빼고 강화 · 성장 · 스킬 · 장비 · 상점 5개만 남겼어요 · 남는 폭만큼 탭 하나하나가 넓어져 손가락으로 누르기 편해졌어요' },
+      { icon: '🏰', title: '전투 화면 우측 [던전] 버튼', desc: '전투 화면 오른쪽 위 🎁 방치 보상 버튼 아래 우측 슬롯에 무광 다크 + 앰버 포인트의 [던전] 버튼을 두었어요 · 보스 HP 바 · WARNING! 띠 · 버프 칩 · 스킬 도크 · AUTO 버튼과 겹치지 않아요' },
+      { icon: '🔴', title: '남은 입장권 배지', desc: '오늘 남은 무료 입장권이 1장 이상이면 [던전] 버튼에 빨간 숫자 배지가 뜨고, 다 쓰면 배지가 사라져요 · 매일 자정(KST)에 던전마다 2장씩 다시 채워져요' },
+      { icon: '🪟', title: '넓은 무광 다크 던전 모달', desc: '[던전] 버튼을 누르면 차분한 무광 다크 톤(#17161a · #232227)의 넓은 전용 모달이 열려요 · 보스 러시 · 별빛 광산 · 황금 금고 · 별빛 가루 성소 4종을 보상 · 최고 기록 · 남은 입장권과 함께 한눈에 보고 [입장] · [소탕] 할 수 있어요' },
+      { icon: '⏸️', title: '모달을 여는 동안 잠시 멈춤', desc: '다른 팝업과 같은 규칙으로, 던전 모달이 열려 있는 동안에는 전투 · 보스 30초 · 던전 타이머가 멈추고 닫으면 이어서 진행돼요 · 바깥을 누르거나 ✕ · Esc 로 닫을 수 있어요' },
+      { icon: '🛡️', title: '던전 규칙은 그대로', desc: '입장 시 체력 100% 리셋 · 보스 러시 +8초 · 별빛 광산 +6초 · 별빛 다이아 정수 지급 · 성소 포기 시 소모 0 · 매일 자정 2/2 리셋까지 v3.4 와 똑같이 동작해요' },
+      { icon: '🏷️', title: '표시 버전 v3.5 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.5 로 맞췄어요 · 상단 HUD 와 스킬 도크, 확률표 기준은 그대로예요' },
     ],
   };
 
@@ -9850,7 +9897,8 @@
     else if (k === 'equip') { tab = guideEquipTab(); hi = [tab === 'skill' ? '#skAuto' : '#eqAuto']; }
     else if (k === 'up') { tab = 'upgrade'; hi = ['.up-list .up-row[data-key="hp"]', '.up-list .up-row[data-key="crit"]']; }
     else if (k === 'boss') { tab = 'dungeon'; hi = ['#dgnCards .dgn-act.enter']; }
-    if (document.body.dataset.tab !== tab) setTab(tab);
+    if (tab === 'dungeon') { openDungeonModal({ silent: true }); }   // 🏰 v3.5 — 던전은 하단 탭이 아닌 전용 모달로 안내
+    else if (document.body.dataset.tab !== tab) setTab(tab);
     if (k === 'summon' && shopSub !== 'summon') setShopSub('summon');
     const n = guidePulse(hi);
     return { ok: true, step: k, tab: tab, pulse: n };
@@ -12119,6 +12167,7 @@
           tab: document.body.dataset.tab, inDungeon: !!(D && D.on), kind: D ? D.kind : null, running: D ? combat.dungeonState() : null,
           date: dg.date, today: kstTodayStr(), keys: Object.assign({}, dg.keys), best: Object.assign({}, dg.best), stored: lsGet(K.dungeon),
           resultOpen: dgResultOpen, uiPause: uiPause, bodyClass: document.body.className, bodyDungeon: document.body.dataset.dungeon || null,
+          modalOpen: dgnModalOpenNow(), modal: this.modalState(), btn: this.btnState(),   // 🏰 v3.5 — 전용 모달 · 우측 [던전] 버튼
           themeOverride: S.themeOverride == null ? null : S.themeOverride, bodyTheme: document.body.dataset.theme || null,
           hudVisible: !!(elDgh && getComputedStyle(elDgh).display !== 'none'), hudText: elDgh ? elDgh.innerText.replace(/\s+/g, ' ').trim() : '',
           hudAria: elDgh ? elDgh.getAttribute('aria-hidden') : null, hudRect: rcOf(elDgh), fill: elDghFill ? elDghFill.style.width : '',
@@ -12158,6 +12207,28 @@
         };
       },
       list: function () { return JSON.parse(JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best })); },
+      // 🏰 v3.5 — 전용 모달 · 우측 [던전] 버튼 (검증/캡처 훅)
+      openModal: function (opts) { return openDungeonModal(opts); },
+      closeModal: function () { return closeDungeonModal(true); },
+      modalState: function () {
+        const pos = elDgnModal ? elDgnModal.querySelector('.dgnm-pos') : null;
+        return { open: dgnModalOpenNow(), cls: elDgnModal ? elDgnModal.className : null, aria: elDgnModal ? elDgnModal.getAttribute('aria-hidden') : null,
+          display: elDgnModal ? getComputedStyle(elDgnModal).display : null, bodyCls: document.body.className,
+          card: rcOf(elDgnCard), pos: rcOf(pos), sub: elDgnmSub ? elDgnmSub.textContent : '', title: elDgnTitle ? elDgnTitle.textContent : '',
+          titleTag: elDgnTitle ? elDgnTitle.tagName : null, closeRect: rcOf(elDgnmClose),
+          listRect: rcOf(elDgnList), cardsRect: rcOf(elDgnCards), footRect: rcOf(elDgnKeysSum ? elDgnKeysSum.parentNode : null),
+          footText: elDgnKeysSum ? elDgnKeysSum.parentNode.textContent.replace(/\s+/g, ' ').trim() : '',
+          listScroll: elDgnList ? { sh: elDgnList.scrollHeight, ch: elDgnList.clientHeight, sw: elDgnList.scrollWidth, cw: elDgnList.clientWidth } : null,
+          docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: innerWidth, vh: innerHeight };
+      },
+      btnState: function () {
+        const r = elDgnBtn ? elDgnBtn.getBoundingClientRect() : null;
+        const cs = elDgnBtn ? getComputedStyle(elDgnBtn) : null;
+        return { exists: !!elDgnBtn, shown: !!(elDgnBtn && r.width >= 2 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0),
+          rect: rcOf(elDgnBtn), badgeHidden: elDgnBtnBadge ? !!elDgnBtnBadge.hidden : null, badgeText: elDgnBtnBadge ? elDgnBtnBadge.textContent : null,
+          badgeRect: rcOf(elDgnBtnBadge), aria: elDgnBtn ? elDgnBtn.getAttribute('aria-label') : '', has: !!(elDgnBtn && elDgnBtn.classList.contains('has')),
+          keys: dgnFreeKeys(), keysList: Object.assign({}, dg.keys), label: elDgnBtn ? elDgnBtn.innerText.replace(/\s+/g, ' ').trim() : '' };
+      },
       enter: function (kind, opts) { return enterDungeonFromUi(kind, opts); },
       quit: function () { return quitDungeon(); },
       sweep: function (kind) { return sweepDungeon(kind); },
@@ -12173,6 +12244,7 @@
         return { w: innerWidth, h: innerHeight, tabs: tabs, tabsRect: rcOf(document.querySelector('.shop-tabs')), upBulk: rcOf(document.getElementById('upBulk')), shop: rcOf(elShop), head: rcOf(document.querySelector('.shop-head')),
           body: rcOf(elDgnBody), list: rcOf(listEl), cards: rcOf(elDgnCards), fight: rcOf(elDgnFight), hud: rcOf(elDgh), bossHud: rcOf(elBoss), story: rcOf(elStoryBtn), hudTop: rcOf(document.getElementById('hud')),
           skillBar: rcOf(elSkillBar), listScroll: listEl ? { sh: listEl.scrollHeight, ch: listEl.clientHeight } : null,
+          dgnBtn: rcOf(elDgnBtn), dgnCard: rcOf(elDgnCard), modalOpen: dgnModalOpenNow(), tabsCount: tabs.length,
           docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       },
     },
@@ -12467,7 +12539,9 @@
       },
     },
     // ── 레벨/EXP · 성장 SP · 강화 탭 검증/캡처 훅 ──
-    tab: function (mode) { setTab(mode); return document.body.dataset.tab; },
+    tab: function (mode) { setTab(mode); return (mode === 'dungeon') ? (dgnModalOpenNow() ? 'dungeon' : document.body.dataset.tab) : document.body.dataset.tab; },
+    // 🏰 v3.5 — 탭 이동 호환 API: openTab('dungeon') · openTab('upgrade'|'stat'|'skill'|'equip'|'shop')
+    openTab: function (mode) { if (mode === 'dungeon') { openDungeonModal(); return dgnModalOpenNow() ? 'dungeon' : document.body.dataset.tab; } setTab(mode); return document.body.dataset.tab; },
     growth: {
       state: function () {
         const st = combat.stats();

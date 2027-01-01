@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.4</title>
+<title>별빛 용사 키우기 v3.5</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -105,6 +105,13 @@
 <!-- 🎁 방치 보상 배지 (2026-12-30 v2.1) — 자동 팝업 없음 · 수령할 방치 보상이 있을 때만 HUD 오른쪽(STAGE 배지 옆 · 보스 HUD 위)에 작게 표시 · 누르면 기존 #offlineModal 열림 -->
 <button id="offBadge" class="off-badge" type="button" aria-label="방치 보상 도착 · 탭하여 받기" hidden>
   <span class="ob-ico" aria-hidden="true">🎁</span><em class="ob-txt" id="offBadgeTxt">0m</em><i class="ob-dot" aria-hidden="true"></i>
+</button>
+<!-- 🏰✨ v3.5 — 우측 플로팅 [던전] 버튼 (🎁 배지 아래 우측 슬롯 · 무광 다크 + 앰버 포인트 · 남은 무료 입장권 1장 이상이면 빨간 숫자 배지)
+     · 탭 → #dgnModal 넓은 전용 모달 (하단 6탭 → 5탭: 강화 · 성장 · 스킬 · 장비 · 상점) -->
+<button id="dgnBtn" class="dgn-btn" type="button" aria-label="던전 열기 · 오늘 남은 무료 입장권 8장" aria-haspopup="dialog" aria-controls="dgnModal">
+  <span class="dgnb-ico" aria-hidden="true">🏰</span>
+  <span class="dgnb-lb">던전</span>
+  <i class="dgnb-badge" id="dgnBtnBadge" hidden>8</i>
 </button>
 
 <!-- 🧭 v2.5 초보자 가이드 — 신규 세이브 첫 5분 1줄 미션 바 (5단계 완료/✕ 건너뛰기 → 영구 숨김 · v2.onboard)
@@ -260,15 +267,15 @@
     </button>
   </div>
 </section>
-<section id="shop" aria-label="강화 · 성장 · 스킬 · 장비 · 상점 · 던전">
+<section id="shop" aria-label="강화 · 성장 · 스킬 · 장비 · 상점">
   <div class="shop-head">
-    <div class="shop-tabs" role="tablist" aria-label="강화 · 성장 · 스킬 · 장비 · 상점 · 던전">
+    <!-- 🏰 v3.5 — 하단 5탭(강화 · 성장 · 스킬 · 장비 · 상점): 던전은 우측 [던전] 버튼 → 전용 모달로 분리 -->
+    <div class="shop-tabs" role="tablist" aria-label="강화 · 성장 · 스킬 · 장비 · 상점">
       <button class="shop-tab on" id="tabUp" type="button" role="tab" aria-selected="true" aria-controls="upBody">강화</button>
       <button class="shop-tab" id="tabStat" type="button" role="tab" aria-selected="false" aria-controls="spBody">성장<i class="tab-dot" id="spDot" hidden></i></button>
       <button class="shop-tab" id="tabSkill" type="button" role="tab" aria-selected="false" aria-controls="skBody">스킬<i class="tab-dot" id="skillDot" hidden></i></button>
       <button class="shop-tab" id="tabEq" type="button" role="tab" aria-selected="false" aria-controls="eqBody">장비<i class="tab-dot" id="eqDot" hidden></i></button>
       <button class="shop-tab" id="tabShop" type="button" role="tab" aria-selected="false" aria-controls="shopBody">상점<i class="tab-dot" id="shopDot" hidden></i></button>
-      <button class="shop-tab" id="tabDgn" type="button" role="tab" aria-selected="false" aria-controls="dgnBody">던전</button>
     </div>
     <div class="up-bulk" id="upBulk" role="group" aria-label="강화 일괄 구매 단위">
       <button class="bulk-btn" type="button" data-bulk="1" aria-pressed="true">×1</button>
@@ -349,8 +356,8 @@
       <span class="up-buy"><i class="coin"></i><b data-cost>잠김</b></span>
     </button>
   </div>
-    <div class="up-sum" id="statSum">공격 10 · 치명 5%</div>
-    <div class="up-goldmul" id="goldMulHint">골드 ×1.0 · 10스테이지 ×1.2</div>
+    <!-- 🧹 v3.5 — 강화 탭 맨 아래 2줄 요약 바(공격·치확·치피·성운 / 골드·스테이지 배수) 제거: 하단 36~44px 를 먹어 3번째 행(치명타 공격력)이 반 잘리던 문제 해결
+         · 수치는 그대로 성장 탭(스탯)과 전투 HUD 에서 확인 가능 · JS(#statSum·#goldMulHint) 는 if(el) 안전 가드로 null 안전 -->
   </div>
 
   <!-- 성장(SP) 탭 — [스탯 | 전직] 서브탭 (PREVIEW 2026-12-26): 스탯 = LEVEL UP! 마다 +3 SP · 근력(STR) · 치명(CRI) · 행운(LUK) · SP 초기화 / 전직 = 슬레이어 키우기식 10티어 전체 목록 -->
@@ -529,31 +536,50 @@
     </div>
   </div>
 
-  <!-- 🏰 일일 던전 4종 (황금 금고 · 별빛 광산 · 보스 러시 · ✨ 별빛 가루 성소) — 하루 무료 열쇠 2/2 · 매일 자정(KST) 리셋 · 소탕 · 광고 +1회(연동 예정) -->
-  <div class="dgn-body" id="dgnBody" hidden>
-    <div class="dgn-list" id="dgnList">
-      <div class="dgn-cards" id="dgnCards"></div>
-      <div class="dgn-foot"><span id="dgnKeysSum">🗝 오늘의 열쇠 <b>8/8</b></span> · 매일 자정(KST) 2/2 리셋 · 📺 광고 +1회는 연동 예정</div>
-    </div>
-    <div class="dgn-fight" id="dgnFight" hidden>
-      <div class="dgn-f-head">
-        <span class="dgn-f-ico" id="dgnFIco" aria-hidden="true">👑</span>
-        <div class="dgn-f-title-wrap">
-          <b class="dgn-f-title" id="dgnFTitle">황금 금고 진행 중</b>
-          <span class="dgn-f-sub" id="dgnFSub">처치 0마리</span>
-        </div>
-        <span class="dgn-f-keys" id="dgnFKeys">🗝 1/2</span>
-      </div>
-      <div class="dgn-f-earn" id="dgnFEarn"></div>
-      <div class="dgn-f-tip">⚡ 2× · AUTO 를 켜면 더 빠르게! · 시간이 끝나면 보상이 자동 정산됩니다</div>
-    </div>
-  </div>
+  <!-- 🏰 v3.5 — 던전 4종(#dgnBody)은 하단 패널에서 빠져나와 아래 #dgnModal 전용 모달로 이동했다 (하단 5탭화) -->
 
   <div id="eqReveal" class="eq-reveal" role="status" aria-live="polite"></div>
   <div id="skReveal" class="eq-reveal sk-reveal" role="status" aria-live="polite"></div>
 </section>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="icoGem" viewBox="0 0 16 16"><path d="M4.2 2.4h7.6l2.6 3.7L8 14.2 1.6 6.1z" fill="#49c8ff" stroke="#13235c" stroke-width="1.15" stroke-linejoin="round"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="#a6f5ff"/><path d="M5.7 6.1h4.6L8 14.2z" fill="#7ce9ff"/><path d="M4.2 2.4L1.6 6.1h4.1z" fill="#d9fdff"/><path d="M11.8 2.4l2.6 3.7h-4.1z" fill="#c4faff"/><path d="M5.7 6.1L8 14.2 1.6 6.1z" fill="#2f9bea" opacity=".8"/><path d="M10.3 6.1L8 14.2l6.4-8.1z" fill="#2f9bea" opacity=".8"/><path d="M4.2 2.4l1.5 3.7h4.6l1.5-3.7z" fill="none" stroke="#2fb6f2" stroke-width=".7" stroke-linejoin="round"/><path d="M5.7 6.1L8 14.2l2.3-8.1" fill="none" stroke="#d9fdff" stroke-width=".6" stroke-linejoin="round" opacity=".8"/><circle cx="5.4" cy="4.2" r=".75" fill="#fff"/></symbol></defs></svg>
+
+<!-- 🏰✨ v3.5 — 던전 전용 넓은 모달 (우측 [던전] 버튼 · window.__V2.openTab('dungeon') → 여기) · v3.4 무광 다크 톤(#17161a · #232227) + 앰버 단색 버튼
+     · 일시정지 규칙 그대로: id 가 Modal 로 끝나고 .on 이 붙으면 전투·보스·던전 타이머가 자동 정지한다 (기존 모달과 같은 규칙 · 별도 uiPause 없음)
+     · 안의 #dgnBody(던전 4종 카드 · 입장/소탕/광고 · 진행 중 요약)는 v3.4 로직 그대로 — DOM 만 옮겼다 -->
+<div id="dgnModal" role="dialog" aria-modal="true" aria-labelledby="dgnTitle" aria-hidden="true">
+  <div class="dgnm-pos">
+    <div class="dgnm-card" id="dgnCard">
+      <div class="dgnm-head">
+        <span class="dgnm-ico" aria-hidden="true">🏰</span>
+        <div class="dgnm-title-wrap">
+          <h2 class="dgnm-title" id="dgnTitle">던전</h2>
+          <span class="dgnm-sub" id="dgnmSub">보스 러시 · 별빛 광산 · 황금 금고 · 별빛 가루 성소</span>
+        </div>
+        <button class="dgnm-x" id="dgnmClose" type="button" aria-label="던전 닫기"><span aria-hidden="true">✕</span></button>
+      </div>
+      <!-- 🏰 일일 던전 4종 (황금 금고 · 별빛 광산 · 보스 러시 · ✨ 별빛 가루 성소) — 하루 무료 열쇠 2/2 · 매일 자정(KST) 리셋 · 소탕 · 광고 +1회(연동 예정) -->
+      <div class="dgn-body" id="dgnBody">
+        <div class="dgn-list" id="dgnList">
+          <div class="dgn-cards" id="dgnCards"></div>
+          <div class="dgn-foot"><span id="dgnKeysSum">🗝 오늘의 열쇠 <b>8/8</b></span> · 매일 자정(KST) 2/2 리셋 · 📺 광고 +1회는 연동 예정</div>
+        </div>
+        <div class="dgn-fight" id="dgnFight" hidden>
+          <div class="dgn-f-head">
+            <span class="dgn-f-ico" id="dgnFIco" aria-hidden="true">👑</span>
+            <div class="dgn-f-title-wrap">
+              <b class="dgn-f-title" id="dgnFTitle">황금 금고 진행 중</b>
+              <span class="dgn-f-sub" id="dgnFSub">처치 0마리</span>
+            </div>
+            <span class="dgn-f-keys" id="dgnFKeys">🗝 1/2</span>
+          </div>
+          <div class="dgn-f-earn" id="dgnFEarn"></div>
+          <div class="dgn-f-tip">⚡ 2× · AUTO 를 켜면 더 빠르게! · 시간이 끝나면 보상이 자동 정산됩니다</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- 상점 토스트 · IAP 안내 모달 (결제·지급 없음) -->
 <div id="shopToast" role="status" aria-live="polite" aria-hidden="true"></div>
@@ -933,7 +959,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.4</span>
+          <span class="set-sub">별빛 용사 키우기 v3.5</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1039,7 +1065,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.4</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.5</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1091,13 +1117,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">🎨 v3.4 무광 다크 UI · 임팩트 리뉴얼</h2>
+          <h2 class="um-title" id="pkTitle">🏰 v3.5 던전 우측 버튼 · 전용 모달</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.4 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.5 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
@@ -1116,11 +1142,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v3.4 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.5 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.5 — 던전 우측 버튼 · 전용 모달 분리 · 하단 5탭화 공지 (2027-01-01) -->
+        <div class="nt-item" data-nid="patch_v35_20270101">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.5 던전 우측 버튼 · 전용 모달 분리, 하단 5탭화 안내</b><span class="nt-d">던전(보스 러시 · 별빛 광산 · 황금 금고 · 별빛 가루 성소)을 전투 화면 우측의 [던전] 버튼으로 열고, 넓은 전용 모달에서 고르도록 바꿨어요. 하단 탭바는 강화 · 성장 · 스킬 · 장비 · 상점 5개로 줄여 탭 하나하나가 더 넓고 누르기 편해졌어요. [던전] 버튼에는 오늘 남은 무료 입장권 숫자가 빨간 배지로 표시되고, 입장권을 다 쓰면 배지가 사라져요. 모달을 여는 동안에는 전투와 보스 · 던전 타이머가 잠시 멈추고, 닫으면 바로 이어서 진행돼요. 던전 입장 시 체력 100% 리셋 · 보스 러시 +8초 · 별빛 광산 +6초 · 별빛 다이아 정수 지급 · 매일 자정(KST) 2/2 리셋은 그대로예요. 상단 HUD와 스킬 도크는 v3.4 모습을 유지했어요.</span></div>
+        </div>
         <!-- 🆕 v3.4 — 무광 다크 하단 패널 · 슬레이어식 임팩트 · 질주감 공지 (2027-01-01) -->
         <div class="nt-item" data-nid="patch_v34_20270101">
           <span class="nt-tag new">업데이트</span>
@@ -1153,7 +1184,7 @@
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v3.4 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.5 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>
