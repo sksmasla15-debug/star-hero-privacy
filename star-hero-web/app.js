@@ -1364,7 +1364,8 @@
 
   // ───────── 레이아웃 ─────────
   function applyResize() {
-    const w = Math.max(280, window.innerWidth);
+    // 🖥️ v3.3 — 넓은 화면(≥560px): style.css PC 컨테이너와 같은 480px 가운데 컬럼으로 레이아웃 고정 (좌우 늘어남 0)
+    const w = Math.max(280, window.innerWidth >= 560 ? 480 : window.innerWidth);
     const h = Math.max(420, window.innerHeight);
     const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));   // ⚡ v3.2.6 DPR 상한 3 → 2 (120Hz·3x OLED 발열/메모리 절감 · 1 미만은 1)
     renderer.resize(w, h, dpr);
@@ -1588,12 +1589,13 @@
     const spSum = (S.st.str | 0) + (S.st.crit | 0) + (S.st.gold | 0);
     // 🆕 v2.5 — 승급(전직) 도전 가능 여부는 S.stage·S.promoTier 로 바뀌는데 이전 서명엔 빠져 있었다
     //   → STAGE 15 도달 시 점이 안 켜지고(누락), 승급 성공 후에도 점이 남는(유령) 문제 수정
+    // promo-open: 도전은 스테이지 무관 상시 가능. 점은 '권장 CP 도달 = 지금 도전 추천'일 때만 켠다 (상시 점등 방지).
     const spPromoNow = promoReady();
     const spSig = [S.sp, S.st.str, S.st.crit, S.st.gold, spPromoNow ? 1 : 0].join('|');
     if (hudCache.sp !== spSig) {
       hudCache.sp = spSig;
       if (elSpNum) elSpNum.textContent = String(S.sp);
-      if (elSpDot) elSpDot.hidden = !(S.sp > 0 || spPromoNow);   // SP 또는 승급 도전 가능 표시
+      if (elSpDot) elSpDot.hidden = !(S.sp > 0 || spPromoNow);   // SP 또는 승급 권장 CP 도달 표시
       if (elSpReset) elSpReset.classList.toggle('has', spSum > 0);
     }
     for (const row of spRows) {
@@ -1727,7 +1729,7 @@
     }
     refreshMissionBadge();   // 📋 받을 보상 개수 배지 (변경 번호가 바뀔 때만 목록 계산)
     refreshDungeonHud();     // 🏰 던전 진행 중이면 남은 시간 게이지·진행 상황 (변경 시에만 DOM 갱신)
-    refreshPromotion();      // 👑 성장 탭 승급 카드 (현재 티어 배지 · 다음 티어/해금 · [승급 도전]) — 변경 시에만 DOM
+    refreshPromotion();      // 👑 성장 탭 승급 카드 (현재 티어 배지 · 다음 티어/권장 CP · [승급 도전]) — 변경 시에만 DOM
     refreshPromotionHud();   // 👑 승급 시험 진행 중이면 상단 바 · 진행 패널 (변경 시에만 DOM)
     refreshMiniProfile();    // 👑 왼쪽 상단 미니 프로필 (Lv · 승급 티어 · 닉네임 · 초상화 — 변경 시에만 DOM)
     refreshAdScrollHud();    // 📜 광고 버프 스크롤 진입 버튼 배지·3색 도트 · 팝업 카운트다운 (1초 단위 갱신)
@@ -1836,7 +1838,7 @@
       const w = el.offsetWidth || el.getBoundingClientRect().width;
       const h = el.offsetHeight || el.getBoundingClientRect().height || 24;   // 변형(scale) 애니메이션과 무관한 실제 박스 크기
       // 가로 위치: left 50% · translateX(-50%) 가 기본 — 화면 가로 중앙 기준 박스
-      const cx = window.innerWidth / 2;
+      const cx = (window.innerWidth >= 560 ? 480 : window.innerWidth) / 2;   // v3.3 PC 컬럼 기준
       const L = cx - w / 2, R = cx + w / 2;
       let y = baseY;
       for (let pass = 0; pass < 8; pass++) {
@@ -2017,7 +2019,7 @@
     if (!it) return '';
     const D = S10;
     if (it.role === 'active' || it.role === 'special') {
-      if (it.family === 'time_distortion') return '쿨 -' + D.pctText(D.pct(id, lv)) + '%';
+      if (it.family === 'time_distortion') return '쿨 -' + D.pctText(Math.min(60, D.pct(id, lv))) + '%';
       if (it.family === 'galaxy_rush') return it.hits + '연타 ×' + D.totalMult(id, lv).toFixed(2);
       if (it.family === 'sun_spear') return '관통 ×' + D.totalMult(id, lv).toFixed(2) + ' · 화상';
       if (it.family === 'eclipse_slash') return '×' + D.totalMult(id, lv).toFixed(2) + ' · 받피증 +' + D.pctText(D.pct(id, lv)) + '%';
@@ -2370,19 +2372,21 @@
     const m = it.mult * skdLvMul(lv);
     const isGal = it.family === 'galaxy_rush';
     const fin = isGal ? (it.finalMul || 2) : 0;
+    const isCore = (it.family === 'meteor' || it.family === 'crescent' || it.family === 'judgement' || it.family === 'explosion');
+    const waveSum = isCore && S10.waveFalloffSum ? S10.waveFalloffSum(it.hits) : it.hits;   // 코어 4종 파동 감쇠 반영
     return {
       isGal: isGal, fin: fin,
       per: m * 100,
       finPer: isGal ? m * fin * 100 : 0,
-      total: isGal ? m * ((it.hits - 1) + fin) * 100 : m * it.hits * 100,
+      total: isGal ? m * ((it.hits - 1) + fin) * 100 : m * waveSum * 100,
     };
   }
-  // 장착 중인 시간 왜곡의 실제 쿨타임 감소 % (없으면 0) — combat.js castSkill: min(0.95, D.pct(id, lv)/100)
+  // 장착 중인 시간 왜곡의 실제 쿨타임 감소 % (없으면 0) — combat.js castSkill: min(0.60, D.pct(id, lv)/100)
   function skdTimeDistortPct() {
     if (!S10) return 0;
     for (let i = 0; i < S.skills.slots.length; i++) {
       const sid = S.skills.slots[i]; const it = sid ? S10.byId(sid) : null;
-      if (it && it.family === 'time_distortion') return Math.min(95, S10.pct(sid, S.skills.lv[sid] || 1));
+      if (it && it.family === 'time_distortion') return Math.min(60, S10.pct(sid, S.skills.lv[sid] || 1));
     }
     return 0;
   }
@@ -2438,7 +2442,9 @@
       tiles.push({ lb: '타격 대상', val: D.targetText(it), sub: (d.isGal ? it.hits + '연타' : it.hits + '파동') + ' · ' + (it.targetNote || ''), cls: 'tgt' });
       tiles.push({ lb: '쿨타임', val: it.cd.toFixed(1) + 's', sub: td > 0 ? ('시간 왜곡 -' + D.pctText(td) + '% 적용 중') : '시간 왜곡으로 단축 가능', cls: '' });
       if (d.isGal) formula = '타당 ' + skdPct(d.per) + ' × ' + (it.hits - 1) + '타 + 막타 ' + skdPct(d.finPer) + ' (×' + d.fin.toFixed(1) + ') = 총 ' + skdPct(d.total);
-      else formula = '타당 ' + skdPct(d.per) + ' × ' + it.hits + '타 = 총 ' + skdPct(d.total) + ' (한 대상 최대)';
+      else formula = it.hits > 1
+        ? '타당 ' + skdPct(d.per) + ' × ' + it.hits + '파동 (감쇠 100/60/40/30/25%) = 총 ' + skdPct(d.total) + ' (한 대상 최대)'
+        : '타당 ' + skdPct(d.per) + ' = 총 ' + skdPct(d.total) + ' (한 대상 최대)';
       foot = '※ 치명타 · 성운의 일격 · 공격력 버프는 이 데미지에 곱해져요';
       if (it.family === 'sun_spear') {
         const tickPct = it.burnMult * skdLvMul(lv) * 100, ticks = Math.round(it.burnDur / it.burnTick);
@@ -2474,13 +2480,13 @@
       }
     } else if (role === 'buff' && it.stat === 'SHIELD') {   // ⑭ 불굴의 보호막 — 최대 HP 비례 보호막 + 받는 피해 감소
       const p = D.pct(id, lv), pn = lv < D.LV_MAX ? D.pct(id, lv + 1) : 0, pmax = D.pct(id, D.LV_MAX);
-      const drv = +(it.dr * skdLvMul(lv)).toFixed(1), drn = lv < D.LV_MAX ? +(it.dr * skdLvMul(lv + 1)).toFixed(1) : 0, drmax = +(it.dr * skdLvMul(D.LV_MAX)).toFixed(1);
+      const drv = Math.min(50, +(it.dr * D.pctMul(lv)).toFixed(1)), drn = lv < D.LV_MAX ? Math.min(50, +(it.dr * D.pctMul(lv + 1)).toFixed(1)) : 0, drmax = Math.min(50, +(it.dr * D.pctMul(D.LV_MAX)).toFixed(1));
       const up2 = it.cycle > 0 ? Math.round((it.dur / it.cycle) * 1000) / 10 : 0;
       tiles.push({ lb: '보호막 (최대 HP)', val: D.pctText(p) + '%', sub: it.cycle + 's마다 ' + it.dur + 's 지급', cls: 'hot' });
-      tiles.push({ lb: '받는 피해 감소', val: '−' + D.pctText(drv) + '%', sub: '받는 피해 ×' + (1 - Math.min(0.8, drv / 100)).toFixed(2), cls: 'cool' });
+      tiles.push({ lb: '받는 피해 감소', val: '−' + D.pctText(drv) + '%', sub: '받는 피해 ×' + (1 - Math.min(0.5, drv / 100)).toFixed(2), cls: 'cool' });
       tiles.push({ lb: '지속 시간', val: it.dur.toFixed(1) + 's', sub: '보호막을 다 써도 해제', cls: '' });
       tiles.push({ lb: '가동률 · Lv.' + D.LV_MAX, val: skdNumStr(up2) + '%', sub: '보호막 ' + D.pctText(pmax) + '% · 피해 −' + D.pctText(drmax) + '%', cls: 'tgt txt' });
-      formula = '최대 HP × ' + D.pctText(p) + '% 보호막 · 받는 피해 ×' + (1 - Math.min(0.8, drv / 100)).toFixed(2) + ' · ' + it.cycle + 's마다 ' + it.dur + 's 자동 발동';
+      formula = '최대 HP × ' + D.pctText(p) + '% 보호막 · 받는 피해 ×' + (1 - Math.min(0.5, drv / 100)).toFixed(2) + ' · ' + it.cycle + 's마다 ' + it.dur + 's 자동 발동';
       foot = '※ 보호막이 피해를 먼저 흡수하고, 다 닳으면 그 즉시 깨져요 (해제 순간 분홍 섬광)';
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '보호막 ' + D.pctText(p) + '% → ' + D.pctText(pn) + '% · 받는 피해 −' + D.pctText(drv) + '% → −' + D.pctText(drn) + '%'; }
       else {
@@ -2511,8 +2517,8 @@
       const icd = it.leechIcd || 0.75;
       tiles.push({ lb: '회복량 (최대 HP)', val: D.pctText(p) + '%', sub: '타격 1회마다 최대 HP ×' + D.pctText(p) + '%', cls: 'hot' });
       tiles.push({ lb: '발동 간격', val: icd.toFixed(2) + 's', sub: '평타·스킬 가리지 않고 적중 시', cls: '' });
-      tiles.push({ lb: '초당 최대 회복', val: '~' + D.pctText(Math.round((p / icd) * 10) / 10) + '%/s', sub: '끊임없이 칠 때 기준', cls: 'cool' });
-      tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: D.pctText(pmax) + '%', sub: '중복 1장마다 +8%', cls: 'tgt txt' });
+      tiles.push({ lb: '초당 최대 회복', val: '~' + D.pctText(Math.min(1.5, Math.round((p / icd) * 10) / 10)) + '%/s', sub: '끊임없이 칠 때 기준 · 상한 1.5%/s', cls: 'cool' });
+      tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: D.pctText(pmax) + '%', sub: '레벨마다 +7%', cls: 'tgt txt' });
       formula = '최대 HP × ' + D.pctText(p) + '% 회복 · ' + icd.toFixed(2) + 's 간격 · 상시 적용';
       foot = '※ HP 가 가득 차도 발동은 되지만 회복 숫자는 잃은 체력만큼만 떠요';
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '회복량 ' + D.pctText(p) + '% → ' + D.pctText(pn) + '%'; }
@@ -2528,7 +2534,7 @@
         tiles.push({ lb: '치명타 공격력', val: '+' + D.pctText(p) + '%', sub: '치명타 피해에 곱연산', cls: 'hot' });
         tiles.push({ lb: '치명타 배율', val: '×' + cm.toFixed(2), sub: '현재 치명타 공격력 ×' + cm.toFixed(2), cls: 'cool' });
         tiles.push({ lb: '적용 대상', val: it.targetLabel || '자기 자신 (패시브)', sub: '상시 · 장착 중 항상', cls: 'tgt txt' });
-        tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '중복 1장마다 +8%', cls: '' });
+        tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '레벨마다 +7%', cls: '' });
         formula = '치명타 공격력 ×' + cm.toFixed(2) + ' (치명타 피해에 곱연산)';
         foot = '※ 치명타 확률을 올려 둘수록 이 효과가 더 자주 터져요';
         if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '치명타 공격력 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '% (×' + (1 + pn / 100).toFixed(2) + ')'; }
@@ -2542,7 +2548,7 @@
         tiles.push({ lb: '골드 획득', val: '+' + D.pctText(p) + '%', sub: '처치 골드 ×' + gm.toFixed(2), cls: 'hot' });
         tiles.push({ lb: '경험치 획득', val: '+' + D.pctText(p) + '%', sub: '처치 경험치 ×' + gm.toFixed(2), cls: 'hot' });
         tiles.push({ lb: '적용 대상', val: it.targetLabel || '자기 자신 (패시브)', sub: '상시 · 장착 중 항상', cls: 'cool tgt txt' });
-        tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '중복 1장마다 +8%', cls: '' });
+        tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '레벨마다 +7%', cls: '' });
         formula = '처치 골드 ×' + gm.toFixed(2) + ' · 처치 경험치 ×' + gm.toFixed(2);
         foot = '※ 행운(LUK)의 골드 보너스와도 곱해서 붙어요';
         if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '골드·경험치 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
@@ -2558,7 +2564,7 @@
       tiles.push({ lb: '받는 피해 증가', val: '+' + D.pctText(p) + '%', sub: '방어력↓ · ' + wd + '초 지속', cls: 'hot' });
       tiles.push({ lb: '쿨타임', val: it.cd.toFixed(1) + 's', sub: '가동률 ' + skdNumStr(Math.round((wd / it.cd) * 1000) / 10) + '% · ' + wd + 's/' + it.cd + 's', cls: '' });
       tiles.push({ lb: '타격 대상', val: it.targetLabel || '적 전체', sub: it.targetNote || '방어력↓ · 받는 피해 증가', cls: 'cool tgt txt' });
-      tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '중복 1장마다 +8%', cls: '' });
+      tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: '+' + D.pctText(pmax) + '%', sub: '레벨마다 +7%', cls: '' });
       formula = '화면 위 적 전체 ' + wd + '초 · 받는 피해 ×' + (1 + p / 100).toFixed(2) + ' · 데미지 없음';
       foot = '※ 다음 스킬·평타에 곱해져요 — 80스테이지 이상 보스·성소 레이드에서 크게 체감돼요';
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '받는 피해 +' + D.pctText(p) + '% → +' + D.pctText(pn) + '%'; }
@@ -2568,20 +2574,20 @@
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 최고 등급이에요'; nextMax = true; }
       }
     } else {   // special — 시간 왜곡 (데미지 없음 · 다른 장착 스킬 쿨타임 즉시 감소)
-      const raw = D.pct(id, lv), p = Math.min(95, raw);
-      const rawN = lv < D.LV_MAX ? D.pct(id, lv + 1) : 0, pn = Math.min(95, rawN);
-      const pmax = Math.min(95, D.pct(id, D.LV_MAX));
+      const raw = D.pct(id, lv), p = Math.min(60, raw);
+      const rawN = lv < D.LV_MAX ? D.pct(id, lv + 1) : 0, pn = Math.min(60, rawN);
+      const pmax = Math.min(60, D.pct(id, D.LV_MAX));
       tiles.push({ lb: '쿨타임 감소', val: '-' + D.pctText(p) + '%', sub: '남은 쿨타임 즉시 감소', cls: 'hot' });
       tiles.push({ lb: '쿨타임', val: it.cd.toFixed(1) + 's', sub: '시간 왜곡 자체 쿨', cls: '' });
       tiles.push({ lb: '타격 대상', val: it.targetLabel || '타격 없음', sub: it.targetNote || '다른 장착 스킬 쿨타임 감소', cls: 'cool tgt txt' });
-      tiles.push({ lb: '최대 감소', val: '-' + D.pctText(pmax) + '%', sub: 'Lv.' + D.LV_MAX + ' 기준 · 상한 95%', cls: '' });
+      tiles.push({ lb: '최대 감소', val: '-' + D.pctText(pmax) + '%', sub: 'Lv.' + D.LV_MAX + ' 기준 · 상한 60%', cls: '' });
       formula = '남은 쿨타임 ×' + (1 - p / 100).toFixed(2) + ' (−' + D.pctText(p) + '%) 즉시 감소 · 데미지 없음';
       formulaCls = 'cool';
       foot = '※ ' + it.cd + '초마다 한 번, 액티브가 많을수록 스킬이 빨리 돌아와요';
       if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(pn) + '%'; }
       else {
         const nid = D.nextId(id);
-        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(Math.min(95, D.pct(nid, 1))) + '%'; }
+        if (nid) { const nit = D.byId(nid); nextCap = '상위 등급(합성·각성) · ' + it.gradeName + ' → ' + nit.gradeName + ' (Lv.1)'; nextVal = '쿨타임 감소 -' + D.pctText(p) + '% → -' + D.pctText(Math.min(60, D.pct(nid, 1))) + '%'; }
         else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · 성좌 최고 등급이에요'; nextMax = true; }
       }
     }
@@ -3397,7 +3403,7 @@
   function fireGcBurst(g, opts) {
     g = g | 0; const fx = GACHA_FX[g]; if (!elGcBurst || !fx) return false;
     opts = opts || {};
-    const vw = window.innerWidth || 390, vh = window.innerHeight || 844;
+    const vw = (window.innerWidth >= 560 ? 480 : window.innerWidth) || 390, vh = window.innerHeight || 844;   // v3.3 PC 컬럼 기준
     let x = Math.round(vw / 2), yBase = Math.round(vh * 0.62);
     const r = opts.rect;
     if (r) { x = Math.round(r.left + r.width / 2); yBase = Math.round(r.bottom - Math.min(10, r.height * 0.12)); }
@@ -3603,6 +3609,7 @@
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
     h += '<div class="so-meta">기준일: 2027-01-01 (v3.2.7) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-note so-unified">📢 ' + oddsNoticeText(pool) + '</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
       const r = T[lv - 1], on = lv === st.lv;
@@ -5260,10 +5267,11 @@
   //   · 감사 실측: STAGE 10 보스(HP 358,400) 첫 클리어 CP 3,577~6,117 (15회 시뮬 · 중앙 4,874) 인데 1.15 공식은 13,739 로 2.6~2.9배 과대
   //   · 0.45 → STAGE 10 5,376 (실제 클리어 상위권) · STAGE 50 159,756 · STAGE 140 62,687,614 · STAGE 260 2.05e12
   //   · 실세이브(STAGE 139 CP 582.6M)가 STAGE 140 보스를 5.25초에 잡은 실측(DPS/CP ≈ 3.3)과도 맞아떨어짐 — 30초 필요 CP ≈ 42.7M
-  const BOSS_REC_CP_K = 0.45;
+  //  · v3.3 — 계수의 단일 진원은 combat.js REC_CP_K (권장 CP 산식 통일 · 같은 값 0.45)
+  const BOSS_REC_CP_K = (window.V2Combat && window.V2Combat.REC_CP_K) || 0.45;
   function bossRecommendedCp(bossMaxHp) {
-    // 30초 제한 안에 잡기 위한 권장 CP (보스 최대 HP 기준 추정 · 스킬 계수 반영)
-    return Math.round((bossMaxHp || 0) / 30 * BOSS_REC_CP_K);
+    // v3.3 web-fix: 권장 CP 산식을 combat.recommendedCp 하나로 통일 (보스 HP ÷ 30초 × 0.45 — v3.2.7 보정 계수 유지)
+    return window.V2Combat.recommendedCp(bossMaxHp || 0, 30);
   }
   function showBossHint(html) {
     let el = document.getElementById('bossFailHint');
@@ -5294,6 +5302,8 @@
       const left = leftPct == null ? 1 : leftPct / 100;
       const myCp = heroCpNow();
       const recCp = bossRecommendedCp((e && e.bossMaxHp) || 0);
+      const etaSec = window.V2Combat.expectedClearSec((e && e.bossMaxHp) || 0, combat.stats());
+      const cpPct = recCp > 0 ? Math.round(myCp / recCp * 100) : 100;
       const cpOk = myCp >= recCp;
       // 바로 할 다음 행동 — 남은 HP · 내 CP 와 권장 CP 관계로 분기
       let next;
@@ -5306,7 +5316,8 @@
         '<div class="bfh-head"><b class="bfh-t">⏱ 보스 시간 초과!</b><span class="bfh-sub">STAGE ' + bossStage + (bname ? ' · ' + bname : '') + (farmStage ? ' → STAGE ' + farmStage + ' 복귀' : '') + '</span></div>' +
         '<div class="bfh-cps">' +
           '<span class="bfh-cp rec">권장 CP <b>' + fmtBig(recCp) + '</b></span>' +
-          '<span class="bfh-cp mine' + (cpOk ? ' ok' : ' low') + '">내 CP <b>' + fmtBig(myCp) + '</b></span>' +
+          '<span class="bfh-cp mine' + (cpOk ? ' ok' : ' low') + '">내 CP <b>' + fmtBig(myCp) + '</b> (권장의 ' + cpPct + '%)</span>' +
+          '<span class="bfh-lp">예상 처치 <b>' + (etaSec >= 99 ? '99초+' : etaSec.toFixed(0) + '초') + '</b> / 제한 30초</span>' +
           (lpTxt ? '<span class="bfh-lp">' + lpTxt + '</span>' : '') +
         '</div>' +
         '<div class="bfh-next"><i aria-hidden="true">👉</i> 다음 행동: ' + next + '</div>';
@@ -7229,10 +7240,12 @@
 
 
   // ══════════════ 👑✨ 승급(전직) 10티어 (PREVIEW 2026-12-25) ══════════════
-  //  · 성장 탭 맨 위 승급 카드: 현재 티어 배지 + 영구 ATK·HP 배수 + 다음 티어/해금 스테이지 + [승급 도전]
+  //  · 성장 탭 맨 위 승급 카드: 현재 티어 배지 + 영구 ATK·HP 배수 + 다음 티어/권장 CP + [승급 도전]
   //  · [승급 도전] → 30초 승급 시험 보스 1:1 (던전 상단 바 #dungeonHud · 보스 HP 바 #bossHud · 결과 팝업 재사용)
   //  · 실패/포기 소모 0 · 성공 시에만 v2.promoTier 상승 + 💎 1회 지급 + 영구 배수 즉시 적용 (combat.curStats)
-  //  · 7번째 탭 없음 — 성장 탭 점 배지(승급 도전 가능)로 발견성 보강
+  //  · promo-open: 스테이지 해금 조건 제거 — 다음 티어는 언제든 도전 가능. 권장 CP·내 CP 대비 %를 보여주고
+  //      권장 미만이면 경고 문구만 띄운다 (도전 자체는 막지 않음 · 초반 진행 속도는 보스 난이도가 자연 조절).
+  //  · 7번째 탭 없음 — 성장 탭 점 배지(권장 CP 도달 시)로 발견성 보강
   const PR = (window.V2Combat && window.V2Combat.PROMO) || { dur: 30, tiers: [{ name: '별먼지', mul: 1, stage: 0, gems: 0, hpMul: 0 }] };
   let promoHudSig = '';
   let promoFightSig = '';
@@ -7243,16 +7256,31 @@
 
   function promoTierAt(i) { return PR.tiers[Math.max(0, Math.min(PR.tiers.length - 1, i | 0))]; }
   function promoFmtMul(m) { const n = Number(m); return '×' + (n < 10 ? n.toFixed(1) : String(Math.round(n * 100) / 100)); }
+  // promo-open: 티어별 권장 CP — combat.promoRecommendedCp(시험 보스 HP ÷ 30초 × REC_CP_K 0.45) 재사용. 표시·경고 전용.
+  function promoRecCp(tier) {
+    try {
+      const C = window.V2Combat;
+      if (C.promoRecommendedCp) return C.promoRecommendedCp(tier);
+      return C.recommendedCp(C.promoBossHp(tier), PR.dur || 30);
+    } catch (e) { return 0; }
+  }
   function promoNextInfo() {
     const cur = S.promoTier | 0;
     if (cur >= PR.tiers.length - 1) return null;
     const nx = PR.tiers[cur + 1];
-    return { tier: cur + 1, name: nx.name, mul: nx.mul, stage: nx.stage, gems: nx.gems, unlocked: S.stage >= nx.stage };
+    const recCp = promoRecCp(cur + 1);
+    const myCp = heroCpNow();   // 함수 선언 호이스팅 — 아래쪽 정의와 같은 식 (combat.cpFromStats)
+    return { tier: cur + 1, name: nx.name, mul: nx.mul, stage: nx.stage, gems: nx.gems,
+      canChallenge: true,   // promo-open: 스테이지와 무관하게 항상 도전 가능 (순서만 유지)
+      recCp: recCp, myCp: myCp,
+      cpPct: recCp > 0 ? Math.round(myCp / recCp * 100) : 100,
+      cpOk: recCp <= 0 || myCp >= recCp };
   }
+  // 성장 탭 점 배지용 — 도전은 상시 가능하므로 '권장 CP 도달 = 지금 도전 추천'일 때만 true
   function promoReady() {
     if ((S.dungeon && S.dungeon.on) || (S.promo && S.promo.on) || promoResultOpen) return false;
     const nx = promoNextInfo();
-    return !!(nx && nx.unlocked);
+    return !!(nx && nx.cpOk);
   }
   function savePromotionTier() { try { localStorage.setItem(K.promoTier, String(S.promoTier | 0)); } catch (e) { /* noop */ } }
 
@@ -7260,7 +7288,7 @@
     if (!elPromoCard) return;
     const cur = promoTierAt(S.promoTier), nx = promoNextInfo();
     const inP = !!(S.promo && S.promo.on);
-    const sig = [S.promoTier, S.stage, inP ? 1 : 0, nx ? (nx.unlocked ? 1 : 0) : 2].join('|');
+    const sig = [S.promoTier, inP ? 1 : 0, nx ? (nx.cpPct + '|' + fmtBig(nx.myCp) + '|' + (nx.cpOk ? 1 : 0)) : 2].join('|');
     if (!force && promoCardSig === sig) return;
     promoCardSig = sig;
     if (elPromoTierName) elPromoTierName.textContent = cur.name;
@@ -7273,19 +7301,20 @@
       if (elPromoReward) elPromoReward.textContent = '';
       if (elPromoGo) { elPromoGo.textContent = 'MAX'; elPromoGo.classList.add('off'); elPromoGo.setAttribute('aria-disabled', 'true'); elPromoGo.setAttribute('aria-label', '최고 승급 티어 달성'); }
     } else {
-      elPromoCard.dataset.state = nx.unlocked ? 'ready' : 'locked';
+      elPromoCard.dataset.state = nx.cpOk ? 'ready' : 'open';   // open = 권장 미만이지만 도전 가능
       if (elPromoNext) {
         const nxtEm = '<img id="promoNextEmblem" class="pr-emblem next" alt="" aria-hidden="true" draggable="false">';
-        elPromoNext.innerHTML = nx.unlocked
-          ? nxtEm + '다음 <b>' + nx.name + '</b> ' + promoFmtMul(nx.mul) + ' · STAGE ' + nx.stage + ' ✓'
-          : nxtEm + '🔒 다음 <b>' + nx.name + '</b> ' + promoFmtMul(nx.mul) + ' · STAGE ' + nx.stage + ' 해금 (' + Math.min(S.stage, nx.stage) + '/' + nx.stage + ')';
+        elPromoNext.innerHTML = nxtEm + '다음 <b>' + nx.name + '</b> ' + promoFmtMul(nx.mul) +
+          ' · 권장 CP ' + fmtBig(nx.recCp) + ' · 내 CP ' + fmtBig(nx.myCp) + ' (' + nx.cpPct + '%)' +
+          (nx.cpOk ? ' ✓' : ' ⚠️ 권장 미만');
       }
       if (elPromoReward) elPromoReward.textContent = '+' + fmtNum(nx.gems) + '💎';
       if (elPromoGo) {
-        elPromoGo.textContent = nx.unlocked ? '⚔️ 승급 도전' : '🔒 잠김';
-        elPromoGo.classList.toggle('off', !nx.unlocked);
-        elPromoGo.setAttribute('aria-disabled', nx.unlocked ? 'false' : 'true');
-        elPromoGo.setAttribute('aria-label', nx.unlocked ? ('승급 도전 · ' + nx.name + ' ' + promoFmtMul(nx.mul) + ' · 제한 30초') : ('승급 도전 잠김 · STAGE ' + nx.stage + ' 해금 필요 · 현재 STAGE ' + S.stage));
+        elPromoGo.textContent = '⚔️ 승급 도전';
+        elPromoGo.classList.remove('off');
+        elPromoGo.classList.toggle('warn', !nx.cpOk);
+        elPromoGo.setAttribute('aria-disabled', 'false');
+        elPromoGo.setAttribute('aria-label', '승급 도전 · ' + nx.name + ' ' + promoFmtMul(nx.mul) + ' · 제한 30초 · 권장 CP ' + fmtBig(nx.recCp) + ' · 내 CP ' + fmtBig(nx.myCp) + ' (권장의 ' + nx.cpPct + '%)' + (nx.cpOk ? '' : ' · 권장 미만이지만 도전 가능, 실패해도 소모 없음'));
       }
     }
     refreshTierEmblems();   // 🏅 승급 10티어 엠블럼 — #promoCard 현재 티어 · 다음 티어 (AI 문장 64×64 인라인)
@@ -7295,7 +7324,8 @@
 
   // ══════════════════════════════════════════════════════════════════════════════
   //  👑 전직 전용 보기 (PREVIEW 2026-12-26 · 슬레이어 키우기식 10티어 목록) — 성장 탭 [스탯 | 전직] 서브탭
-  //   · 10티어 전체를 2열×5줄 그리드로 한눈에: 엠블럼 + 번호 + 이름 + 배수 + 해금 STAGE + 완료/현재/잠김 + [승급 도전]
+  //   · 10티어 전체를 2열×5줄 그리드로 한눈에: 엠블럼 + 번호 + 이름 + 배수 + 권장 CP + 완료/현재/도전 가능/순서 대기 + [승급 도전]
+  //   · promo-open: 다음 티어는 스테이지 무관 도전 가능. 그 뒤 티어는 순서(이전 승급 먼저)만 대기한다.
   //   · 전투·수치·저장키 변경 0 — 기존 enterPromotionFromUi(tier) 를 그대로 호출한다 (열쇠·재화 소모 0)
   // ══════════════════════════════════════════════════════════════════════════════
   let spSub = 'stat';
@@ -7316,15 +7346,15 @@
     const cur = S.promoTier | 0;
     if (i < cur) return 'done';
     if (i === cur) return 'cur';
-    if (i === cur + 1) return (S.stage >= PR.tiers[i].stage) ? 'next-can' : 'next-lock';
-    return 'locked';
+    if (i === cur + 1) return 'next-can';   // promo-open: 스테이지 조건 없음
+    return 'locked';   // 순서 대기 (이전 티어 승급 먼저) — 스테이지 잠금이 아님
   }
   // 🆕 PREVIEW 2026-12-27 — 1열 대형 보석 리스트: 열 때 현재·다음 티어가 바로 보이게 내부 스크롤을 맞춘다 (열쇠·재화 0 · 표시만)
   function promoScrollToFocus() {
     const list = elPromoTierList;
     if (!list) return;
     const curEl = list.querySelector('.pt-row[data-state="cur"]');
-    const nxtEl = list.querySelector('.pt-row[data-state="next-can"]') || list.querySelector('.pt-row[data-state="next-lock"]');
+    const nxtEl = list.querySelector('.pt-row[data-state="next-can"]');
     const focus = nxtEl || curEl;
     if (!focus) return;
     const lr = list.getBoundingClientRect(), fr = focus.getBoundingClientRect();
@@ -7339,17 +7369,20 @@
   }
   function refreshPromoTierList(force) {
     if (!elPromoTierList) return;
-    const sig = [S.promoTier, S.stage].join('|');
+    const nxInfo = promoNextInfo();
+    const sig = [S.promoTier, nxInfo ? nxInfo.cpPct : -1].join('|');   // %가 바뀔 때만 다시 그림
     if (!force && promoTierSig === sig) return;
     promoTierSig = sig;
-    const prevTop = elPromoTierList.scrollTop;   // 스테이지 변화로 다시 그려도 보던 위치 유지
+    const prevTop = elPromoTierList.scrollTop;   // 다시 그려도 보던 위치 유지
     let h = '';
     for (let i = 0; i < PR.tiers.length; i++) {
       const t = PR.tiers[i], st = promoRowState(i);
-      const stTxt = st === 'done' ? '완료' : (st === 'cur' ? '현재' : (st === 'next-can' ? '도전 가능' : '잠김'));
-      const needTxt = i === 0 ? '시작 티어' : ('STAGE ' + t.stage);
-      const needOk = i === 0 ? true : (S.stage >= t.stage);
-      const claim = (i > (S.promoTier | 0)) && t.gems > 0;   // 아직 안 받은 보상 — 다음·잠긴 티어 모두 표시
+      const stTxt = st === 'done' ? '완료' : (st === 'cur' ? '현재' : (st === 'next-can' ? '도전 가능' : '순서 대기'));
+      const recCp = i === 0 ? 0 : promoRecCp(i);
+      const needTxt = i === 0 ? '시작 티어'
+        : ('권장 CP ' + fmtBig(recCp) + (st === 'next-can' && nxInfo ? ' · 내 ' + nxInfo.cpPct + '%' + (nxInfo.cpOk ? '' : ' ⚠️') : ''));
+      const needOk = i === 0 || st === 'done' || (st === 'next-can' && nxInfo && nxInfo.cpOk);
+      const claim = (i > (S.promoTier | 0)) && t.gems > 0;   // 아직 안 받은 보상 — 다음·순서 대기 티어 모두 표시
       h += '<div class="pt-row pt-' + st + '" data-tier="' + i + '" data-state="' + st + '" role="listitem" aria-label="' + (i + 1) + '티어 ' + t.name + ' ' + promoFmtMul(t.mul) + ' · ' + needTxt + ' · ' + stTxt + '">' +
         '<span class="pt-emblem-wrap"><img class="pt-emblem" data-tier-i="' + i + '" alt="" aria-hidden="true" draggable="false"></span>' +
         '<span class="pt-body">' +
@@ -7357,10 +7390,8 @@
           '<span class="pt-line2"><span class="pt-need">' + needTxt + (needOk ? ' ✓' : '') + '</span>' + (claim ? '<span class="pt-reward">+' + fmtNum(t.gems) + '💎</span>' : '') + '</span>' +
         '</span>' +
         (st === 'next-can'
-          ? '<button class="pt-go can" type="button" data-tier="' + i + '" aria-label="승급 도전 · ' + t.name + ' ' + promoFmtMul(t.mul) + ' · 제한 30초"><i aria-hidden="true">⚔️</i><span>승급 도전</span></button>'
-          : st === 'next-lock'
-            ? '<button class="pt-go off" type="button" data-tier="' + i + '" aria-disabled="true" aria-label="승급 도전 잠김 · STAGE ' + t.stage + ' 해금 필요 · 현재 STAGE ' + S.stage + '"><i aria-hidden="true">🔒</i><span>잠김</span></button>'
-            : '<span class="pt-st ' + st + '">' + (st === 'cur' ? '현재' : (st === 'done' ? '완료' : '잠김')) + '</span>') +
+          ? '<button class="pt-go can' + (nxInfo && !nxInfo.cpOk ? ' warn' : '') + '" type="button" data-tier="' + i + '" aria-label="승급 도전 · ' + t.name + ' ' + promoFmtMul(t.mul) + ' · 제한 30초 · 권장 CP ' + fmtBig(recCp) + (nxInfo ? ' · 내 CP ' + fmtBig(nxInfo.myCp) + ' (권장의 ' + nxInfo.cpPct + '%)' + (nxInfo.cpOk ? '' : ' · 권장 미만이지만 도전 가능, 실패해도 소모 없음') : '') + '"><i aria-hidden="true">⚔️</i><span>승급 도전</span></button>'
+          : '<span class="pt-st ' + st + '">' + (st === 'cur' ? '현재' : (st === 'done' ? '완료' : '순서 대기')) + '</span>') +
       '</div>';
     }
     elPromoTierList.innerHTML = h;
@@ -7429,10 +7460,10 @@
     }
     const ti = S.promoTier + 1, nx = promoTierAt(ti);
     if (tierArg != null && (tierArg | 0) !== ti) return { ok: false, reason: 'order', tier: ti, cur: S.promoTier };
-    if (S.stage < nx.stage) {
-      Sound.deny(); if (elPromoGo) denyEl(elPromoGo);
-      showShopToast('🔒 STAGE ' + nx.stage + ' 해금 · 지금 STAGE ' + S.stage + ' (' + nx.name + ')');
-      return { ok: false, reason: 'locked', need: nx.stage, stage: S.stage };
+    // promo-open: 스테이지 해금 조건 없음. 권장 CP 미만이면 경고만 띄우고 도전은 그대로 진행한다.
+    const nxInfo = promoNextInfo();
+    if (nxInfo && !nxInfo.cpOk) {
+      showShopToast('⚠️ 권장 CP의 ' + nxInfo.cpPct + '%예요 · 그래도 도전! 실패해도 소모 0', 2600);
     }
     // 메인 스테이지 클리어 리본 연출 중이면 먼저 정산(다음 스테이지로) 후 입장 — 메인 진행 손실 0
     if (S.phase === 'clear') {
@@ -7506,13 +7537,18 @@
     if (elPromoResArrow) elPromoResArrow.hidden = !ok;
     if (elPromoResTo) elPromoResTo.textContent = ok ? res.name : (res.name + ' 도전 실패');
     if (elPromoResMul) { elPromoResMul.hidden = !ok; elPromoResMul.textContent = promoFmtMul(res.mul); }
+    // promo-open: 실패 시 부족분 표시 — 권장 CP 대비 내 CP %
+    const resRecCp = res.recommendedCp || promoRecCp(res.tier);
+    const resMyCp = heroCpNow();
+    const resCpPct = resRecCp > 0 ? Math.round(resMyCp / resRecCp * 100) : 100;
     if (elPromoResSub) elPromoResSub.textContent = ok
       ? ('영구 공격력·최대 HP ' + promoFmtMul(res.mul) + ' 적용!')
-      : ('보스 체력 ' + Math.round(res.bossPctLeft) + '% 남음 · ' + (res.reason === 'quit' ? '중도 포기' : (death ? 'HP 0 · 쓰러짐(실패)' : '제한시간 30초 종료')));
+      : ('보스 체력 ' + Math.round(res.bossPctLeft) + '% 남음 · ' + (res.reason === 'quit' ? '중도 포기' : (death ? 'HP 0 · 쓰러짐(실패)' : '제한시간 30초 종료')) +
+         ' · 내 CP는 권장의 ' + resCpPct + '%');
     if (elPromoResGain) { elPromoResGain.hidden = !(ok && res.gems > 0); elPromoResGain.textContent = '+' + fmtNum(res.gems) + '💎'; }
     if (elPromoResNote) elPromoResNote.textContent = ok
       ? ('승급 티어 영구 저장 · ' + res.name + ' ' + promoFmtMul(res.mul))
-      : '열쇠·재화 소모 0 · 티어 유지 · 언제든 다시 도전!';
+      : ('권장 CP ' + fmtBig(resRecCp) + ' · 내 CP ' + fmtBig(resMyCp) + ' · 열쇠·재화 소모 0 · 티어 유지 · 언제든 다시 도전!');
     if (elPromoResAgain) elPromoResAgain.hidden = ok;
     if (elPromoResOk) elPromoResOk.textContent = ok ? '확인' : '닫기';
     promoResultOpen = true;
@@ -7714,7 +7750,7 @@
     if (shieldId && shieldIt) {
       const slv = S.skills.lv[shieldId] || 1;
       shieldPct = D.pct(shieldId, slv);
-      shieldDr = +((shieldIt.dr || 0) * D.lvMul(slv)).toFixed(1);
+      shieldDr = Math.min(50, +((shieldIt.dr || 0) * D.pctMul(slv)).toFixed(1));
       shieldDur = shieldIt.dur || 0;
       shieldVal = Math.round(st.maxHp * shieldPct / 100);
     }
@@ -8436,7 +8472,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.2.7';   // v3.2.7 출시 전 점검 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.3';   // v3.3 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8592,24 +8628,25 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.2.7-patch',
-    version: 'v3.2.7',
-    title: '🛠️ v3.2.7 출시 전 점검 패치',
-    sub: '검끝 닿으면 제대로 타격 · 지면·숫자·보스 파밍·던전 풀피·일괄 레벨업 확인창까지 10가지 점검',
+    id: 'v3.3-patch',
+    version: 'v3.3',
+    title: '☄️ v3.3 첫 보스 완화 · 스킬 밸런스 패치',
+    sub: '첫 보스 벽 완화 · 스킬 밸런스 정리 · 승급 상시 도전 · 프리셋 버프 리필 차단 · 쿨타임 후딜 캡',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '⚔️', title: '검끝이 닿으면 반드시 타격!', desc: '검끝이 몬스터에 닿았는데도 간격 때문에 데미지 0 이 나가던 문제를 고쳤어요 · 지금 그려지는 검끝이 닿는 몬스터에게만 정확히 타격이 들어가요' },
-      { icon: '🪨', title: '검끝이 지면을 뚫지 않아요', desc: '공격·대기 자세에서 칼끝이 땅 아래로 파고들던 부분을 지면 기준선에 맞춰 다듬었어요' },
-      { icon: '💢', title: '피격 숫자가 HP 글자와 겹치지 않아요', desc: '영웅이 맞은 피해 숫자가 머리 위 HP 라벨 위쪽에서 떠올라 HP 글자·체력 바와 겹치지 않아요' },
-      { icon: '💨', title: '처치한 몬스터의 데미지 숫자는 빠르게 정리', desc: '몬스터를 쓰러뜨리면 그 몬스터에게 붙어 있던 데미지 숫자가 빠르게 사라져 다음 몬스터 위에 남지 않아요' },
-      { icon: '💎', title: '보스 러시 다이아를 정수로', desc: '결과창에 보이는 다이아와 실제로 받는 다이아·저장·HUD 표시가 똑같아졌어요 (소수 다이아가 남던 문제 제거)' },
-      { icon: '🧮', title: '권장 전투력이 현실적으로', desc: '보스 실패 안내의 권장 CP 가 실제 클리어 가능한 전투력에 가깝게 바뀌었어요 · STAGE 10 권장이 13,739 에서 5,376 으로 조정됐어요' },
-      { icon: '🛡️', title: '보스 실패 후 파밍 모드가 재접속해도 유지', desc: '보스를 못 잡아 같은 스테이지에서 파밍할 때, 게임을 다시 켜도 마릿수를 채웠다고 자동으로 보스에 들어가지 않아요 · 다시 도전할 때만 [보스 도전] 을 누르세요' },
-      { icon: '❤️', title: '던전 · 승급 시험 입장 시 HP 100%', desc: '보스 러시 · 별빛 광산 · 별빛 가루 성소 · 승급 시험에 들어가면 용사 HP 가 항상 가득 찬 상태로 시작해요 · 나와서 필드로 돌아올 때도 풀피예요' },
-      { icon: '⬆️', title: '일괄 레벨업 확인창', desc: '일괄 버튼을 누르면 Lv. 변화 · EXP 소모와 잔여 EXP · 획득 SP 를 먼저 보여 주고 [레벨업!] 을 눌러야 실행돼요' },
-      { icon: '📜', title: '확률표 문구 정리 · 공지 최신화', desc: '스킬 확률표의 확정 보상을 "신화 스킬 확정 (성좌 스킬은 각성 전용 · 소환 0%)" 으로 명확하게 다듬고 공지사항과 기준일을 v3.2.7 로 맞췄어요' },
+      { icon: '🐉', title: '첫 보스 벽을 낮췄어요', desc: 'STAGE 10 보스 체력이 358,400 → 112,000 (약 1/3) 으로 줄고, 20·30·40층 보스도 단계적으로 완화됐어요 · 50층부터는 기존과 같고 승급 시험 난이도는 그대로예요' },
+      { icon: '🧮', title: '권장 전투력을 하나의 식으로', desc: '보스 실패 안내 · 승급 카드 · 전투력 계산이 같은 식을 써요 · STAGE 10 권장 CP 1,680 · 실패 카드에 내 CP 가 권장의 몇 % 인지와 예상 처치 시간을 보여줘요' },
+      { icon: '🚀', title: '다음 성장 카드', desc: '성장 탭 맨 위에서 [일괄 장착] · [일괄 합성] · [보상 일괄 수령] 을 한 번에 · 합성·보상은 가능한 건수를 표시해요' },
+      { icon: '👑', title: '승급 도전은 언제든', desc: '다음 티어 승급 시험은 스테이지와 상관없이 도전할 수 있어요 · 권장 CP 와 내 CP 비율을 보여주고 권장 미만이면 경고만 띄우며, 실패해도 소모는 0 이에요' },
+      { icon: '🔮', title: '스킬 밸런스 정리', desc: '코어 4종은 파동마다 위력이 100 → 60 → 40 → 30 → 25% 로 줄어요 · 액티브 레벨 배율 +12%/Lv, 버프·패시브 % 수치 +7%/Lv 로 분리했어요 · 받는 피해 증가 60% · 보호막 받는 피해 감소 50% · 시간 왜곡 60% · 별빛 흡혈 초당 1.5% 상한' },
+      { icon: '☀️', title: '신규 스킬 4종 상향', desc: '태양의 창 · 월식 참격 · 성광 돌진 · 유성우 위력을 올려 코어 스킬과 어울리게 맞췄어요 (보호막·달의 약화·별빛 흡혈 수치는 그대로)' },
+      { icon: '☄️', title: '유성우 자동 시전 개선', desc: '앞줄 몬스터가 화면 안에 있으면 8번째 몬스터가 화면 끝 밖이어도 자동으로 유성우가 떨어져요' },
+      { icon: '🔒', title: '프리셋 교체로 버프·보호막 리필 안 돼요', desc: '전투 중 스킬 프리셋을 번갈아 바꿔도 전장의 기세 · 별빛 가속 · 불굴의 보호막의 남은 시간과 보호막 양이 그대로 유지돼요' },
+      { icon: '⏱️', title: '스킬 후딜 0.25초 캡', desc: '마지막 타격 뒤 꼬리 시간을 0.25초로 줄여 평타와 다음 스킬이 더 빨리 나가요 · 성좌 6액티브 편성의 시전 점유가 82~86% → 약 69% 로 줄어요' },
+      { icon: '🎁', title: '천장 카운터 · 승급 전후 비교 · 확률표 정리', desc: '소환 화면 천장 카운터에 진행 바를 더하고, 확률표 위에 같은 기준의 한 줄 안내를 넣었어요 · 승급 카드에 승급 전후 ATK·HP·CP 비교 한 줄을 추가했어요' },
+      { icon: '🏷️', title: '표시 버전 v3.3 통일', desc: '타이틀·설정·게임 정보·진단 정보·패치노트 표기를 v3.3 으로 맞췄어요 · 확률표 기준일과 시스템 안내는 v3.2.7 기준을 그대로 유지해요' },
     ],
   };
 
@@ -11183,12 +11220,8 @@
   // 🛠️ v3.1 — HUD 전투력(CP) 칩: 종합 능력치 팝업과 같은 식 (ATK × 기대배율 × 공속 + 최대 HP × 0.5)
   // 🛠️ v3.2 — heroCpNow(): HUD 칩·보스 힌트가 같이 쓰는 단일 계산식
   function heroCpNow() {
-    try {
-      const st = combat.stats();
-      const critAdd = st.crit * Math.max(0, st.critMult - 1);
-      const nebAdd = st.nebulaUnlocked ? st.nebula * Math.max(0, st.nebulaMult - st.critMult) : 0;
-      return Math.round(st.atk * (1 + critAdd + nebAdd) * st.spd + st.maxHp * 0.5);
-    } catch (e) { return 0; }
+    // web-fix: CP 산식을 combat.cpFromStats 하나로 통일 (권장 CP와 같은 기준)
+    try { return window.V2Combat.cpFromStats(combat.stats()); } catch (e) { return 0; }
   }
   function refreshCpChip() {
     const elCp = document.getElementById('cpNum');
@@ -11202,6 +11235,140 @@
     } catch (e) { /* noop */ }
   }
   setInterval(refreshCpChip, 800); refreshCpChip();
+
+  // ══════════════ web-fix: 확률 공지 통일 · 천장 카운터 · 승급 전후 비교 · 다음 성장 카드 ══════════════
+  // 확률/천장 문구는 이 두 함수만 쓴다 (소환 패널 한 줄 · 확률표 팝업 상단 · 천장 배너가 같은 문구)
+  function pityMilestones(pool) {
+    const isSk = pool === 'skill';
+    return [[5, isSk ? '신화 스킬' : '신화 T1'], [9, isSk ? '신화 스킬' : '성좌 T2'], [10, isSk ? '신화 스킬' : '성좌 T3']];
+  }
+  function pityInfo(pool) {
+    const st = slvState(pool);
+    const ms = pityMilestones(pool);
+    const nx = ms.filter(function (m) { return st.lv < m[0]; })[0] || null;
+    if (!nx) return { done: true, lv: st.lv, count: st.count };
+    const need = SLV.needOf(nx[0]);
+    return { done: false, lv: st.lv, count: st.count, nextLv: nx[0], label: nx[1], need: need,
+      remain: Math.max(0, need - st.count), pct: need > 0 ? Math.min(100, st.count / need * 100) : 100 };
+  }
+  function pityCounterText(pool) {
+    const p = pityInfo(pool);
+    if (p.done) return '🎁 확정 보상 모두 도달';
+    return '🎁 다음 확정 Lv.' + p.nextLv + ' ' + p.label + '까지 ' + p.remain.toLocaleString() + '회 남음 (누적 ' + p.count.toLocaleString() + '/' + p.need.toLocaleString() + '회 · ' + p.pct.toFixed(1) + '%)';
+  }
+  function oddsNoticeText(pool) {
+    const st = slvState(pool);
+    const isSk = pool === 'skill';
+    const rt = isSk ? S10.ratesFor(st.lv) : E3.ratesFor(st.lv);
+    const G = isSk ? S10.GRADES : E3.GRADES;
+    let t = POOL_LABEL[pool] + ' 소환 Lv.' + st.lv + ' 확률 · ' + G.map(function (g, i) { return g.name + ' ' + rt[i] + '%'; }).join(' · ');
+    t += ' · ' + pityCounterText(pool);
+    if (isSk) t += ' · ※ 성좌 스킬은 각성 전용 · 소환 0%';   // v3.3: v3.2.7 확률표 문구와 같은 표현 유지
+    return t;
+  }
+  // 천장 배너 진행 바(상시) — v3.3: 소환 패널 한 줄(#sumRates)은 v3.2.7 문구·360px 레이아웃 유지 위해 덮어쓰지 않는다
+  function refreshOddsUnified() {
+    try {
+      const pity = document.getElementById('sumPity');
+      if (pity) {
+        const p = pityInfo(sumPool);
+        let bar = pity.querySelector('.sp-bar');
+        if (!bar) { bar = document.createElement('div'); bar.className = 'sp-bar'; bar.innerHTML = '<i></i>'; pity.appendChild(bar); }
+        const fill = bar.querySelector('i');
+        if (fill) fill.style.width = (p.done ? 100 : p.pct).toFixed(1) + '%';
+        bar.setAttribute('role', 'progressbar');
+        bar.setAttribute('aria-label', pityCounterText(sumPool));
+      }
+    } catch (e) { /* noop */ }
+  }
+  // 승급 전후 비교 — 승급 카드 안에 현재 → 승급 후 ATK/HP/CP 한 줄
+  function refreshPromoCompare() {
+    try {
+      const card = document.getElementById('promoCard');
+      if (!card) return;
+      let el = document.getElementById('promoCompare');
+      if (!el) { el = document.createElement('div'); el.id = 'promoCompare'; el.className = 'pr-compare'; card.appendChild(el); }
+      const cur = promoTierAt(S.promoTier), nx = promoNextInfo();
+      const st = combat.stats();
+      if (!nx) { el.textContent = '최고 티어 · ATK ' + fmtBig(st.atk) + ' · HP ' + fmtBig(st.maxHp) + ' · CP ' + fmtBig(heroCpNow()); return; }
+      const ratio = nx.mul / cur.mul;
+      const atk2 = Math.round(st.atk * ratio), hp2 = Math.round(st.maxHp * ratio);
+      const cp2 = window.V2Combat.cpFromStats(Object.assign({}, st, { atk: atk2, maxHp: hp2 }));
+      const t = cur.name + ' → ' + nx.name + ' (×' + ratio.toFixed(2) + ') · ATK ' + fmtBig(st.atk) + '→' + fmtBig(atk2) +
+        ' · HP ' + fmtBig(st.maxHp) + '→' + fmtBig(hp2) + ' · CP ' + fmtBig(heroCpNow()) + '→' + fmtBig(cp2) +
+        ' · 권장 CP ' + fmtBig(nx.recCp) + ' (내 CP 권장의 ' + nx.cpPct + '%)' +
+        (nx.cpOk ? ' · 지금 도전 추천' : ' · ⚠️ 권장 미만 — 그래도 도전 가능, 실패해도 소모 0');
+      if (el.textContent !== t) el.textContent = t;
+    } catch (e) { /* noop */ }
+  }
+  // 다음 성장 카드 — 성장 탭 맨 위: 지금 바로 할 수 있는 일괄 행동 모음
+  function growthCounts() {
+    let synth = 0, rewards = 0;
+    try { ['weapon', 'armor', 'ring'].forEach(function (c) { synth += eqBulkPlan(c).length; }); } catch (e) {}
+    try { synth += skillBulkCount(); } catch (e) {}
+    try { rewards += Missions ? Missions.badge() : 0; } catch (e) {}
+    try { rewards += achClaimable().length; } catch (e) {}
+    let lv = 0;
+    try { lv = window.V2Combat.levelUpMaxPlan(S.level, S.exp).levels; } catch (e) {}
+    return { synth: synth, rewards: rewards, lv: lv, sp: S.sp | 0 };
+  }
+  function buildNextGrowthCard() {
+    const pane = document.getElementById('spStatPane');
+    if (!pane || document.getElementById('nextGrowth')) return;
+    const card = document.createElement('div');
+    card.id = 'nextGrowth'; card.className = 'ng-card';
+    card.innerHTML = '<div class="ng-head"><b>🚀 다음 성장</b><span class="ng-sub"></span></div>' +
+      '<div class="ng-btns">' +
+      '<button type="button" class="ng-btn" data-ng="equip">⚔️ 일괄 장착</button>' +
+      '<button type="button" class="ng-btn" data-ng="synth">🔄 일괄 합성 <em></em></button>' +
+      '<button type="button" class="ng-btn" data-ng="reward">🎁 보상 일괄 수령 <em></em></button>' +
+      '</div>';
+    pane.insertBefore(card, pane.firstChild);
+    card.addEventListener('click', function (ev) {
+      const b = ev.target.closest('[data-ng]'); if (!b) return;
+      const k = b.getAttribute('data-ng');
+      if (k === 'equip') {
+        ['weapon', 'armor', 'ring'].forEach(function (c) { try { combat.autoEquipBest(c); } catch (e) {} });
+        try { combat.autoEquipSkills(); } catch (e) {}
+        saveEquip(); if (typeof saveSkills === 'function') saveSkills();
+        Sound.equip(); showShopToast('최강 장비·스킬 일괄 장착 완료!');
+      } else if (k === 'synth') {
+        let n = 0;
+        ['weapon', 'armor', 'ring'].forEach(function (c) { try { const r = combat.synthAll(c); if (r && r.count) n += r.count; } catch (e) {} });
+        try { const r2 = combat.synthAllSkills(); if (r2 && r2.count) n += r2.count; } catch (e) {}
+        saveEquip(); if (typeof saveSkills === 'function') saveSkills();
+        if (n > 0) { Sound.synth(); showShopToast('일괄 합성 ' + n + '건 완료!'); }
+        else { Sound.deny(); showShopToast('합성할 게 없어요 · 같은 장비/스킬 5개가 모여야 해요'); }
+      } else if (k === 'reward') {
+        let got = 0;
+        try { ['daily', 'weekly', 'ach'].forEach(function (t) { const r = Missions.claimAll(t); if (r && r.ok) got += (r.gems || 0); }); } catch (e) {}
+        try { const r2 = claimAllAch(); if (r2 && r2.ok) got += (r2.gems || 0); } catch (e) {}
+        if (got > 0) { Sound.claim(); showShopToast('보상 일괄 수령! 💎 +' + got.toLocaleString()); }
+        else { Sound.deny(); showShopToast('받을 보상이 없어요'); }
+      }
+      refreshHud(); refreshNextGrowth();
+    });
+  }
+  function refreshNextGrowth() {
+    try {
+      buildNextGrowthCard();
+      const card = document.getElementById('nextGrowth');
+      if (!card) return;
+      const c = growthCounts();
+      const sub = card.querySelector('.ng-sub');
+      const t = (c.lv > 0 ? '레벨업 +' + c.lv + ' 가능 · ' : '') + (c.sp > 0 ? 'SP ' + c.sp + ' 보유 · ' : '') + 'CP ' + fmtBig(heroCpNow());
+      if (sub && sub.textContent !== t) sub.textContent = t;
+      const ems = card.querySelectorAll('.ng-btn em');
+      if (ems[0]) ems[0].textContent = c.synth > 0 ? c.synth + '건' : '';
+      if (ems[1]) ems[1].textContent = c.rewards > 0 ? c.rewards + '개' : '';
+      card.querySelectorAll('.ng-btn').forEach(function (b) {
+        const k = b.getAttribute('data-ng');
+        b.classList.toggle('ready', (k === 'synth' && c.synth > 0) || (k === 'reward' && c.rewards > 0) || k === 'equip');
+      });
+    } catch (e) { /* noop */ }
+  }
+  setInterval(function () { refreshOddsUnified(); refreshPromoCompare(); refreshNextGrowth(); }, 1000);
+  refreshOddsUnified(); refreshPromoCompare(); refreshNextGrowth();
 
   window.__V2 = {
     combat: combat, renderer: renderer, sound: Sound,
@@ -12003,14 +12170,15 @@
     promotion: {
       config: function () {
         return { dur: PR.dur, tiers: PR.tiers.map(function (t, i) {
-          return { tier: i, name: t.name, mul: t.mul, stage: t.stage, gems: t.gems, hpMul: t.hpMul,
-                   bossId: window.V2Combat.promoBossId(i), bossHp: window.V2Combat.promoBossHp(i) };
+          return { tier: i, name: t.name, mul: t.mul, stage: t.stage, refStage: t.stage, gems: t.gems, hpMul: t.hpMul,
+                   bossId: window.V2Combat.promoBossId(i), bossHp: window.V2Combat.promoBossHp(i),
+                   recCp: promoRecCp(i) };   // promo-open: stage는 보스 HP·테마 기준값 (해금 조건 아님)
         }) };
       },
       state: function () {
         const D = S.promo, cur = promoTierAt(S.promoTier), nx = promoNextInfo(), st = combat.stats();
         return {
-          tier: S.promoTier, name: cur.name, mul: cur.mul, next: nx, locked: !!(nx && !nx.unlocked), stage: S.stage,
+          tier: S.promoTier, name: cur.name, mul: cur.mul, next: nx, locked: false, canChallenge: !!nx, stage: S.stage,
           atk: st.atk, maxHp: st.maxHp, promoMul: st.promoMul, promoName: st.promoName, critMult: st.critMult, buffAtk: st.buffAtk,
           inPromo: !!(D && D.on), running: D ? combat.promoState() : null,
           resultOpen: promoResultOpen, uiPause: uiPause, result: promoLastRes ? JSON.parse(JSON.stringify(promoLastRes)) : null,

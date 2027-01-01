@@ -501,6 +501,7 @@
   const SKILL_ALIAS = { meteor: 'meteor_1', crescent: 'crescent_1', starfall: 'judgement_1' };
   const WAVE_OFFSET = 40, SWORD_FALL = 0.16, SPLASH_R = 46;
   const CAST_LEAD = 0.15;   // v3.1 - skill cast pre-animation (sword raise) before the FX fires
+  const CAST_TAIL_CAP = 0.25;   // v3.3 — 쿨타임 후딜 캡: 마지막 타격이 들어간 뒤 시전 잠금은 최대 이만큼(초)만 남긴다 (연출은 그대로 · 평타·다음 시전만 앞당김)
 
   function buildSkillConfigs() {
     const out = {};
@@ -876,10 +877,24 @@
   //      · 116층+ A+B안 후반 곡선과 승급 8·9티어(성운 2.15 · 은하 0.08)는 그대로 보호 — 110층부터 배율 1
   //      · 80층 성좌 수호룡 · 실저장(Lv.72 · ATK 86,080 · 성운 ×85.88) 실측: 전투 3.85초 → 16.65초 (격파까지 18.3초) · 보스 공격 4회
   //      · 일반몹(monsterMaxHp) · 성소 96F 골렘(avgHit 게이지) · 던전 4종(avgHit × hits) = 변경 0 · 상수만 곱하므로 1× === 2× 유지
-  //  · 승급 시험 보스 HP = 해금 스테이지 보스(bossMaxHp = 위 배율 포함) × hpMul — 1~5티어 hpMul 재조정(해금 층 기준 12~22초), 6~9티어 그대로
+  //  · 승급 시험 보스 HP = 기준 스테이지 보스(bossMaxHp = 위 배율 포함) × hpMul — 1~5티어 hpMul 재조정(기준 층 기준 12~22초), 6~9티어 그대로
   const BOSS_HP_BOOST = { full: 8, mid: 5, fullTo: 60, midFrom: 80, midTo: 100 };
+  // web-fix: 첫 보스 벽 완화 — 초반 보스 배율 램프 (10층 ×2.5 → 20층 ×4 → 30층 ×5.5 → 40층 ×7 → 50층~ ×8)
+  //  · 10층 보스 HP 358,400 → 112,000. 승급 시험 HP는 promoBossHp에서 기존 배율로 보정해 불변.
+  const BOSS_EARLY_BOOST = { 10: 2.5, 20: 4, 30: 5.5, 40: 7 };
+  function legacyBossHpBoost(stage) {
+    const s = Math.max(10, stage | 0 || 10);
+    if (s <= BOSS_HP_BOOST.fullTo) return BOSS_HP_BOOST.full;
+    if (s < BOSS_HP_BOOST.midFrom) {
+      const k = (s - BOSS_HP_BOOST.fullTo) / (BOSS_HP_BOOST.midFrom - BOSS_HP_BOOST.fullTo);
+      return Math.round((BOSS_HP_BOOST.full + (BOSS_HP_BOOST.mid - BOSS_HP_BOOST.full) * k) * 1000) / 1000;
+    }
+    if (s <= BOSS_HP_BOOST.midTo) return BOSS_HP_BOOST.mid;
+    return 1;
+  }
   function bossHpBoost(stage) {
     const s = Math.max(10, stage | 0 || 10);
+    if (BOSS_EARLY_BOOST[s] != null) return BOSS_EARLY_BOOST[s];
     if (s <= BOSS_HP_BOOST.fullTo) return BOSS_HP_BOOST.full;
     if (s < BOSS_HP_BOOST.midFrom) {
       const k = (s - BOSS_HP_BOOST.fullTo) / (BOSS_HP_BOOST.midFrom - BOSS_HP_BOOST.fullTo);
@@ -898,7 +913,10 @@
   //  · 11~20티어 확장: PROMO.tiers 배열에 { name, mul, stage, gems, hpMul } 한 줄만 추가하면 끝
   //  · [승급 도전] = 제한 30초 승급 시험 보스 1:1 (던전 스냅샷/복원 · updateAction · 스킬 · AUTO · ⚡2× 그대로 재사용)
   //  · 실패/포기 소모 0 · 성공 시에만 S.promoTier 상승 + gems 1회 지급 + 영구 ATK·HP 배수 즉시 적용(curStats)
-  //  · 보스 HP = 그 해금 스테이지 보스(bossMaxHp(stage)) × hpMul — 해금 스테이지 일반 보스보다 살짝 빡세게
+  //  · promo-open: 도전 조건에서 스테이지 해금 제거 — 다음 티어는 스테이지와 무관하게 언제든 도전 가능.
+  //      tiers[].stage 는 해금 조건이 아니라 시험 보스 HP·테마를 정하는 기준 스테이지로만 남는다 (HP/배율/보상 불변).
+  //      대신 권장 전투력(promoRecommendedCp)을 표시하고, 권장 미만이어도 도전은 막지 않는다 (보스 난이도가 자연 조절).
+  //  · 보스 HP = 그 기준 스테이지 보스(bossMaxHp(stage)) × hpMul — 기준 스테이지 일반 보스보다 살짝 빡세게
   //  · 🛠️ 2026-12-30 v2.8 감사 핫픽스 — 승급 1~9티어 hpMul 전면 재산정 (치명 2 + 높음 4: v2.1 이후 monsterMaxHp ×3.8~10.3 에 그대로 남아 있던 구 hpMul)
   //      · 기준: 해금 스테이지 표준 빌드(A=16.59) · 30초 시험 타이머 · 틱 시뮬 실측
   //      · v2.7 실측(문제): 실저장급 스킬로 1~7 9~28초(기본 스킬은 2·3티어 사망 · 4~7 초과) · 8 성운 4%만 · 9 은하 4.4%만 (둘 다 시간 초과 = 승급 불가)
@@ -937,7 +955,34 @@
   function promoBossHp(tier) {
     const t = PROMO.tiers[tier | 0];
     if (!t || !t.stage) return 0;
-    return Math.max(1, Math.round(bossMaxHp(t.stage) * (t.hpMul || 1)));
+    // web-fix: 초반 보스 완화(bossHpBoost 램프)가 승급 시험 난이도를 바꾸지 않게 기존 배율로 환산
+    const keep = legacyBossHpBoost(t.stage) / bossHpBoost(t.stage);
+    return Math.max(1, Math.round(bossMaxHp(t.stage) * keep * (t.hpMul || 1)));
+  }
+  // web-fix: 권장전투력 단일 산식 — CP 정의와 같은 곳에서 계산 (HUD·보스 힌트·다음 성장 카드 공용)
+  //  · CP = ATK × 기대배율(치명·성운) × 공속 + 최대 HP × 0.5  (기존 heroCpNow 식을 combat으로 이동)
+  //  · 권장 CP = 보스 HP ÷ 제한시간 × REC_CP_K — v3.2.7 실측 보정 계수 0.45 를 단일 계수로 유지 (web-fix 원안 1.15 는 v3.2.7 에서 이미 과대 판정 → 0.45 로 합침)
+  //  · 예상 처치 시간 = 보스 HP ÷ 내 DPS((CP − HP분) × EXPECT_DPS_PER_CP) — 30초 초과면 벽이라는 뜻
+  const REC_CP_K = 0.45;             // v3.2.7 BOSS_REC_CP_K 와 같은 값 (app.js 가 이 값을 읽어 간다)
+  const EXPECT_DPS_PER_CP = 3.3;     // v3.2.7 실측 DPS/CP ≈ 3.3 (실세이브 STAGE 140 보스 5.25초 클리어) — 권장 CP 에서 예상 ~20초
+  function cpFromStats(st) {
+    if (!st) return 0;
+    const critAdd = (st.crit || 0) * Math.max(0, (st.critMult || 1) - 1);
+    const nebAdd = st.nebulaUnlocked ? (st.nebula || 0) * Math.max(0, (st.nebulaMult || 0) - (st.critMult || 1)) : 0;
+    return Math.round((st.atk || 0) * (1 + critAdd + nebAdd) * (st.spd || 1) + (st.maxHp || 0) * 0.5);
+  }
+  function recommendedCp(bossHp, timeLimit) {
+    const t = timeLimit > 0 ? timeLimit : CFG.BOSS_TIME_LIMIT;
+    return Math.round(Math.max(0, bossHp || 0) / t * REC_CP_K);
+  }
+  function expectedClearSec(bossHp, st) {
+    const dps = Math.max(1, cpFromStats(st) - ((st && st.maxHp) || 0) * 0.5) * EXPECT_DPS_PER_CP; // 스킬 딜 포함 추정 계수 (v3.2.7 실측)
+    return Math.max(0, bossHp || 0) / dps;
+  }
+  // promo-open: 승급 시험 권장 전투력 — 시험 보스 HP 기준, recommendedCp 산식 그대로 (보스 HP ÷ 제한 30초 × REC_CP_K 0.45)
+  //  · 표시·경고 전용. 도전 가능 여부를 가르지 않는다.
+  function promoRecommendedCp(tier) {
+    return recommendedCp(promoBossHp(tier), PROMO.dur);
   }
   // ── 스테이지별 골드 (2026-12-25 리밸런스 · 치명타 확률 Lv.1000 곡선에 맞춤) ──
   //  · 처치 골드 = round(5 × 1.16^(stage-1))  (구 1.09 → 1.16: 스테이지마다 +16% · 보스는 ×8 그대로)
@@ -1392,7 +1437,7 @@
         else {
           pb.id = id; pb.grade = it.grade;
           pb.pct = D.pct(id, S.skills.lv[id] || 1);
-          if (fam === 'shield') pb.dr = +(it.dr * D.lvMul(S.skills.lv[id] || 1)).toFixed(1);
+          if (fam === 'shield') pb.dr = Math.min(D.SHIELD_DR_CAP || 50, +(it.dr * D.pctMul(S.skills.lv[id] || 1)).toFixed(1));
           pb.cycle = it.cycle; pb.dur = it.dur;
           if (!keepTime) { pb.acc = 0; pb.onT = 0; pb.active = true; }
           if (pb.active) { pb.onT = Math.min(pb.onT, pb.dur); pb.left = Math.max(0, pb.dur - pb.onT); }
@@ -1515,11 +1560,13 @@
       const pct = D.pct(id, S.skills.lv[id] || 1);
       const mx = Math.max(1, S.heroMaxHp || (st && st.maxHp) || 100);
       const before = S.heroHp || mx;
-      const heal = Math.max(1, Math.round(mx * pct / 100));
+      const icd = (it && it.leechIcd) || 0.75;
+      const capHeal = Math.max(1, Math.round(mx * (D.LEECH_PER_SEC_CAP || 1.5) / 100 * icd));   // 초당 회복 상한 1.5%/초
+      const heal = Math.min(capHeal, Math.max(1, Math.round(mx * pct / 100)));
       const after = Math.min(mx, before + heal);
       const gain = Math.max(0, Math.round((after - before) * 10) / 10);
       S.heroHp = after;
-      S.leechCd = (it && it.leechIcd) || 0.75;
+      S.leechCd = icd;
       S.leechCount = (S.leechCount || 0) + 1;
       S.leechTotal = Math.round(((S.leechTotal || 0) + gain) * 10) / 10;
       ev.push({ type: 'lifesteal', id: id, heal: heal, gain: gain, pct: pct, hp: Math.round(S.heroHp * 10) / 10, maxHp: mx, x: S.hero.x });
@@ -2896,6 +2943,7 @@
       const b = S.monsters[0] || null;
       return { tier: D.tier, name: t.name, mul: t.mul, dur: D.dur, t: +D.t.toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3),
         bossId: D.bossId, bossName: D.bossName, bossHp: b ? b.hp : 0, bossMaxHp: D.bossHp0, bossHpPct: b ? Math.max(0, Math.round((b.hp / b.maxHp) * 1000) / 10) : 0,
+        recommendedCp: recommendedCp(D.bossHp0, D.dur),
         kills: D.kills, cleared: D.cleared, mainStage: D.main.stage, mainStageKills: D.main.stageKills, mainPhase: D.main.phase };
     }
     function enterPromotion(targetTier) {
@@ -2904,7 +2952,8 @@
       if (S.promoTier >= PROMO.tiers.length - 1) return { ok: false, reason: 'max', tier: ti, cur: S.promoTier };
       if (ti !== S.promoTier + 1) return { ok: false, reason: ti <= S.promoTier ? 'tier' : 'order', tier: ti, cur: S.promoTier };
       const t = PROMO.tiers[ti];
-      if (S.stage < t.stage) return { ok: false, reason: 'locked', tier: ti, need: t.stage, stage: S.stage };
+      // promo-open: 스테이지 해금 조건 제거 — 순서(바로 다음 티어)만 지키면 스테이지와 무관하게 도전 가능.
+      //  · t.stage 는 보스 HP·테마 기준값으로만 쓴다. 권장 CP 미만이어도 여기서 막지 않는다.
       const id = promoBossId(ti);
       const M = window.V2M; const def = M && M.monsters && M.monsters[id];
       if (!def) return { ok: false, reason: 'noboss' };
@@ -2957,6 +3006,7 @@
       const res = { tier: D.tier, prevTier: prev, name: t.name, prevName: prevT.name, prevMul: prevT.mul, mul: t.mul, unlockStage: t.stage,
         reason: reason, cleared: reason === 'clear', dur: D.dur, time: +D.t.toFixed(2), kills: D.kills,
         bossId: D.bossId, bossName: D.bossName, bossMaxHp: D.bossHp0, bossHpLeft: leftHp,
+        recommendedCp: recommendedCp(D.bossHp0, D.dur),   // promo-open: 실패 화면 '권장 대비 %' 표시용 (저장 키 아님)
         bossPctLeft: reason === 'clear' ? 0 : Math.round((leftHp / D.bossHp0) * 1000) / 10,
         gems: reason === 'clear' ? t.gems : 0, granted: reason === 'clear' };
       dungeonRestoreMain(D.main);
@@ -3002,7 +3052,7 @@
       const h = S.hero;
       const crit = Math.random() < st.crit;
       const nebula = crit && st.nebula > 0 && Math.random() < st.nebula;   // 🌌 성운 일격 — 치명타 위에 굴림 (3.5×)
-      const debP = (m.vuln && m.vuln.left > 0 ? m.vuln.pct : 0) + (m.weaken && m.weaken.left > 0 ? m.weaken.pct : 0);   // 🌙 받는 피해 증가(월식·달의 약화)
+      const debP = Math.min(60, (m.vuln && m.vuln.left > 0 ? m.vuln.pct : 0) + (m.weaken && m.weaken.left > 0 ? m.weaken.pct : 0));   // 🌙 받는 피해 증가 합산 상한 60% (월식·달의 약화)
       const dmg = Math.max(1, Math.round(st.atk * (nebula ? st.nebulaMult : (crit ? st.critMult : 1)) * (1 + debP / 100)));
       m.hp = Math.max(0, m.hp - dmg);
       trackDustDamage(dmg);   // ✨ 별빛 가루 성소 — 누적 딜 비례 보상
@@ -3422,7 +3472,7 @@
       const elemMul = ELEM.mult(cfg.elem || null, defElem);
       const vulnP = (m.vuln && m.vuln.left > 0) ? m.vuln.pct : 0;
       const weakP = (m.weaken && m.weaken.left > 0) ? m.weaken.pct : 0;
-      const debP = +(vulnP + weakP).toFixed(1);   // 🌙 받는 피해 증가 — 월식 참격(vuln) + 달의 약화(weaken)
+      const debP = Math.min(60, +(vulnP + weakP).toFixed(1));   // 🌙 받는 피해 증가 합산 상한 60% — 월식 참격(vuln) + 달의 약화(weaken)
       const dmg = Math.max(1, Math.round(st.atk * mult * (nebula ? st.nebulaMult : (crit ? st.critMult : 1)) * elemMul * (1 + debP / 100)));
       m.hp = Math.max(0, m.hp - dmg);
       trackDustDamage(dmg);   // ✨ 별빛 가루 성소 — 누적 딜 비례 보상
@@ -3639,8 +3689,11 @@
       const hitMult = cfg.mult * sk.lvMul;
       while (sk.sched.length && sk.sched[0].t <= t + 1e-9) {
         const hit = sk.sched.shift();
+        sk.lastLandT = hit.t;                            // v3.3: 마지막 타격이 들어간 시각 — 후딜 캡 기준
         if (cfg.noDamage) continue;                      // 시간 왜곡 — 데미지 없음
-        const m2 = hitMult * (hit.fin ? (cfg.finalMul || 1) : 1);   // 은하 쇄도 막타 2.0× 폭발
+        const _wf = (cfg.family === 'meteor' || cfg.family === 'crescent' || cfg.family === 'judgement' || cfg.family === 'explosion')
+          ? ((window.V2Skills10 && window.V2Skills10.WAVE_FALLOFF) || [1, 0.6, 0.4, 0.3, 0.25])[Math.min(hit.wave | 0, 4)] : 1;
+        const m2 = hitMult * _wf * (hit.fin ? (cfg.finalMul || 1) : 1);   // 코어 4종 파동 감쇠(100/60/40/30/25%) · 은하 쇄도 막타 2.0×
         const J = CFG.V3.JUICE;
         if (cfg.family === 'galaxy') {
           const gg = cfg.grade | 0;
@@ -3661,10 +3714,17 @@
           flashA: cfg.family === 'galaxy' ? (hit.fin ? J.FLASH_A_FIN : J.FLASH_A_GAL) : undefined,
           addKnock: cfg.family === 'galaxy' ? (hit.fin ? 5 : 0.6 + 0.25 * (cfg.grade | 0)) : (cfg.family === 'holy_dash' ? 7.5 : 0) };
         if (cfg.burnMult) hopt.burn = { id: sk.id, perTick: Math.max(1, Math.round(st.atk * cfg.burnMult * sk.lvMul)), dur: cfg.burnDur, tick: cfg.burnTick };
-        if (cfg.vulnPct) hopt.vuln = { id: sk.id, pct: Math.round(cfg.vulnPct * sk.lvMul * 10) / 10, left: cfg.vulnDur };
+        if (cfg.vulnPct) hopt.vuln = { id: sk.id, pct: Math.round(cfg.vulnPct * sk.pctMul * 10) / 10, left: cfg.vulnDur };
         skillDamage(ev, hit.m, st, m2, sk.id, hopt);
       }
-      if (t >= sk.endT) endSkill(st, ev);
+      if (t >= sk.endT) { endSkill(st, ev); return; }
+      // v3.3 — 쿨타임 후딜 캡: 모든 파동이 나가고 예약된 타격이 전부 들어간 뒤 CAST_TAIL_CAP(0.25s) 만 지나면 시전 종료
+      //   (스킬 FX 이벤트·연출은 그대로 · 영웅의 평타·다음 스킬 시전 잠금만 빨리 풀린다)
+      //   · 타격이 없는 스킬(시간 왜곡·달의 약화 — 효과는 startT 에 즉시 적용)은 마지막 파동 시각을 기준으로 삼는다
+      if (sk.wi >= cfg.hits && sk.sched.length === 0) {
+        const capFrom = sk.lastLandT != null ? sk.lastLandT : sk.waveT[cfg.hits - 1];
+        if (capFrom != null && t >= capFrom + CAST_TAIL_CAP) endSkill(st, ev);
+      }
     }
 
     // 🪄 ZIP(32) 스킬 시전 4F — 버프·광역·마법 시전 시 cast_1→2→3→4 (renderer 가 S.heroCastAnim 을 읽어 빈손 시전 프레임을 그린다)
@@ -3695,7 +3755,8 @@
       const lv = Math.max(1, Math.min((window.V2Skills10 ? window.V2Skills10.LV_MAX : 10), (S.skills.lv[id] | 0) || 1));
       // v3.1 - cast 0.15s pre-animation: skill clock starts at -CAST_LEAD so hero raises sword (windup) first; waves/hits shift +0.15s automatically
       S.skill = {
-        id: id, t: -CAST_LEAD, lv: lv, lvMul: 1 + (window.V2Skills10 ? window.V2Skills10.LV_STEP : 0.08) * (lv - 1),
+        id: id, t: -CAST_LEAD, lv: lv, lvMul: 1 + (window.V2Skills10 ? window.V2Skills10.LV_STEP : 0.12) * (lv - 1),
+        pctMul: 1 + (window.V2Skills10 ? window.V2Skills10.LV_STEP_PCT : 0.07) * (lv - 1),
         family: cfg.family, grade: cfg.grade,
         planned: false, waveT: null, endT: cfg.dur, wi: 0, sched: [], q: 0, feelDone: false,
         castX: h.x, anchors: (function () {
@@ -3711,7 +3772,7 @@
       startHeroCast(cfg.family, cfg.dur, true);
       const e = { type: 'skillCast', id: id, family: cfg.family, grade: cfg.grade, gender: S.gender, x: h.x, anchors: S.skill.anchors.slice(), lv: lv };
       if (ev) ev.push(e); else S.evQ.push(e);
-      // ⑨ 시간 왜곡 — 시전 즉시 '다른 장착 스킬 전체'의 남은 쿨타임을 25 → 60% 감소 (Lv 배율 포함 · 최대 95%)
+      // ⑨ 시간 왜곡 — 시전 즉시 '다른 장착 스킬 전체'의 남은 쿨타임을 25 → 60% 감소 (Lv 배율 포함 · 상한 60%)
       let cut = null, weaken = null;
       // ⑮ 달의 약화 — 시전 즉시 화면 위 적 최대 12마리에게 '받는 피해 +pct%' 8초 부여
       if (cfg.family === 'moon_weaken') {
@@ -3728,7 +3789,7 @@
         if (ev) ev.push(weaken); else S.evQ.push(weaken);
       }
       if (cfg.family === 'time') {
-        const frac = Math.min(0.95, D10.pct(id, lv) / 100);
+        const frac = Math.min(0.60, D10.pct(id, lv) / 100);   // 시간 왜곡 상한 60%
         const reduced = [];
         const seen = {};
         for (let k = 0; k < S.skills.slots.length; k++) {
@@ -3789,9 +3850,9 @@
       }
       // ⑪ 태양의 창 · ⑫ 월식 참격 · ⑬ 유성우 — 화면 안쪽 한계(앞줄부터 cap마리 판정)
       if (cfg.family === 'sun_spear' || cfg.family === 'eclipse_slash' || cfg.family === 'meteor_shower') {
-        const n = Math.min(cfg.cap, S.monsters.length);
-        const last = S.monsters[n - 1];
-        if (cfg.family === 'meteor_shower' && last && last.x > (S.field.left + S.field.w) - 10) return false;
+        // v3.3: 유성우 AUTO — 기존엔 cap번째(8번째) 몹이 화면 오른쪽 끝 밖이면 return false 라
+        //   앞줄 1~7마리가 화면 안에 있어도 AUTO 가 안 쐈다. 이제 화면 안에 앞줄 몬스터(m0 = S.monsters[0])가 있으면 발동한다.
+        //   (m0 가 화면 안쪽 한계 안인지는 아래 gap 조건이 그대로 보장 · 마지막 8번째 몹이 화면 밖이어도 발동)
         return gap <= Math.max(autoScreenGap(), floorGap);
       }
       if (cfg.family === 'meteor') {
@@ -4176,14 +4237,16 @@
       S.skills.activePreset = i;
       S.skills.slots = S.skills.presets[i].slice(0, 6);
       while (S.skills.slots.length < 6) S.skills.slots.push(null);
-      initPbRuntime(false);
+      // v3.3 P0 — 프리셋 교체로 버프 3종·보호막을 즉시 리셋·리필하지 않는다: 남은 주기·지속(acc·onT·active)과 보호막을 그대로 유지
+      //   (기존 initPbRuntime(false) 는 버프 즉시 ON + 보호막 재지급 → 프리셋을 번갈아 누르면 업타임 100% + 무한 리필 구멍)
+      initPbRuntime(true);
       return { ok: true, activePreset: i, slots: S.skills.slots.slice(0, 6) };
     }
     function resetPreset(i) {
       const D = window.V2Skills10;
       i = i | 0; if (!(i >= 0 && i <= 2) || !D) return { ok: false, reason: 'range' };
       S.skills.presets[i] = D.DEFAULT_PRESETS[i].map(function (fam) { return D.bestOwned(S.skills.owned, fam); });
-      if (S.skills.activePreset === i) { S.skills.slots = S.skills.presets[i].slice(0, 6); initPbRuntime(false); }
+      if (S.skills.activePreset === i) { S.skills.slots = S.skills.presets[i].slice(0, 6); initPbRuntime(true); }   // v3.3: 리셋으로도 버프·보호막 리필 0 (시간 유지)
       return { ok: true, activePreset: S.skills.activePreset, presets: S.skills.presets.map(function (a) { return a.slice(); }) };
     }
     // 검증/프리뷰용 — 버프 즉시 발동 (fam: 'batk' | 'bspd' | 'both')
@@ -4420,7 +4483,7 @@
       // ⑭ 불굴의 보호막 — 켜져 있으면 받는 피해 감소(dr%) → 남은 피해를 보호막이 먼저 흡수
       const pbs = S.pb && S.pb.shield;
       if (!dustOn && pbs && pbs.id && pbs.active && (pbs.dr || 0) > 0) {
-        drPct = Math.max(0, Math.min(0.8, pbs.dr / 100));
+        drPct = Math.max(0, Math.min(0.5, pbs.dr / 100));   // 보호막 피해감소 상한 50%
         dmg = Math.max(1, Math.round(dmg * (1 - drPct)));
       }
       if (!dustOn && S.heroInvulnT <= 0 && S.shieldHp > 0) {
@@ -4973,7 +5036,7 @@
       dungeonState: dungeonState, dungeonReward: dungeonReward, DUNGEON: DGN, dustBreakdown: dustBreakdown, dustPhaseHits: dustPhaseHits, dustUnit: dustUnit, dustMorph: dustMorphCheck,
       // 👑✨ 승급(전직) 10티어 (PREVIEW 2026-12-25)
       enterPromotion: enterPromotion, endPromotion: function (reason) { return finishPromotion(null, reason || 'quit'); },
-      promoState: promoState, promoBossHp: promoBossHp, promoBossId: promoBossId, PROMOTION: PROMO, promoMul: promoMul,
+      promoState: promoState, promoBossHp: promoBossHp, promoBossId: promoBossId, promoRecommendedCp: promoRecommendedCp, PROMOTION: PROMO, promoMul: promoMul,
       poseFromU: poseFromU, poseFromLS: poseFromLS, buildBeats: buildBeats,
       castSkill: castSkill, castSlot: castSlot, setAuto: setAuto,
       autoRangeInfo: autoRangeInfo, autoCastable: autoCastable, autoCanCast: autoCanCast,
@@ -4997,9 +5060,9 @@
     expNeed: expNeed, killExp: killExp, baseHpByLv: baseHpByLv, levelUpMaxPlan: levelUpMaxPlan,
     stageInfo: stageInfo, waveEntry: waveEntry, engageGapFor: engageGapFor, spacingFor: spacingFor, bossMaxHp: bossMaxHp, bossHpMul: bossHpMul,
     deathMetaOf: deathMetaOf,
-    bossHpBoost: bossHpBoost, BOSS_HP_BOOST: BOSS_HP_BOOST,
+    bossHpBoost: bossHpBoost, legacyBossHpBoost: legacyBossHpBoost, cpFromStats: cpFromStats, recommendedCp: recommendedCp, expectedClearSec: expectedClearSec, REC_CP_K: REC_CP_K, EXPECT_DPS_PER_CP: EXPECT_DPS_PER_CP, CAST_TAIL_CAP: CAST_TAIL_CAP, BOSS_HP_BOOST: BOSS_HP_BOOST,
     HP_CURVE: HP_CURVE, NEBULA_MIN_MUL: NEBULA_MIN_MUL,
-    PROMO: PROMO, promoBossHp: promoBossHp, promoBossId: promoBossId,
+    PROMO: PROMO, promoBossHp: promoBossHp, promoBossId: promoBossId, promoRecommendedCp: promoRecommendedCp,
     isBossStage: isBossStage, stageNeed: stageNeed, normalsForStage: normalsForStage, paceRewardMul: paceRewardMul, normalStageIndex: normalStageIndex,
     themeIndexOf: themeIndexOf, themeKeyOf: themeKeyOf, themeBossOf: themeBossOf, themeMobsOf: themeMobsOf, themeGlyphOf: themeGlyphOf, hasMotion: hasMotion,
     THEME_KEYS: THEME_KEYS,

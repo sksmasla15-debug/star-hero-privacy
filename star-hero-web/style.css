@@ -4676,7 +4676,6 @@ body[data-tab="stat"] .sp-subtabs { display: inline-flex; }
   border-color: rgba(255, 222, 120, 0.9); background: linear-gradient(180deg, rgba(60, 46, 84, 0.95), rgba(24, 18, 54, 0.97));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 12px rgba(255, 200, 90, 0.3), 0 2px 0 rgba(0, 0, 0, 0.35);
 }
-.pt-row.pt-next-lock { border-style: dashed; border-color: rgba(150, 152, 220, 0.55); }
 .pt-row.pt-locked { opacity: 0.68; }
 .pt-row.pt-locked .pt-emblem-wrap { filter: grayscale(0.7) brightness(0.7); box-shadow: none; }
 .pt-row.pt-locked .pt-name { color: #b6b8e2; }
@@ -7470,3 +7469,235 @@ body.in-dungeon #golemWarn .gw-band { min-height: 44px; max-height: 44px; }
 .lvm-row b { min-width: 0; color: #fff6cf; font-weight: 700; text-align: right; word-break: break-all; }
 .lvm-row.lv b { color: #b8f6ff; font-size: 13px; }
 .lvm-row .lvm-ok { color: #8ff2b6; }
+
+/* web-fix (v3.3): 다음 성장 카드 · 승급 전후 비교 · 천장 진행 바 */
+.ng-card{margin:0 0 10px;padding:10px 12px;border:2px solid #ffd34e;border-radius:14px;background:linear-gradient(180deg,#1b2450,#111736);color:#fff}
+.ng-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}
+.ng-sub{font-size:12px;opacity:.85;text-align:right}
+.ng-btns{display:flex;gap:8px}
+.ng-btn{flex:1;padding:10px 4px;border-radius:10px;border:2px solid #3a4680;background:#232c5e;color:#cfd8ff;font-weight:700;cursor:pointer}
+.ng-btn.ready{border-color:#ffd34e;background:linear-gradient(180deg,#ffe27a,#ffb52e);color:#3a2400}
+.ng-btn em{font-style:normal;font-size:12px}
+.pr-compare{margin-top:8px;padding:7px 9px;border-radius:9px;background:rgba(255,211,78,.14);font-size:12.5px;line-height:1.45}
+.sp-bar{height:8px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.sp-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7cf5ff,#ffd34e);transition:width .4s}
+.so-unified{border-color:#ffd34e}
+
+/* promo-open: 승급 상시 도전 — 권장 CP 미만(open) 카드와 경고 버튼. 잠금이 아니므로 흐리게 죽이지 않는다. */
+.pr-card[data-state="open"] { filter: saturate(0.92); }
+.pr-go.warn, .pt-go.warn { background: linear-gradient(180deg, #f59e0b, #b45309); border-color: rgba(255, 211, 78, 0.65); color: #fff7e0; }
+.sp-bar{height:8px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+.sp-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7cf5ff,#ffd34e);transition:width .4s}
+.so-unified{border-color:#ffd34e}
+
+/* ============================================================
+   readability-pack (2027-01-01) — 가독성 정리 레이어
+   기준: v3.2.6 + web-fix 적용본 style.css 맨 끝에 덧붙임.
+   원칙: 레이아웃 구조는 건드리지 않고, 최소 글자 크기·대비·
+   줄바꿈·잘림·배지/버튼 터치 영역만 끌어올린다.
+   되돌리기: 이 블록만 지우면 원상복구.
+   ============================================================ */
+:root{
+  --ink:#ffffff;
+  --ink-2:#e6e8ff;          /* 본문 보조 */
+  --ink-3:#c3c7f2;          /* 작은 설명 (기존 #9d9fd6 계열보다 밝게) */
+  --ink-dim:#aab0e8;        /* 비활성도 읽히게 */
+  --line:rgba(170,178,255,.45);
+  --badge-bg:#ff4d5e;
+  --focus:#ffe27a;
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{word-break:keep-all;overflow-wrap:break-word;line-height:1.45}
+*,*::before,*::after{box-sizing:border-box}
+
+/* --- 1. 최소 글자 크기 바닥 (기존 6.5~10.5px 452곳) --- */
+/* HUD·재화·레벨 */
+#hud #goldNum,#hud #gemNum,#hud .cp-pill b{font-size:13px}
+#hud .cp-pill em,.cp-pill em{font-size:10.5px}
+.stage-cap,#stageCount,.stage-boss-tag,.boss-tag{font-size:11px}
+#lvPct{font-size:12.5px}
+.lv-exp-num{font-size:10.5px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.lv-strip .lv-up{font-size:12px;min-height:34px;padding:0 10px}
+#bossHud .boss-pct,.boss-pct{font-size:12px}
+/* 스킬바: 이름이 7~8px까지 내려가던 것 */
+body #skillBar .skill .sk-name,.skill .sk-name{font-size:10.5px;line-height:1.15;white-space:normal;word-break:keep-all}
+body #skillBar .sk-sec,#skillBar .sk-sec{font-size:11px}
+body #skillBar .sk-rank,.sk-rank{font-size:10px}
+.sk-pass,.sk-eqbadge,.sk-cnt{font-size:9.5px}
+body #skillBar .dock-ctl .auto-pill,.auto-pill{font-size:12px;min-height:30px}
+.dock-cap{font-size:11px}
+/* 강화/성장 목록 */
+.up-name{font-size:14px}
+.up-lv{font-size:12px}
+.up-sum{font-size:11.5px;color:var(--ink-3)}
+.up-goldmul{font-size:11px}
+.up-cnt{font-size:10.5px}
+.up-lock{font-size:11.5px}
+.up-buy b{font-size:13px}
+.sp-tip,.sp-cap{font-size:12px}
+/* 장비/스킬 카드 */
+.eq-name{font-size:12px;line-height:1.2}
+.eq-atk{font-size:12px}
+.eq-state,.eq-count,.eq-odds{font-size:11px;color:var(--ink-2)}
+.s10-role,.s10-lv{font-size:9.5px}
+.s10-card .sk-eqbadge{font-size:9px}
+.sk-odds,.sk-rowlab{font-size:10.5px}
+.skd-sub,.skd-lv,.skd-own{font-size:12px}
+.skd-tile-lb,.skd-foot,.skd-merge-tag,.skd-elem{font-size:10.5px}
+.eq3-cnt,.eq3-sublb,.eq3-badge{font-size:10.5px}
+.eq3-state,.eq3-chip{font-size:11.5px}
+.eqd-note,.eqd-synth-sub{font-size:12px;line-height:1.45}
+.rv-name{font-size:11px;line-height:1.25}
+.rv-hint{font-size:10.5px;color:var(--ink-3)}
+.rv-new{font-size:9.5px}
+/* 소환/확률 — 법적 고지라 특히 크게 */
+#sumRates,.sum-rates{font-size:11px;line-height:1.5;color:var(--ink-2)}
+.sum-odds,.sum-lv-odds,.eq-odds{font-size:11.5px}
+.so-tbl,#soBody table.so-tbl th,#soBody table.so-tbl td{font-size:12px;line-height:1.5}
+.so-tbl thead th{font-size:11px}
+.so-sub,.so-meta,.so-now{font-size:11.5px;line-height:1.45}
+.sum-pity,.sum-pity .sp-cnt,.sum-pity .sp-cnt em{font-size:12px}
+.sum-next{font-size:11px}
+.sum-pool,.sum-pool i{font-size:11.5px}
+.sum-pool-lv,.sum-pool-lv b{font-size:10.5px}
+.sum-btn b{font-size:12.5px}
+.sum-free,.sum-free i{font-size:10px}
+.pack-note{font-size:10.5px;color:var(--ink-3);white-space:normal;line-height:1.35}
+.pack-name{font-size:13px}
+.store-pane .pack-name{font-size:12px}
+.store-pane .pack-note{font-size:10px}
+.store-pane .pack-best{font-size:9.5px}
+/* 미션/던전/승급/설정/공지 */
+.ms-sub,.ms-row-prog{font-size:11.5px;line-height:1.4}
+.ms-cta,.ms-total{font-size:12px}
+.ms-tier-lb,.ms-tier-rw{font-size:11.5px}
+.ms-tier-st{font-size:10.5px}
+.dgn-foot,.dgn-keys,.dgn-f-sub,.dgn-f-row{font-size:11.5px;line-height:1.4}
+.dgr-badge,.dgn-exp-tag{font-size:10.5px}
+.pr-cur,.pr-next,.pr-reward,.pr-go{font-size:12px}
+.pr-f-sub,.prr-note{font-size:11.5px;line-height:1.4}
+.stg-badge,.stg-tab{font-size:12px}
+.stg-block-name,.stg-pv-theme{font-size:11.5px}
+.stg-pv-tag,.stg-pv-note,.stg-fine{font-size:10.5px;line-height:1.4}
+.set-sub,.um-sub{font-size:12px;line-height:1.4;color:var(--ink-2)}
+.set-info-note,.fb-note,.bk-note{font-size:11.5px;line-height:1.45;color:var(--ink-2)}
+.nt-tag,.nt-date,.nt-n{font-size:10.5px}
+.ads-fine,.ads-test-note{font-size:11px;line-height:1.45}
+#offlineModal .off-note{font-size:12px;line-height:1.45}
+.off-badge .ob-txt{font-size:11px}
+#guideBar .gb-x span{font-size:11px}
+.bulk-btn{font-size:12px;min-height:40px}
+.eq-tool{font-size:12px;min-height:36px}
+.eq-tool.mini,.s10-presets .eq-tool.mini.sk-auto-btn{font-size:11px;min-height:32px}
+
+/* --- 2. 잘림: nowrap+ellipsis로 사라지던 텍스트는 2줄까지 --- */
+.up-name,.eq-name,.pack-name,.sf-name,.sf-sub,.up-sum,.up-goldmul,
+.ms-sub,.dgn-f-sub,.pr-f-sub,.set-sub,.um-sub{
+  white-space:normal;overflow:hidden;text-overflow:clip;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+}
+.sf-sub{font-size:10.5px;color:var(--ink-3);line-height:1.35}
+.sf-name{font-size:13.5px;line-height:1.25}
+
+/* --- 3. 대비: 흐린 보라 글자 일괄 상향 --- */
+.up-sum,.eq-state,.rv-hint,.pack-note,.sf-sub,.so-meta,.dgn-foot,
+.set-info-note,.fb-note,.ads-fine,.stg-fine,.skd-foot,.eqd-note{
+  color:var(--ink-3);
+}
+/* 쿨타임 중 아이콘이 새까매지던 것: 절반만 어둡게 + 숫자 또렷하게 */
+.skill.cooling .sk-ico,.skill.passive-slot.cooling .sk-ico{filter:grayscale(.55) brightness(.72)}
+.skill.cooling .sk-sweep{background:rgba(6,8,28,.42)}
+/* 비활성 버튼도 글자는 읽히게 */
+button:disabled,.disabled{opacity:.62}
+button:disabled *,.disabled *{color:var(--ink-2)}
+
+/* --- 4. 버튼/배지: 터치 영역과 숫자 가독성 --- */
+button,.pill,.eq-tool,.bulk-btn,.shop-tab{min-height:40px}
+.shop-tab{font-size:13.5px;padding:0 12px}
+.menu-badge,.mission-badge,.rv-badge,.eq3-badge,.dgr-badge,.pr-badge em,.sp-badge,.ps-badge{
+  min-width:20px;min-height:20px;padding:1px 6px;font-size:11.5px;font-weight:800;
+  line-height:1.2;border-radius:999px;
+}
+/* 빨간 점: 사방에 떠서 의미가 죽던 것 — 작게 + 흰 링으로 구분만 */
+.menu-dot,.menu-ndot,.ms-dot,.sub-dot,.set-sec-dot,.off-badge .ob-dot{
+  width:9px;height:9px;background:var(--badge-bg);
+  box-shadow:0 0 0 1.5px rgba(10,12,40,.95);
+}
+/* 포커스/눌림 상태가 보이게 */
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button:active{filter:brightness(1.12)}
+
+/* --- 5. 정보 밀도/겹침: 여백과 안전영역 --- */
+#hud{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+.pill{height:auto;min-height:44px;padding:6px 14px}
+#themeBanner{font-size:13px;height:auto;min-height:30px;padding:5px 14px;max-width:92vw;white-space:normal;text-align:center}
+#toastTopProbe{max-width:92vw}
+.clear-note,#stageClear .clear-note{font-size:12.5px;line-height:1.45}
+.boss-fail-hint .bfh-sub,.boss-fail-hint .bfh-cp,.boss-fail-hint .bfh-lp{font-size:11.5px;line-height:1.45}
+/* 작은 화면에서는 한 단계 더: 핵심 숫자만 유지하고 보조 문구 축소 금지 */
+@media (max-width:380px){
+  #hud #goldNum,#hud #gemNum{font-size:12.5px}
+  .up-name{font-size:13.5px}
+  body #skillBar .skill .sk-name{font-size:10px}
+  .shop-tab{font-size:13px;padding:0 9px}
+}
+/* 글자 크기 설정(설정에 토글 추가 시 body.fs-large) */
+body.fs-large{font-size:112.5%}
+body.fs-large .up-name,body.fs-large .eq-name,body.fs-large .sf-name{font-size:15px}
+body.fs-large .up-sum,body.fs-large .ms-sub,body.fs-large .set-sub{font-size:13px}
+@media (prefers-reduced-motion:reduce){
+  .off-badge{animation:none}
+}
+
+/* ============================================================
+   v3.3 보정 레이어 (2027-01-01) — readability-pack 실측 뒤 최소 수정
+   ① HUD 좌우 패딩을 기존 반응형 값으로 복원 (10px 고정이 360·390 HUD 한 줄을 넘치게 해서 ⚙·≡ 가 잘림)
+   ② .pill 터치 높이/패딩 원복 — readability 는 .pill 을 44px·패딩 14px 로 덮었으나 기존에도 44/40px 이었고,
+      덮어쓴 탓에 ⚙·≡ 아이콘 버튼과 스테이지 필(28px)이 밀리거나 커져 보스 HUD 와 겹쳤다
+   ③ 스테이지 필 높이 28px 복원 (보스 HUD·WARNING 띠와 겹침 0)
+   ============================================================ */
+@media (min-width: 461px){ #hud{padding-left:12px;padding-right:12px} }
+@media (max-width: 460px){ #hud{padding-left:8px;padding-right:8px} }
+@media (max-width: 430px){ #hud{padding-left:4px;padding-right:4px} }
+@media (max-width: 380px){ #hud{padding-left:3px;padding-right:3px} }
+.pill{height:44px;min-height:0;padding:0 14px}
+@media (max-width: 460px){ .pill{height:40px} }
+.pill.hud-ico,.hud-ico{padding:0}
+#stageWrap .stage-pill{height:28px;min-height:28px}
+/* ④ 확률표(8열) — readability 의 12px 는 360px 에서 6개 등급 열이 서로 붙거나 2px 넘침 → 화면 폭따라 최소 축소 (법적 고지 가독성은 11px 선 유지) */
+#soBody table.so-tbl th,#soBody table.so-tbl td{font-size:11.5px;letter-spacing:-0.3px;padding-left:0;padding-right:0}
+#soBody table.so-tbl thead th{font-size:10.5px}
+@media (max-width: 400px){
+  #soBody table.so-tbl th,#soBody table.so-tbl td{font-size:10.5px;letter-spacing:-0.35px}
+  #soBody table.so-tbl thead th{font-size:9.5px}
+}
+/* ⑤ 강화 탭 일괄 버튼(×1/×10/×100/MAX) — readability 의 12px·40px 가 360~412px 에서 오른쪽으로 넘침 → 기존 컴팩트 높이/크기 복원 */
+.bulk-btn{height:24px;min-height:24px;font-size:11px}
+@media (max-width: 410px){ .bulk-btn{font-size:10.5px} }
+@media (max-width: 365px){ .bulk-btn{font-size:10px} }
+/* ⑥ 하단 탭(강화/성장/스킬/전직/상점/던전) — readability 의 13.5px·패딩 12px·40px 가 6탭을 넓혀 그 옆 일괄 버튼을 화면 밖으로 밀었다 → 원래 반응형 크기 복원 */
+.shop-tab{min-height:26px;height:26px;font-size:12.5px;padding:0 3px}
+@media (max-width: 460px){ .shop-tab{font-size:11.5px} }
+@media (max-width: 380px){ body .shop-tab{font-size:11px;padding:0 4px} }
+/* ⑦ PC 넓은 화면(≥560px) — 좌우로 늘어나지 않는 가운데 480px 모바일 컬럼 (app.js applyResize 도 같은 480 폭으로 캔버스·전장을 그림) */
+@media (min-width: 560px) {
+  html { background: #05061a; }
+  body { width: 480px; max-width: 480px; margin: 0 auto; height: 100vh; overflow: hidden; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 1px rgba(120, 130, 230, 0.30), 0 0 48px rgba(0, 0, 0, 0.70); }
+  /* HUD 를 좁은 폰(≤430)과 같은 밀도로 — 480 컬럼에서 ⚙·≡ 가 컬럼 밖으로 밀리지 않게 */
+  .hud-spring { display: none; }
+  #hud { gap: 4px; padding-left: 8px; padding-right: 8px; }
+  #hud .pill { height: 40px; min-height: 40px; }
+  #hud .mp-nick, #hud .mp-tier { display: none; }
+  #hud > .pill.hud-ico { width: 30px; }
+  #hud .cp-pill em { display: none; }
+  #hud .cp-pill { padding: 0 6px 0 5px; gap: 2px; }
+  #hud .gold-pill { padding: 0 8px 0 7px; gap: 4px; }
+  #hud .gem-pill { padding: 0 7px 0 6px; gap: 4px; }
+  #hud #goldNum, #hud #gemNum { font-size: 13px; }
+  #hud .cp-pill b { font-size: 13px; }
+}
+/* ⑧ 전직 티어 목록 부제(권장 CP · 내 CP %) — readability 폰트 확대로 7px 잘림(… 표시) → 자간만 좁혀 전체 표시 */
+.pt-row .pt-need{letter-spacing:-0.3px; white-space:normal; line-height:1.15; word-break:keep-all}
+/* ⑨ 확률표 부제(#soSub) 360px 말줄임 21px · 소환 풀 탭 라벨 '방어구' 3px 잘림(390) → 작은 화면에서만 살짝 축소 */
+@media (max-width: 400px){ .so-sub{font-size:10.5px} .sum-pool{font-size:11px} }

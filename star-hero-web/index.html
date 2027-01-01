@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.2.7</title>
+<title>별빛 용사 키우기 v3.3</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -357,14 +357,14 @@
   <div class="sp-body" id="spBody" hidden>
    <!-- 스탯 보기 -->
    <div class="sp-pane" id="spStatPane">
-    <!-- 👑✨ 승급(전직) 티어 카드 — 성장 탭 맨 위 · 현재 티어 배지 + 영구 ATK·HP 배수 + 다음 티어/해금 + [승급 도전] -->
-    <div class="pr-card" id="promoCard" data-state="locked">
+    <!-- 👑✨ 승급(전직) 티어 카드 — 성장 탭 맨 위 · 현재 티어 배지 + 영구 ATK·HP 배수 + 다음 티어/권장 CP + [승급 도전] (스테이지 무관 상시 도전) -->
+    <div class="pr-card" id="promoCard" data-state="open">
       <div class="pr-row1">
         <span class="pr-badge" id="promoBadge" aria-label="현재 승급 티어"><img id="promoTierEmblem" class="pr-emblem cur" alt="" aria-hidden="true" draggable="false"><b id="promoTierName">별먼지</b><em id="promoTierMul">×1.0</em></span>
         <span class="pr-cur" id="promoCur">영구 공격력·HP ×1.0</span>
       </div>
       <div class="pr-row2">
-        <span class="pr-next" id="promoNext">다음 <b>새벽별</b> ×2.0 · STAGE 15 해금</span>
+        <span class="pr-next" id="promoNext">다음 <b>새벽별</b> ×2.0 · 권장 CP 안내 · 언제든 도전 가능</span>
         <span class="pr-reward" id="promoReward">+100💎</span>
         <button class="pr-go" id="promoGo" type="button" aria-label="승급 도전 · 새벽별 ×2.0 · 제한 30초">⚔️ 승급 도전</button>
       </div>
@@ -411,7 +411,7 @@
       </button>
     </div>
    </div>
-   <!-- 👑 전직 전용 보기 (PREVIEW 2026-12-26 · 슬레이어 키우기식) — 10티어 전체를 2열×5줄로 한눈에: 보석·성좌 엠블럼 + 배수 + 해금 스테이지 + 완료/현재/잠김 + [승급 도전] -->
+   <!-- 👑 전직 전용 보기 (PREVIEW 2026-12-26 · 슬레이어 키우기식) — 10티어 전체를 2열×5줄로 한눈에: 보석·성좌 엠블럼 + 배수 + 권장 CP + 완료/현재/도전 가능/순서 대기 + [승급 도전] -->
    <div class="sp-pane sp-promo" id="spPromoPane" hidden>
     <div class="pt-grid" id="promoTierList" role="list" aria-label="전직 10티어 전체 목록"></div>
    </div>
@@ -933,7 +933,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.2.7</span>
+          <span class="set-sub">별빛 용사 키우기 v3.3</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1039,7 +1039,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2.7</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.3</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1091,13 +1091,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">🛠️ v3.2.7 출시 전 점검 패치</h2>
+          <h2 class="um-title" id="pkTitle">☄️ v3.3 첫 보스 완화 · 스킬 밸런스 패치</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.2.7 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.3 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
@@ -1116,11 +1116,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v3.2.7 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.3 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.3 — 첫 보스 완화 · 스킬 밸런스 패치 공지 (2027-01-01) -->
+        <div class="nt-item" data-nid="patch_v33_20270101">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.3 첫 보스 완화 · 스킬 밸런스 패치 안내</b><span class="nt-d">첫 보스(STAGE 10)의 체력이 358,400 → 112,000 로 줄어 초반 성장이 훨씬 수월해졌어요. 20·30·40층 보스도 단계적으로 완화되고 50층부터는 기존과 같으며, 승급 시험 난이도는 그대로예요. 보스 실패 안내·승급 카드·전투력 계산은 모두 같은 권장 전투력 식으로 통일했어요(STAGE 10 권장 CP 1,680, 실패 카드에 내 CP 비율·예상 처치 시간 표시). 승급 도전은 스테이지와 상관없이 언제든 가능하고 권장 미만이면 경고만 띄우며, 성장 탭 맨 위에는 [일괄 장착·일괄 합성·보상 일괄 수령] 다음 성장 카드가 추가됐어요. 스킬은 코어 4종의 파동 감쇠(100/60/40/30/25%), 액티브와 버프·패시브의 레벨 배율 분리(액티브 +12%/Lv · 버프·패시브 +7%/Lv), 상한(받는 피해 증가 60% · 보호막 피해 감소 50% · 시간 왜곡 60% · 별빛 흡혈 초당 1.5%)이 적용되고 신규 4종(태양의 창·월식 참격·성광 돌진·유성우)이 상향됐어요. 유성우는 앞줄 몬스터가 화면 안에 있으면 자동으로 발동하고, 전투 중 프리셋을 바꿔도 버프·보호막이 리필되지 않으며, 마지막 타격 뒤 후딜은 0.25초로 캡되어 평타가 더 자주 들어가요. 확률표 기준일·시스템 안내는 v3.2.7 기준을 유지합니다.</span></div>
+        </div>
         <!-- 🆕 v3.2.7 — 출시 전 점검 패치 공지 (2027-01-01) -->
         <div class="nt-item" data-nid="patch_v327_20270101">
           <span class="nt-tag new">업데이트</span>
@@ -1143,7 +1148,7 @@
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v3.2.7 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.3 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>

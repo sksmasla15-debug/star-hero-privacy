@@ -2,7 +2,7 @@
    · 2026-12-26 PREVIEW: ZIP(20) 신규 6종(태양의 창·월식 참격·유성우·불굴의 보호막·달의 약화·별빛 흡혈) + ZIP(21) 성광 돌진(holy_dash) 추가
        11 sun_spear      태양의 창     [액티브·전설·☀️] CD 9s · 전방 일직선 최대 6마리 관통 + 화상 도트 (0.5s마다 0.15×ATK · 4s)
        12 eclipse_slash  월식 참격     [액티브·전설·🌙] CD 12s · 거대 회전 베기 최대 5마리 + 받는 피해 +15%(Lv1) 3.5s
-       13 meteor_shower  유성우       [액티브·신화·⭐] CD 15s · 하늘 폭격 4파동 × 최대 8마리 다단히트 (파동 1.8×)
+       13 meteor_shower  유성우       [액티브·신화·⭐] CD 15s · 하늘 폭격 4파동 × 최대 8마리 다단히트 (파동 2.6×)
        14 sun_shield     불굴의 보호막 [버프·영웅·☀️] 24s마다 8s · 최대 HP 26%(Lv1) 보호막 + 받는 피해 −28%(Lv1)
        15 moon_weaken    달의 약화     [특수·영웅·🌙] CD 16s · 적 전체(최대 12마리) 방어력↓ 받는 피해 +25%(Lv1) 8s
        16 star_lifesteal 별빛 흡혈     [패시브·영웅·⭐] 타격 시 최대 HP 0.9%(Lv1) 회복 (0.75s 간격 · 평타·스킬 모두)
@@ -26,7 +26,7 @@
    · ☀️🌙⭐ 3원소 상성 (PREVIEW 2026-12-25): 태양→달→별→태양 · 유리 ×1.30 · 동일/무속성 ×1.00 · 불리 ×0.85
         태양: 유성 일섬 · 별빛 심판 · 전장의 기세 / 달: 초승달 검파 · 시간 왜곡 · 별빛 가속 / 별: 성운 폭발 · 은하 쇄도 · 성좌의 집념 · 황금 수확
    · 등급 6종: 1 일반 → 2 희귀 → 3 영웅 → 4 전설 → 5 신화 → 6 성좌
-   · 중복 1장 획득 = Lv +1 (최대 10) → 위력 +8%/Lv · 같은 스킬 중복 5장 → 다음 등급 1장 진화 */
+   · 중복 1장 획득 = Lv +1 (최대 10) → 액티브 위력 +12%/Lv · 버프·패시브 % 수치 +7%/Lv · 같은 스킬 중복 5장 → 다음 등급 1장 진화 */
 window.V2Skills10 = (function () {
   'use strict';
 
@@ -96,18 +96,18 @@ window.V2Skills10 = (function () {
   }
   const NEW = {
     sun_spear: {
-      fixedGrade: 4, cd: _scaled(9.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(2.7, 4), cap: [6, 6, 6, 6, 6, 6], dur: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9], step: [0, 0, 0, 0, 0, 0], stagger: 0.02, startT: 0.18,
+      fixedGrade: 4, cd: _scaled(9.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(4.2, 4), cap: [6, 6, 6, 6, 6, 6], dur: [0.9, 0.9, 0.9, 0.9, 0.9, 0.9], step: [0, 0, 0, 0, 0, 0], stagger: 0.02, startT: 0.18,
       burnTick: 0.5, burnDur: 4.0, burnMult: 0.15,
     },
     eclipse_slash: {
-      fixedGrade: 4, cd: _scaled(12.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(3.3, 4), cap: [5, 5, 5, 5, 5, 5], dur: [0.98, 0.98, 0.98, 0.98, 0.98, 0.98], step: [0, 0, 0, 0, 0, 0], stagger: 0.02, startT: 0.24,
+      fixedGrade: 4, cd: _scaled(12.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(4.5, 4), cap: [5, 5, 5, 5, 5, 5], dur: [0.98, 0.98, 0.98, 0.98, 0.98, 0.98], step: [0, 0, 0, 0, 0, 0], stagger: 0.02, startT: 0.24,
       vulnPct: [9, 10, 12, 15, 17, 20], vulnDur: 3.5,
     },
     meteor_shower: {
-      fixedGrade: 5, cd: _scaled(15.0, 5), hits: [4, 4, 4, 4, 4, 4], mult: _scaled(1.8, 5), cap: [8, 8, 8, 8, 8, 8], dur: [1.95, 1.95, 1.95, 1.95, 1.95, 1.95], step: [0.16, 0.16, 0.16, 0.16, 0.16, 0.16], stagger: 0.025, startT: 0.32,
+      fixedGrade: 5, cd: _scaled(15.0, 5), hits: [4, 4, 4, 4, 4, 4], mult: _scaled(2.6, 5), cap: [8, 8, 8, 8, 8, 8], dur: [1.95, 1.95, 1.95, 1.95, 1.95, 1.95], step: [0.16, 0.16, 0.16, 0.16, 0.16, 0.16], stagger: 0.025, startT: 0.32,
     },
     holy_dash: {
-      fixedGrade: 4, cd: _scaled(10.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(2.4, 4), cap: [8, 8, 8, 8, 8, 8], dur: [0.92, 0.92, 0.92, 0.92, 0.92, 0.92], step: [0, 0, 0, 0, 0, 0], stagger: 0.035, startT: 0.10,
+      fixedGrade: 4, cd: _scaled(10.0, 4), hits: [1, 1, 1, 1, 1, 1], mult: _scaled(3.8, 4), cap: [8, 8, 8, 8, 8, 8], dur: [0.92, 0.92, 0.92, 0.92, 0.92, 0.92], step: [0, 0, 0, 0, 0, 0], stagger: 0.035, startT: 0.10,
       dash: 190, dashStart: 0.06, dashEnd: 0.24, startX: 130,
     },
   };
@@ -196,7 +196,13 @@ window.V2Skills10 = (function () {
   const MERGE_NEED = 5;
   const MERGE_MAX_GRADE = 5;                      // v3.0: 1→2 … 4→5 랜덤 합성 가능 · 5 신화 → 6 성좌 는 각성 전용 (합성 차단)
   const ENH_COST = [1, 2, 3, 5, 7, 10, 14, 19, 25];   // v3.0 강화(Lv.n→n+1) 필요 같은 스킬 중복 카드 수 · 합계 86장 (Lv.1→10)
-  const LV_STEP = 0.25, LV_MAX = 10;             // v3.0: Lv.1→10 = ×3.25 (등급 점프와 맞먹는 큰 보상)
+  const LV_STEP = 0.12, LV_MAX = 10;             // 스킬 밸런스 조정: 액티브 Lv당 +12% (Lv.10 = ×2.08)
+  const LV_STEP_PCT = 0.07;                      // 버프·패시브·특수 % 수치 전용 Lv당 +7% (Lv.10 = ×1.63)
+  const WAVE_FALLOFF = [1, 0.6, 0.4, 0.3, 0.25]; // 코어 4종 파동 감쇠 (1파동 100% → 5파동 25%)
+  const DEBUFF_CAP = 60;                         // 받는 피해 증가(월식+달의 약화) 합산 상한 %
+  const SHIELD_DR_CAP = 50;                      // 불굴의 보호막 받는 피해 감소 상한 %
+  const TIME_CUT_CAP = 60;                       // 시간 왜곡 쿨타임 감소 상한 %
+  const LEECH_PER_SEC_CAP = 1.5;                 // 별빛 흡혈 초당 회복 상한 (최대 HP %/초)
   const SPD_CAP = 2.5;                            // 별빛 가속 포함 총 공격속도 하드 상한
 
   const LIST = [];
@@ -263,9 +269,11 @@ window.V2Skills10 = (function () {
   function gradeInfo(ix) { return GRADES[Math.max(0, Math.min(GRADES.length - 1, (ix | 0) - 1))]; }
   function nextId(id) { const it = BY_ID[id]; if (!it || it.grade >= 6) return null; const nid = it.family + '_' + (it.grade + 1); return BY_ID[nid] ? nid : null; }
   function lvMul(lv) { return 1 + LV_STEP * Math.max(0, Math.min(LV_MAX, (lv | 0) || 1) - 1); }
+  function pctMul(lv) { return 1 + LV_STEP_PCT * Math.max(0, Math.min(LV_MAX, (lv | 0) || 1) - 1); }
+  function waveFalloffSum(hits) { let s = 0; for (let i = 0; i < Math.max(0, hits | 0); i++) s += WAVE_FALLOFF[Math.min(i, WAVE_FALLOFF.length - 1)]; return +s.toFixed(2); }
   function totalMult(id, lv) { const it = BY_ID[id]; return it && it.mult != null ? +(it.mult * lvMul(lv)).toFixed(3) : 0; }
-  // 버프·패시브·특수 수치 (%) — 등급 값 × Lv 배율 (Lv.1 이면 표 값 그대로)
-  function pct(id, lv) { const it = BY_ID[id]; return it && it.value != null ? +(it.value * lvMul(lv)).toFixed(1) : 0; }
+  // 버프·패시브·특수 수치 (%) — 등급 값 × % 전용 Lv 배율 (Lv.1 이면 표 값 그대로)
+  function pct(id, lv) { const it = BY_ID[id]; return it && it.value != null ? +(it.value * pctMul(lv)).toFixed(1) : 0; }
   function pctText(v) { return (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, ''); }
   // 계열별 보유 최고 등급 id
   function bestOwned(owned, fam) {
@@ -340,9 +348,10 @@ window.V2Skills10 = (function () {
 
   return {
     GRADES: GRADES, FEEL: FEEL, TUNE: TUNE, GALAXY: GALAXY, FAMILIES: FAMILIES, LIST: LIST, NEW: NEW, BY_GRADE: BY_GRADE, familiesForGrade: familiesForGrade, DEFAULT_FAMILIES: FAMILIES.filter(function (f) { return !f.fixedGrade; }), JUDGEMENT_RADIUS: JUDGEMENT_RADIUS, EXPLOSION_RADIUS: EXPLOSION_RADIUS,
-    RATES: RATES, SKILL_RATES: SKILL_RATES, ratesFor: ratesFor, individualRates: individualRates, bulkMergePlan: bulkMergePlan, COST_ONE: COST_ONE, COST_FIVE: COST_FIVE, COST_TEN: COST_TEN, COST_THIRTY: COST_THIRTY, MERGE_NEED: MERGE_NEED, MERGE_MAX_GRADE: MERGE_MAX_GRADE, ENH_COST: ENH_COST, enhNeed: enhNeed, canMergeGrade: canMergeGrade, mergePool: mergePool, randomMergeTarget: randomMergeTarget, TGT_ADD: TGT_ADD, GRADE_DMG: GRADE_DMG, LV_STEP: LV_STEP, LV_MAX: LV_MAX, SPD_CAP: SPD_CAP,
+    RATES: RATES, SKILL_RATES: SKILL_RATES, ratesFor: ratesFor, individualRates: individualRates, bulkMergePlan: bulkMergePlan, COST_ONE: COST_ONE, COST_FIVE: COST_FIVE, COST_TEN: COST_TEN, COST_THIRTY: COST_THIRTY, MERGE_NEED: MERGE_NEED, MERGE_MAX_GRADE: MERGE_MAX_GRADE, ENH_COST: ENH_COST, enhNeed: enhNeed, canMergeGrade: canMergeGrade, mergePool: mergePool, randomMergeTarget: randomMergeTarget, TGT_ADD: TGT_ADD, GRADE_DMG: GRADE_DMG, LV_STEP: LV_STEP, LV_STEP_PCT: LV_STEP_PCT, LV_MAX: LV_MAX, SPD_CAP: SPD_CAP,
+    WAVE_FALLOFF: WAVE_FALLOFF, DEBUFF_CAP: DEBUFF_CAP, SHIELD_DR_CAP: SHIELD_DR_CAP, TIME_CUT_CAP: TIME_CUT_CAP, LEECH_PER_SEC_CAP: LEECH_PER_SEC_CAP,
     DEFAULT_OWNED: DEFAULT_OWNED, DEFAULT_LV: DEFAULT_LV, DEFAULT_PRESETS: DEFAULT_PRESETS, ROLE_ORDER: ROLE_ORDER,
     byId: byId, familyOf: familyOf, familyInfo: familyInfo, gradeOf: gradeOf, gradeInfo: gradeInfo, nextId: nextId, targetText: targetText,
-    lvMul: lvMul, totalMult: totalMult, pct: pct, pctText: pctText, bestOwned: bestOwned, roll: roll,
+    lvMul: lvMul, pctMul: pctMul, waveFalloffSum: waveFalloffSum, totalMult: totalMult, pct: pct, pctText: pctText, bestOwned: bestOwned, roll: roll,
   };
 })();
