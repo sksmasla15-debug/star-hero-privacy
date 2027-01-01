@@ -8255,3 +8255,143 @@ body.dgnm-open #shopToast { z-index: 40; }   /* 소탕·열쇠 소진 토스트�
 @media (prefers-reduced-motion: reduce) {
   #dgnModal.on, .dgnm-card.pop { animation: none; }
 }
+
+
+/* ============================================================
+   🧹✨ v3.5.1 — 성장 탭 초깔끔 + 스킬 탭 슬레이어식 큰 아이콘 (2027-01-01)
+   · ① 성장 탭: '🚀 다음 성장' 카드 제거 · 승급 카드 1줄 초깔끔(3줄 비교 박스 제거 · 권장 CP 문구는 title/aria 로)
+   · ② 스킬 탭: 숫자 프리셋 [1][2][3] · 정사각 장착 슬롯 6칸 · 4열 큰 정사각 아이콘 + 얇은 게이지 바 + 이름 1줄
+      (v3.4 무광 다크 톤 유지 · 등급 컬러 테두리 · 합성/강화 가능 시 게이지 민트 강조)
+   · 지우면 v3.5 원상복구 (독립 레이어)
+   ============================================================ */
+
+/* ───────── ① 성장 탭 — 다음 성장 카드 제거 + 승급 카드 1줄 ───────── */
+#nextGrowth, #promoCompare { display: none !important; }
+
+#shop #promoCard.pr-card {
+  display: flex; flex-direction: row; align-items: center; gap: 5px;
+  min-height: 42px; padding: 5px 6px; border-radius: 10px;
+}
+#shop #promoCard .pr-row1, #shop #promoCard .pr-row2 { display: contents; }
+#shop #promoCard .pr-cur { display: none; }
+#shop #promoCard .pr-badge {
+  flex: none; height: 28px; padding: 0 8px 0 4px; gap: 3px; border-radius: 14px;
+  font-size: 12px; line-height: 1;
+}
+#shop #promoCard .pr-badge .pr-emblem.cur { width: 21px; height: 21px; margin-left: 0; filter: none; }
+#shop #promoCard .pr-badge em { font-size: 11px; }
+#shop #promoCard .pr-next {
+  flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.15; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.1px;
+}
+#shop #promoCard .pr-next .pr-emblem.next { width: 17px; height: 17px; margin-right: 0; vertical-align: -3px; filter: none; }
+#shop #promoCard .pr-reward { flex: none; font-size: 12px; }
+#shop #promoCard .pr-go { flex: none; height: 30px; padding: 0 9px; border-radius: 8px; font-size: 11px; }
+
+
+/* ───────── ② 스킬 탭 — 프리셋 숫자 버튼 [1][2][3] ───────── */
+#shop #skPresets { height: 28px; gap: 4px; }
+#shop .s10-pre-cap { display: none; }
+#shop .s10-pre {
+  width: 30px; height: 28px; padding: 0; gap: 0; justify-content: center; border-radius: 8px;
+  border: 1px solid #34323c; background: #262529; color: #b9b6c6; font-size: 12px;
+}
+#shop .s10-pre b, #shop .s10-pre.on b {
+  display: inline-flex; width: auto; height: auto; border-radius: 0; margin: 0;
+  background: transparent; color: inherit;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 13px; font-weight: 700; line-height: 1;
+}
+#shop .s10-pre span { display: none; }
+#shop .s10-pre.on { border-color: #d59a22; background: #f2a52b; color: #1d1200; }
+#shop .s10-presets .sk-auto-btn { height: 28px; padding: 0 8px; border-radius: 8px; font-size: 10.5px; }
+#shop .s10-awake-btn { height: 28px; padding: 0 8px; border-radius: 8px; font-size: 10.5px; }
+#shop .sk-auto-full { display: none; }
+#shop .sk-auto-short { display: inline; }
+#shop .s10-loadcap { font-size: 10px; padding-left: 2px; }
+
+/* ───────── ③ 장착 슬롯 6칸 — 정사각 · 큰 도트 아이콘 ───────── */
+#shop #s10Load { gap: 4px; }
+#shop .s10-lcell {
+  height: auto; aspect-ratio: 1 / 1; padding: 2px; border-radius: 9px;
+  border: 1px solid #34323c; background: #1c1b21; overflow: hidden;
+}
+#shop .s10-lcell.on { border-color: var(--tc, #6b6a8a); background: #26253a; }
+#shop .s10-lcell img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: none; }
+#shop .s10-lcell .s10-lrank { left: 3px; top: 3px; padding: 1px 4px; border-radius: 4px; font-size: 8px; line-height: 1.1; background: #3a3845; color: #b9b6c6; }
+#shop .s10-lcell.on .s10-lrank { background: var(--tc, #3a3845); color: #14131a; }
+
+/* ───────── ④ 스킬 카드 4열 — 큰 정사각 아이콘 + 게이지 바 + 이름 ───────── */
+#shop .s10-grid { gap: 10px 4px; padding: 6px 1px 4px; }
+#shop .s10-card { --sk-ico: 64px; }
+#shop .s10-card, #shop .s10-card.owned, #shop .s10-card.locked, #shop .s10-card.eq, #shop .s10-card[data-grade="6"].eq {
+  position: relative; height: auto; padding: 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; overflow: visible;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0;
+  transition: transform 0.07s ease-out;
+}
+#shop .s10-card > img:not(.s10-elem) {
+  width: var(--sk-ico); height: var(--sk-ico); margin: 0; align-self: center; flex: none;
+  box-sizing: border-box; padding: 2px; border-radius: 12px;
+  border: 1.5px solid #34323c; background: #1d1c22;
+  object-fit: contain; image-rendering: pixelated;
+  filter: none;
+}
+#shop .s10-card.owned > img:not(.s10-elem) { border-color: var(--tc, #c8cede); background: #232227; }
+#shop .s10-card.eq > img:not(.s10-elem) { border-width: 2px; border-color: var(--tc, #f2a52b); background: #2a2932; }
+#shop .s10-card.locked > img:not(.s10-elem) { filter: grayscale(0.85) brightness(0.62); opacity: 0.55; }
+
+/* 카드 안 잡다한 배지·텍스트 정리 (DOM 은 유지 · aria-label 에 정보 보존) */
+#shop .s10-card .s10-role, #shop .s10-card .s10-elem { display: none !important; }
+
+/* 등급 게이지 바 — 아이콘 바로 아래 · 숫자(Lv/강화/합성) · 가능 시 민트, 최고 레벨은 등급색 */
+#shop .s10-gauge {
+  position: relative; display: block; flex: none; width: var(--sk-ico); height: 13px; margin-top: 4px;
+  border-radius: 5px; background: #101015; overflow: hidden;
+}
+#shop .s10-gfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; background: #2463d6; }
+#shop .s10-gtxt {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 3px;
+  height: 13px; line-height: 13px; text-align: center;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 8px; font-weight: 700; letter-spacing: -0.2px;
+  color: #ffffff; text-shadow: none; white-space: nowrap; overflow: hidden;
+}
+#shop .s10-gtxt em, #shop .s10-gtxt b { font-style: normal; font-weight: 700; }
+#shop .s10-card.rdy .s10-gfill { background: #37e0a8; }
+#shop .s10-card.rdy .s10-gtxt { color: #05271b; }
+#shop .s10-card.maxlv .s10-gfill { background: var(--tc, #f2a52b); }
+#shop .s10-card.maxlv .s10-gtxt { color: #17161a; }
+#shop .s10-card.locked .s10-gauge { background: #17161b; box-shadow: inset 0 0 0 1px #26252d; }
+#shop .s10-card.locked .s10-gtxt { color: #8f8c9c; }
+
+/* 스킬 이름 — 게이지 바 바로 아래 1줄 · 단색 · text-shadow 없음 */
+#shop .s10-name {
+  display: block; flex: none; width: 100%; margin: 3px 0 0; padding: 0;
+  font-size: 11px; font-weight: 700; line-height: 1.15; letter-spacing: -0.3px;
+  color: #eceaf4; text-shadow: none; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#shop .s10-card.locked .s10-name { color: #8f8c9c; }
+
+/* 장착 중 미니 배지 — 아이콘 왼쪽 위 모서리 (앰버) */
+#shop .s10-card .sk-eqbadge {
+  position: absolute; left: calc(50% - var(--sk-ico) / 2 - 4px); top: -5px; right: auto;
+  height: 15px; padding: 0 5px; border-radius: 8px; line-height: 15px;
+  font-style: normal; font-size: 8px; font-weight: 700; letter-spacing: -0.2px;
+  background: #f2a52b; color: #1d1200; box-shadow: none; z-index: 3; pointer-events: none;
+}
+
+/* 합성 가능 — 아이콘 오른쪽 위 모서리 앰버 원형 [+] (기존 sk-merge 클릭 로직 그대로) */
+#shop .s10-card .sk-merge {
+  position: absolute; left: auto; right: calc(50% - var(--sk-ico) / 2 - 11px); top: -5px; bottom: auto; transform: none;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0; line-height: 1; letter-spacing: 0;
+  background: #f2b33a; color: #1f1400; box-shadow: none; animation: none; z-index: 4;
+}
+#shop .s10-card .sk-merge::after { content: '+'; font-family: 'Galmuri11', 'Jua', monospace; font-size: 16px; font-weight: 700; line-height: 1; margin-top: -2px; }
+#shop .s10-card .sk-merge:active { transform: translateY(1px); }
+
+@media (max-width: 380px) {
+  #shop .s10-card { --sk-ico: 60px; }
+  #shop .s10-name { font-size: 10.5px; }
+}

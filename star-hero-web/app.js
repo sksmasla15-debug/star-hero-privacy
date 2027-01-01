@@ -1967,21 +1967,22 @@
       const elb = document.createElement('img'); elb.className = 's10-elem'; elb.alt = ''; elb.draggable = false; elb.setAttribute('aria-hidden', 'true');
       if (fam.elem && ELEM_ICONS[fam.elem]) elb.src = ELEM_ICONS[fam.elem];
       elb.dataset.elem = fam.elem || '';
-      const role = document.createElement('i'); role.className = 's10-role r-' + fam.role; role.textContent = fam.roleName;
+      const role = document.createElement('i'); role.className = 's10-role r-' + fam.role; role.textContent = fam.roleName;   // v3.5.1 카드에서는 숨김(CSS) · aria-label 에 유지
       const nm = document.createElement('b'); nm.className = 's10-name'; nm.textContent = fam.name;
-      const meta = document.createElement('span'); meta.className = 's10-meta';
-      const lvb = document.createElement('i'); lvb.className = 's10-lv'; meta.appendChild(lvb);
-      const cnt = document.createElement('b'); cnt.className = 's10-cnt'; meta.appendChild(cnt);
-      const mg = document.createElement('button'); mg.type = 'button'; mg.className = 'sk-merge'; mg.textContent = '합성';
+      // 🆕 v3.5.1 — 슬레이어 키우기식 게이지 바: 아이콘 바로 아래 얇은 진행 바 + 숫자 (레벨업·합성 가능 시 민트 강조)
+      const gauge = document.createElement('span'); gauge.className = 's10-gauge';
+      const gfill = document.createElement('i'); gfill.className = 's10-gfill'; gauge.appendChild(gfill);
+      const gtxt = document.createElement('span'); gtxt.className = 's10-gtxt'; gauge.appendChild(gtxt);
+      const mg = document.createElement('button'); mg.type = 'button'; mg.className = 'sk-merge'; mg.textContent = '합성'; mg.setAttribute('aria-label', '합성 가능');
       mg.addEventListener('click', function (ev) { ev.stopPropagation(); onSkillMerge(fam.id); });
       cell.addEventListener('click', function () {
         if (swap.on) { exitSwapMode('card'); Sound.ui(); openSkillDetail(fam.id); return; }   // 다른 스킬 카드 탭 = 교체 모드 해제 후 그 카드 상세
         Sound.ui(); openSkillDetail(fam.id);
       });
       cell.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (swap.on) exitSwapMode('card'); Sound.ui(); openSkillDetail(fam.id); } });
-      cell.appendChild(img); cell.appendChild(eqb); cell.appendChild(elb); cell.appendChild(role); cell.appendChild(nm); cell.appendChild(meta); cell.appendChild(mg);
+      cell.appendChild(img); cell.appendChild(eqb); cell.appendChild(elb); cell.appendChild(role); cell.appendChild(gauge); cell.appendChild(nm); cell.appendChild(mg);
       elS10Grid.appendChild(cell);
-      s10Cards.push({ cell: cell, fam: fam.id, img: img, name: nm, role: role, cnt: cnt, lvb: lvb, merge: mg, eqb: eqb, mergeId: null, elemImg: elb });
+      s10Cards.push({ cell: cell, fam: fam.id, img: img, name: nm, role: role, gauge: gtxt, gfill: gfill, merge: mg, eqb: eqb, mergeId: null, elemImg: elb });
     });
     if (elS10Load) {
       elS10Load.innerHTML = ''; s10LoadCells.length = 0;
@@ -1995,7 +1996,7 @@
         s10LoadCells.push({ btn: b, img: im, rk: rk });
       }
     }
-    if (elSkPre) for (let i = 0; i < 3; i++) { if (elSkPre[i]) elSkPre[i].addEventListener('click', function () { onPresetClick(i); }); }
+    if (elSkPre) for (let i = 0; i < 3; i++) { if (elSkPre[i]) { elSkPre[i].addEventListener('click', function () { onPresetClick(i); }); if (!elSkPre[i].getAttribute('aria-label')) elSkPre[i].setAttribute('aria-label', '프리셋 ' + (i + 1) + [' 기본', ' 쇄도·왜곡', ' 수확·가속'][i]); } }   // v3.5.1 숫자 버튼 [1][2][3] — 이름은 aria-label 로 유지
   }
   // 🔄 v3.0 합성 가능한 중복 id — 일반~전설(1~4등급) 중복 5장이면 다음 등급 '전체 풀 무작위 1장' 합성 가능
   //   · 신화(5)→성좌(6) 는 각성 전용이라 절대 합성하지 않는다 (성좌는 어떤 합성으로도 나오지 않음)
@@ -2056,9 +2057,21 @@
       if (c.img.getAttribute('src') !== isrc) c.img.src = isrc;
       c.role.textContent = fam.roleName;
       c.name.textContent = fam.name;
-      c.lvb.textContent = it ? (gi.name + (lv > 1 ? ' Lv' + lv : '')) : '미보유';
-      c.lvb.style.color = it ? gi.col : '#8f92cc';
-      c.cnt.textContent = it ? ('×' + n) : '';
+      // 🆕 v3.5.1 — 게이지 바: 중복 카드로 레벨업(강화) 진행도 · 합성·강화 가능하면 민트 강조 · 최고 레벨은 등급색
+      let gPct = 0, gHtml = '미보유', gRdy = false, gMax = false;
+      if (it) {
+        const enhNeed = lv < S10.LV_MAX ? S10.enhNeed(lv) : null;
+        const enhHave = Math.max(0, n - 1);          // 기본 카드 1장은 남기고 중복 카드만 소모 (상세 팝업과 같은 식)
+        const enhCan = enhNeed != null && enhHave >= enhNeed;
+        if (mergeId) { gPct = 100; gHtml = '합성 ' + S10.MERGE_NEED + '/' + S10.MERGE_NEED; gRdy = true; }
+        else if (enhNeed == null) { gPct = 100; gHtml = 'Lv' + lv + ' MAX'; gMax = true; }
+        else if (enhCan) { gPct = 100; gHtml = '강화 ' + enhNeed + '/' + enhNeed; gRdy = true; }
+        else { gPct = Math.round(Math.min(1, enhHave / enhNeed) * 100); gHtml = '<em>Lv' + lv + '</em><b>' + Math.min(enhHave, enhNeed) + '/' + enhNeed + '</b>'; }
+      }
+      c.cell.classList.toggle('rdy', gRdy);
+      c.cell.classList.toggle('maxlv', gMax);
+      if (c.gfill) c.gfill.style.width = gPct + '%';
+      if (c.gauge && c.gauge._h !== gHtml) { c.gauge.innerHTML = gHtml; c.gauge._h = gHtml; }
       c.merge.style.display = mergeId ? '' : 'none';
       c.merge.disabled = !mergeId;
       const eff = it ? skillEffText(it, best, lv) : '';
@@ -5862,6 +5875,7 @@
     refreshOfflineBadge();
     refreshGuideBar();   // 🧭 v2.5: 전투 시작 = 가이드 바 등장 판정
     pkMaybeAuto();       // ✨ v2.7: 기존 유저면 메인 안정 화면에서 패치 안내 팝업 1회 (신규는 조용히 넘어감)
+    flushOfflineCapNotice();   // 🛠️ v3.5.1 핫픽스: 타이틀 뒤에 보류된 방치 한도 소진 안내를 게임 화면에서 표시
   }
   function onTitleStart() {
     if (!titleOn || titleLeaving || pro) return false;
@@ -6128,6 +6142,7 @@
     refreshOfflineBadge();
     refreshGuideBar();   // 🧭 v2.5: 신규 유저 프롤로그 직후 = 첫 가이드 단계 표시
     pkMaybeAuto();       // ✨ v2.7: 신규 유저(가이드 1/5 진행 중)는 자동 노출 0 — seenPatchId 만 조용히 기록
+    flushOfflineCapNotice();   // 🛠️ v3.5.1 핫픽스: 프롤로그 뒤에 보류된 방치 한도 소진 안내
   }
   function plFinish(skipped) {
     if (!pro || pro.closing) return;
@@ -6147,7 +6162,7 @@
       pro = null;
       if (origin === 'title-start') { startAfterPrologue(); }
       else if (origin === 'title-replay') { showTitle(); }
-      else { showStoryBtn(); uiPause = false; lastT = 0; refreshOfflineBadge(); refreshGuideBar(); pkMaybeAuto(); }   // 🆕 v2.1: 자동 팝업 없음 — 배지로만 · 🧭 v2.5 가이드 복귀 · ✨ v2.7 패치 팝업 판정
+      else { showStoryBtn(); uiPause = false; lastT = 0; refreshOfflineBadge(); refreshGuideBar(); pkMaybeAuto(); flushOfflineCapNotice(); }   // 🆕 v2.1: 자동 팝업 없음 — 배지로만 · 🧭 v2.5 가이드 복귀 · ✨ v2.7 패치 팝업 판정
     }, ms);
   }
   function onStoryBtnClick() {
@@ -6210,6 +6225,9 @@
   let lastActiveAt = 0;
   let pendingOffline = null;
   let offlineToastTimer = 0;
+  // 🛠️ v3.5.1 핫픽스 — KST 하루 12h 방치 한도 소진 안내 (타이틀·프롤로그 위에선 보류 → 게임 화면에서 1줄 토스트)
+  let offlineCapNoticePending = false;
+  const OFF_CAP_NOTICE = '오늘 방치 한도(12시간)를 모두 받았어요 · 자정에 충전';
 
   // 💤 v2.8 오프라인 방치 일일 합계(KST 하루 최대 12h) — 기기 시계 +12h 반복 치트 차단
   let offlineDay = { date: '', ms: 0 };
@@ -6250,22 +6268,92 @@
     const p = calcOffline(delta);
     p.at = now;
     persistLastActive(now);   // 같은 자리비움 구간을 두 번 세지 않는다
-    if (p.elapsedMs < OFF.MIN_MS) return null;   // 🛠️ v2.8: 오늘 방치 한도 소진 → 대기 보상 없음 (다음 KST 자정 재충전)
+    if (p.elapsedMs < OFF.MIN_MS) {   // 🛠️ v2.8: 오늘 방치 한도 소진 → 대기 보상 없음 (다음 KST 자정 재충전)
+      noteOfflineDayCap();   // 🛠️ v3.5.1 핫픽스: 조용히 증발하지 않게 1줄 안내 표시 (보상을 주지 않으므로 오염 0)
+      return null;
+    }
     pendingOffline = p;
     savePendingOffline();
     return p;
   }
-  function showOfflineModal(p) {
-    if (!p || !elOff) return;
-    pendingOffline = p;
-    uiPause = true;          // 정산 전까지 전투 정지
-    hideStoryBtn();
+  // 🛠️ v3.5.1 핫픽스 — 오프라인 방치 1줄 안내 토스트 (기존 하단 토스트 #shopToast 재사용 · 타이틀·프롤로그 위에선 게임 화면 뜰 때까지 보류)
+  let offToastWideTimer = 0;
+  function paintOffToast(msg, ms) {
+    const dur = ms || 2800;
+    showShopToast(msg, dur);
+    if (elShopToast) {   // 기본 #shopToast 는 left:50% shrink-to-fit 로 50vw 폭에 갤려 두 줄이 된다 → 이 안내만 내용 폭(max-content)으로 1줄 표시 (max-width 88vw 유지)
+      elShopToast.style.width = 'max-content';
+      clearTimeout(offToastWideTimer);
+      offToastWideTimer = setTimeout(function () { try { elShopToast.style.width = ''; } catch (e) { /* noop */ } }, dur + 150);
+    }
+  }
+  function showOffToast(msg, ms) {
+    if (titleOn || pro) { offlineCapNoticePending = true; return false; }
+    offlineCapNoticePending = false;
+    paintOffToast(msg, ms || 2800);
+    return true;
+  }
+  function noteOfflineDayCap() { return showOffToast(OFF_CAP_NOTICE, 2800); }
+  function flushOfflineCapNotice() {
+    if (!offlineCapNoticePending || titleOn || pro) return false;
+    offlineCapNoticePending = false;
+    paintOffToast(OFF_CAP_NOTICE, 2800);
+    return true;
+  }
+  // 🛠️ v3.5.1 핫픽스 — 미수령(pendingOffline) 상태에서 추가로 자리비운 시간 합산
+  //   · 앱이 보이는 동안은 10초 틱이 lastActiveAt 을 계속 최신화 → hidden/pagehide 가 남긴 시각부터의 delta 만 '추가 자리비움'
+  //   · 기존 보상 + 추가분 합산 (1회 OFF.CAP_MS · KST 하루 OFF.DAY_MS 한도 유지) · 이미 상한이면 lastActiveAt 만 갱신하고 기존 pending 유지
+  function accruePendingOffline(now) {
+    if (!pendingOffline) return null;
+    const t = (now == null) ? Date.now() : now;
+    if (!lastActiveAt || !isFinite(lastActiveAt)) { persistLastActive(t); return pendingOffline; }
+    const delta = t - lastActiveAt;
+    if (delta < OFF.MIN_MS) { persistLastActive(t); return pendingOffline; }   // 5분 미만은 자리비움 아님
+    const cur = Math.max(0, Math.floor(+pendingOffline.elapsedMs || 0));
+    const dayRemain = offlineDayRemainMs();
+    const room = Math.max(0, Math.min(OFF.CAP_MS - cur, dayRemain - cur));
+    if (room < OFF.MIN_MS) {   // 이미 12h 상한(또는 오늘 한도) → 시간만 최신화 · 기존 pending 유지
+      persistLastActive(t);
+      if (dayRemain - cur < OFF.MIN_MS) noteOfflineDayCap();
+      return pendingOffline;
+    }
+    const add = calcOffline(Math.min(delta, room));
+    if (add.elapsedMs < OFF.MIN_MS) { persistLastActive(t); return pendingOffline; }
+    const newElapsed = cur + add.elapsedMs;
+    const totalGems = Math.min(OFF.GEM_MAX, Math.floor(newElapsed / OFF.GEM_EVERY_MS) * OFF.GEM_EACH);   // 누적 시간 기준 보석 정산 (경계 넘어도 정확)
+    pendingOffline = {
+      elapsedMs: newElapsed,
+      rawMs: Math.max(cur, Math.floor(+pendingOffline.rawMs || 0)) + delta,
+      capped: newElapsed >= OFF.CAP_MS,
+      dayCapped: newElapsed >= dayRemain,
+      dayRemainMs: dayRemain,
+      gold: Math.max(0, Math.floor(+pendingOffline.gold || 0)) + add.gold,
+      exp: Math.max(0, Math.floor(+pendingOffline.exp || 0)) + add.exp,
+      gems: Math.max(Math.min(OFF.GEM_MAX, Math.max(0, Math.floor(+pendingOffline.gems || 0))), totalGems),
+      dust: bigN(pendingOffline.dust) + bigN(add.dust),
+      stage: pendingOffline.stage || S.stage,
+      at: t,
+    };
+    persistLastActive(t);
+    savePendingOffline();
+    refreshOfflineBadge();
+    return pendingOffline;
+  }
+  function paintOfflineModal(p) {
+    if (!p) return;
     if (elOffTime) elOffTime.textContent = fmtAway(p.elapsedMs);
     if (elOffGold) elOffGold.textContent = '+' + fmtNum(p.gold);
     if (elOffExp) elOffExp.textContent = '+' + fmtNum(p.exp);
     if (elOffGem) elOffGem.textContent = '+' + fmtNum(p.gems);
     if (elOffDust) elOffDust.textContent = '+' + fmtNum(bigN(p.dust));
     if (elOffDustRow) elOffDustRow.hidden = !(p.dust > 0);   // ✨ 별빛 가루 0 이면 줄 숨김 (짧은 자리비움)
+  }
+  function showOfflineModal(p) {
+    if (!p || !elOff) return;
+    pendingOffline = p;
+    uiPause = true;          // 정산 전까지 전투 정지
+    hideStoryBtn();
+    paintOfflineModal(p);
     if (elOffToast) elOffToast.classList.remove('show');
     if (elOffCard) elOffCard.classList.remove('claiming');
     if (elOffClaim) elOffClaim.disabled = false;
@@ -6302,7 +6390,7 @@
     if (!elOffBadge) return false;
     const modalOn = !!(elOff && elOff.classList.contains('show'));
     const show = !!pendingOffline && !titleOn && !pro && !modalOn && !claimingOffline;
-    const sig = show ? ('1|' + pendingOffline.elapsedMs + '|' + pendingOffline.gold + '|' + pendingOffline.exp + '|' + pendingOffline.gems) : '0';
+    const sig = show ? ('1|' + pendingOffline.elapsedMs + '|' + pendingOffline.gold + '|' + pendingOffline.exp + '|' + pendingOffline.gems + '|' + bigN(pendingOffline.dust)) : '0';
     if (sig === offlineBadgeSig) return show;
     offlineBadgeSig = sig;
     elOffBadge.hidden = !show;
@@ -6354,13 +6442,18 @@
   }
   function checkOfflineOnReturn() {
     // 🆕 v2.1: 돌아왔을 때도 자동 팝업 없음 — 대기 중인 방치 보상은 배지로만 알린다 (누르면 그때 팝업)
+    const now = Date.now();
     if (pendingOffline) {
+      // 🛠️ v3.5.1 핫픽스 — 미수령 상태에서도 추가로 자리비운 시간을 합산 (하루 12h 상한 유지)
+      const before = pendingOffline.elapsedMs;
+      accruePendingOffline(now);
+      if (pendingOffline.elapsedMs !== before && elOff && elOff.classList.contains('show') && !claimingOffline) paintOfflineModal(pendingOffline);   // 모달을 열어 둔 채 돌아오면 숫자 갱신
       refreshOfflineBadge();
       return pendingOffline;
     }
-    const now = Date.now();
     const p = queueOfflineFromLast(now);
     if (p) refreshOfflineBadge();
+    flushOfflineCapNotice();
     return p;
   }
   function simulateOffline(minutes) {
@@ -6434,20 +6527,21 @@
   });
 
   // 10초마다 v2.lastActiveAt 저장 · 탭 전환/종료 시 저장 · 돌아오면 방치 보상 확인
+  // 🛠️ v3.5.1 핫픽스: 미수령 pendingOffline 이 있어도 활동 시각을 계속 최신화 → 추가 자리비움 시간이 증발하지 않는다 (pendingOffline 자체는 보존)
   setInterval(function () {
     if (document.visibilityState === 'hidden') return;
-    if (pendingOffline || claimingOffline) return;
+    if (claimingOffline) return;
     persistLastActive(Date.now());
   }, 10000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
-      if (!pendingOffline) persistLastActive(Date.now());
+      persistLastActive(Date.now());
     } else {
       checkOfflineOnReturn();
     }
   });
   window.addEventListener('pagehide', function () {
-    if (!pendingOffline) persistLastActive(Date.now());
+    persistLastActive(Date.now());
   });
 
   // ───────── 부팅: 저장된 lastActiveAt·pending 복원 → 타이틀 표시 ─────────
@@ -6462,6 +6556,8 @@
         gold: Math.max(0, Math.floor(+storedPending.gold || 0)), exp: Math.max(0, Math.floor(+storedPending.exp || 0)), gems: Math.min(OFF.GEM_MAX, Math.max(0, Math.floor(+storedPending.gems || 0))), dust: bigN(storedPending.dust), stage: storedPending.stage || S.stage, at: storedPending.at || bootNow,
       };
       lastActiveAt = isFinite(storedLast) ? storedLast : bootNow;
+      // 🛠️ v3.5.1 핫픽스 — 미수령 보상이 있어도 그 사이 자리비운 시간을 합산 (5분 미만이면 lastActiveAt 만 최신화)
+      if (isFinite(storedLast) && storedLast > 0) accruePendingOffline(bootNow); else persistLastActive(bootNow);
     } else if (isFinite(storedLast) && storedLast > 0) {
       lastActiveAt = storedLast;
       queueOfflineFromLast(bootNow);
@@ -7358,16 +7454,19 @@
     if (elPromoCur) elPromoCur.textContent = '영구 공격력·HP ' + promoFmtMul(cur.mul);
     if (!nx) {
       elPromoCard.dataset.state = 'max';
-      if (elPromoNext) elPromoNext.innerHTML = '<img id="promoNextEmblem" class="pr-emblem next" alt="" aria-hidden="true" draggable="false">✦ 최고 티어 달성! <b>' + cur.name + '</b> ' + promoFmtMul(cur.mul);
+      if (elPromoNext) {
+        elPromoNext.innerHTML = '<img id="promoNextEmblem" class="pr-emblem next" alt="" aria-hidden="true" draggable="false">✦ 최고 티어! <b>' + cur.name + '</b> ' + promoFmtMul(cur.mul);
+        elPromoNext.setAttribute('title', '최고 승급 티어 달성 · 영구 공격력·HP ' + promoFmtMul(cur.mul));
+      }
       if (elPromoReward) elPromoReward.textContent = '';
       if (elPromoGo) { elPromoGo.textContent = 'MAX'; elPromoGo.classList.add('off'); elPromoGo.setAttribute('aria-disabled', 'true'); elPromoGo.setAttribute('aria-label', '최고 승급 티어 달성'); }
     } else {
       elPromoCard.dataset.state = nx.cpOk ? 'ready' : 'open';   // open = 권장 미만이지만 도전 가능
       if (elPromoNext) {
         const nxtEm = '<img id="promoNextEmblem" class="pr-emblem next" alt="" aria-hidden="true" draggable="false">';
-        elPromoNext.innerHTML = nxtEm + '다음 <b>' + nx.name + '</b> ' + promoFmtMul(nx.mul) +
-          ' · 권장 CP ' + fmtBig(nx.recCp) + ' · 내 CP ' + fmtBig(nx.myCp) + ' (' + nx.cpPct + '%)' +
-          (nx.cpOk ? ' ✓' : ' ⚠️ 권장 미만');
+        // 🧹 v3.5.1 — 승급 카드 1줄 초깔끔: 다음 티어만 표시 · 권장 CP·내 CP·% 는 title/aria 에만 남긴다
+        elPromoNext.innerHTML = nxtEm + '→ <b>' + nx.name + '</b> ' + promoFmtMul(nx.mul);
+        elPromoNext.setAttribute('title', '다음 ' + nx.name + ' ' + promoFmtMul(nx.mul) + ' · 권장 CP ' + fmtBig(nx.recCp) + ' · 내 CP ' + fmtBig(nx.myCp) + ' (' + nx.cpPct + '%)' + (nx.cpOk ? '' : ' · 권장 미만이지만 도전 가능'));
       }
       if (elPromoReward) elPromoReward.textContent = '+' + fmtNum(nx.gems) + '💎';
       if (elPromoGo) {
@@ -8533,7 +8632,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.5';   // v3.5 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.5.1';   // v3.5.1 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8689,21 +8788,19 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v3.5-patch',
-    version: 'v3.5',
-    title: '🏰 v3.5 던전 우측 버튼 · 전용 모달',
-    sub: '하단 5탭화(강화 · 성장 · 스킬 · 장비 · 상점) · 전투 화면 우측 [던전] 버튼 + 입장권 배지 · 넓은 무광 다크 던전 모달',
+    id: 'v351-patch',
+    version: 'v3.5.1',
+    title: '🧹 v3.5.1 성장 탭 초깔끔 · 스킬 아이콘 확대',
+    sub: '성장 탭 다음 성장 카드 제거 + 승급 카드 1줄 · 스킬 탭 큰 정사각 아이콘 + 게이지 바 + [1][2][3] 숫자 프리셋',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '📑', title: '하단 5탭으로 쾌적하게', desc: '하단 탭바에서 던전을 빼고 강화 · 성장 · 스킬 · 장비 · 상점 5개만 남겼어요 · 남는 폭만큼 탭 하나하나가 넓어져 손가락으로 누르기 편해졌어요' },
-      { icon: '🏰', title: '전투 화면 우측 [던전] 버튼', desc: '전투 화면 오른쪽 위 🎁 방치 보상 버튼 아래 우측 슬롯에 무광 다크 + 앰버 포인트의 [던전] 버튼을 두었어요 · 보스 HP 바 · WARNING! 띠 · 버프 칩 · 스킬 도크 · AUTO 버튼과 겹치지 않아요' },
-      { icon: '🔴', title: '남은 입장권 배지', desc: '오늘 남은 무료 입장권이 1장 이상이면 [던전] 버튼에 빨간 숫자 배지가 뜨고, 다 쓰면 배지가 사라져요 · 매일 자정(KST)에 던전마다 2장씩 다시 채워져요' },
-      { icon: '🪟', title: '넓은 무광 다크 던전 모달', desc: '[던전] 버튼을 누르면 차분한 무광 다크 톤(#17161a · #232227)의 넓은 전용 모달이 열려요 · 보스 러시 · 별빛 광산 · 황금 금고 · 별빛 가루 성소 4종을 보상 · 최고 기록 · 남은 입장권과 함께 한눈에 보고 [입장] · [소탕] 할 수 있어요' },
-      { icon: '⏸️', title: '모달을 여는 동안 잠시 멈춤', desc: '다른 팝업과 같은 규칙으로, 던전 모달이 열려 있는 동안에는 전투 · 보스 30초 · 던전 타이머가 멈추고 닫으면 이어서 진행돼요 · 바깥을 누르거나 ✕ · Esc 로 닫을 수 있어요' },
-      { icon: '🛡️', title: '던전 규칙은 그대로', desc: '입장 시 체력 100% 리셋 · 보스 러시 +8초 · 별빛 광산 +6초 · 별빛 다이아 정수 지급 · 성소 포기 시 소모 0 · 매일 자정 2/2 리셋까지 v3.4 와 똑같이 동작해요' },
-      { icon: '🏷️', title: '표시 버전 v3.5 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.5 로 맞췄어요 · 상단 HUD 와 스킬 도크, 확률표 기준은 그대로예요' },
+      { icon: '🧹', title: '성장 탭이 한눈에 시원하게', desc: "성장 탭 맨 위의 '🚀 다음 성장' 추천 카드를 없앴어요 · 이제 탭을 열자마자 최대 HP · STAT POINT 와 근력 · 치명 · 행운 스탯 행이 바로 보여요 · 일괄 장착 · 일괄 합성은 장비 탭, 보상 수령은 미션 · 업적에서 그대로 할 수 있어요" },
+      { icon: '👑', title: '승급 카드 1줄 초깔끔', desc: '유성 ×10 → 월광 ×18 · +400💎 · [승급 도전] 만 남긴 한 줄로 줄였어요 · 카드 안에 3줄로 길게 있던 전후 비교 박스는 없앴어요 · 승급 도전 · 경고 · 전직 탭의 10티어 목록은 똑같이 동작해요' },
+      { icon: '🖼️', title: '스킬 아이콘을 큼직하게', desc: '스킬 탭의 스킬 카드를 슬레이어 키우기처럼 큰 정사각 아이콘 중심으로 정리했어요 · 등급 컬러 테두리 · 장착 배지 · 아이콘 아래 얇은 진행 게이지 바(Lv · 강화 · 합성) · 스킬 이름 한 줄만 담았어요 · 장착 슬롯 6칸도 정사각으로 커졌어요' },
+      { icon: '🔢', title: '프리셋 [1] [2] [3] 숫자 버튼', desc: '길게 적혀 있던 프리셋 이름을 없애고 작은 숫자 버튼 3개로 줄였어요 · 선택한 번호는 주황색으로 채워지고, 프리셋 교체 로직과 버프 리필 방지는 그대로예요' },
+      { icon: '🏷️', title: '표시 버전 v3.5.1 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.5.1 로 맞췄어요' },
     ],
   };
 
@@ -11339,24 +11436,11 @@
       }
     } catch (e) { /* noop */ }
   }
-  // 승급 전후 비교 — 승급 카드 안에 현재 → 승급 후 ATK/HP/CP 한 줄
+  // 🧹 v3.5.1 — 승급 전후 비교 3줄 박스 제거 (승급 카드 1줄 초깔끔) · 혹시 남아 있으면 지운다
   function refreshPromoCompare() {
     try {
-      const card = document.getElementById('promoCard');
-      if (!card) return;
-      let el = document.getElementById('promoCompare');
-      if (!el) { el = document.createElement('div'); el.id = 'promoCompare'; el.className = 'pr-compare'; card.appendChild(el); }
-      const cur = promoTierAt(S.promoTier), nx = promoNextInfo();
-      const st = combat.stats();
-      if (!nx) { el.textContent = '최고 티어 · ATK ' + fmtBig(st.atk) + ' · HP ' + fmtBig(st.maxHp) + ' · CP ' + fmtBig(heroCpNow()); return; }
-      const ratio = nx.mul / cur.mul;
-      const atk2 = Math.round(st.atk * ratio), hp2 = Math.round(st.maxHp * ratio);
-      const cp2 = window.V2Combat.cpFromStats(Object.assign({}, st, { atk: atk2, maxHp: hp2 }));
-      const t = cur.name + ' → ' + nx.name + ' (×' + ratio.toFixed(2) + ') · ATK ' + fmtBig(st.atk) + '→' + fmtBig(atk2) +
-        ' · HP ' + fmtBig(st.maxHp) + '→' + fmtBig(hp2) + ' · CP ' + fmtBig(heroCpNow()) + '→' + fmtBig(cp2) +
-        ' · 권장 CP ' + fmtBig(nx.recCp) + ' (내 CP 권장의 ' + nx.cpPct + '%)' +
-        (nx.cpOk ? ' · 지금 도전 추천' : ' · ⚠️ 권장 미만 — 그래도 도전 가능, 실패해도 소모 0');
-      if (el.textContent !== t) el.textContent = t;
+      const el = document.getElementById('promoCompare');
+      if (el && el.parentNode) el.parentNode.removeChild(el);
     } catch (e) { /* noop */ }
   }
   // 다음 성장 카드 — 성장 탭 맨 위: 지금 바로 할 수 있는 일괄 행동 모음
@@ -11370,59 +11454,24 @@
     try { lv = window.V2Combat.levelUpMaxPlan(S.level, S.exp).levels; } catch (e) {}
     return { synth: synth, rewards: rewards, lv: lv, sp: S.sp | 0 };
   }
-  function buildNextGrowthCard() {
-    const pane = document.getElementById('spStatPane');
-    if (!pane || document.getElementById('nextGrowth')) return;
-    const card = document.createElement('div');
-    card.id = 'nextGrowth'; card.className = 'ng-card';
-    card.innerHTML = '<div class="ng-head"><b>🚀 다음 성장</b><span class="ng-sub"></span></div>' +
-      '<div class="ng-btns">' +
-      '<button type="button" class="ng-btn" data-ng="equip">⚔️ 일괄 장착</button>' +
-      '<button type="button" class="ng-btn" data-ng="synth">🔄 일괄 합성 <em></em></button>' +
-      '<button type="button" class="ng-btn" data-ng="reward">🎁 보상 일괄 수령 <em></em></button>' +
-      '</div>';
-    pane.insertBefore(card, pane.firstChild);
-    card.addEventListener('click', function (ev) {
-      const b = ev.target.closest('[data-ng]'); if (!b) return;
-      const k = b.getAttribute('data-ng');
-      if (k === 'equip') {
-        ['weapon', 'armor', 'ring'].forEach(function (c) { try { combat.autoEquipBest(c); } catch (e) {} });
-        try { combat.autoEquipSkills(); } catch (e) {}
-        saveEquip(); if (typeof saveSkills === 'function') saveSkills();
-        Sound.equip(); showShopToast('최강 장비·스킬 일괄 장착 완료!');
-      } else if (k === 'synth') {
-        let n = 0;
-        ['weapon', 'armor', 'ring'].forEach(function (c) { try { const r = combat.synthAll(c); if (r && r.count) n += r.count; } catch (e) {} });
-        try { const r2 = combat.synthAllSkills(); if (r2 && r2.count) n += r2.count; } catch (e) {}
-        saveEquip(); if (typeof saveSkills === 'function') saveSkills();
-        if (n > 0) { Sound.synth(); showShopToast('일괄 합성 ' + n + '건 완료!'); }
-        else { Sound.deny(); showShopToast('합성할 게 없어요 · 같은 장비/스킬 5개가 모여야 해요'); }
-      } else if (k === 'reward') {
-        let got = 0;
-        try { ['daily', 'weekly', 'ach'].forEach(function (t) { const r = Missions.claimAll(t); if (r && r.ok) got += (r.gems || 0); }); } catch (e) {}
-        try { const r2 = claimAllAch(); if (r2 && r2.ok) got += (r2.gems || 0); } catch (e) {}
-        if (got > 0) { Sound.claim(); showShopToast('보상 일괄 수령! 💎 +' + got.toLocaleString()); }
-        else { Sound.deny(); showShopToast('받을 보상이 없어요'); }
-      }
-      refreshHud(); refreshNextGrowth();
-    });
+  // 🧹 v3.5.1 — '🚀 다음 성장' 추천/테크 카드 제거 (사용자 요청: "성장 테크 알려주지말고 그냥 깔끔하게")
+  //   · 일괄 장착·합성(장비 탭) · 보상 일괄 수령(미션·업적) 기능은 전혀 건드리지 않는다 (각 화면의 기존 버튼 그대로)
+  //   · 기존 카드가 남아 있으면 즉시 제거 · null-safe 가드 유지
+  function growthCounts() {
+    let synth = 0, rewards = 0;
+    try { ['weapon', 'armor', 'ring'].forEach(function (c) { synth += eqBulkPlan(c).length; }); } catch (e) {}
+    try { synth += skillBulkCount(); } catch (e) {}
+    try { rewards += Missions ? Missions.badge() : 0; } catch (e) {}
+    try { rewards += achClaimable().length; } catch (e) {}
+    let lv = 0;
+    try { lv = window.V2Combat.levelUpMaxPlan(S.level, S.exp).levels; } catch (e) {}
+    return { synth: synth, rewards: rewards, lv: lv, sp: S.sp | 0 };
   }
+  function buildNextGrowthCard() { return; }
   function refreshNextGrowth() {
     try {
-      buildNextGrowthCard();
       const card = document.getElementById('nextGrowth');
-      if (!card) return;
-      const c = growthCounts();
-      const sub = card.querySelector('.ng-sub');
-      const t = (c.lv > 0 ? '레벨업 +' + c.lv + ' 가능 · ' : '') + (c.sp > 0 ? 'SP ' + c.sp + ' 보유 · ' : '') + 'CP ' + fmtBig(heroCpNow());
-      if (sub && sub.textContent !== t) sub.textContent = t;
-      const ems = card.querySelectorAll('.ng-btn em');
-      if (ems[0]) ems[0].textContent = c.synth > 0 ? c.synth + '건' : '';
-      if (ems[1]) ems[1].textContent = c.rewards > 0 ? c.rewards + '개' : '';
-      card.querySelectorAll('.ng-btn').forEach(function (b) {
-        const k = b.getAttribute('data-ng');
-        b.classList.toggle('ready', (k === 'synth' && c.synth > 0) || (k === 'reward' && c.rewards > 0) || k === 'equip');
-      });
+      if (card && card.parentNode) card.parentNode.removeChild(card);
     } catch (e) { /* noop */ }
   }
   setInterval(function () { refreshOddsUnified(); refreshPromoCompare(); refreshNextGrowth(); }, 1000);
@@ -11619,6 +11668,9 @@
     lastActive: function () { persistLastActive(Date.now()); return lastActiveAt; },
     offlineDay: offlineDayState,
     offlineDaySet: offlineDayDebugSet,
+    offlineAwaySet: function (ts) { lastActiveAt = (+ts) || Date.now(); lsSet(K.lastActiveAt, lastActiveAt); return lastActiveAt; },   // 검증용: 마지막 활동 시각 되돌리기
+    offlineAccrue: function (now) { const p = accruePendingOffline(now == null ? Date.now() : now); refreshOfflineBadge(); return offlineInfo(); },   // 검증용: 추가 자리비움 합산 1회
+    offlineCapNotice: function () { return { pending: offlineCapNoticePending }; },   // 검증용: 한도 소진 안내 보류 상태
     pause: function () { paused = true; },
     resume: function () { paused = false; lastT = 0; },
     // 특정 공격 자세(u)·성별을 정확히 그려서 돌려준다 (스프라이트 시트·캡처용)
