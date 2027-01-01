@@ -2357,12 +2357,13 @@
           const skin = 1 + (v3KillSeed++);
           if (e.type === 'enemyStrike' && e.absorbed > 0) {
             // ⑭ 불굴의 보호막 — 흡수한 피해를 청록 숫자로 + 보호막 링
-            nums.push({ x: hx + 4, y: groundY - 96, vx: -2, rise: 14, age: 0, life: 0.58, text: fmtBigR(e.absorbed), kind: 'shield' });
+            nums.push({ x: hx + 4, y: groundY - 132, vx: -2, rise: 14, age: 0, life: 0.58, text: fmtBigR(e.absorbed), kind: 'shield' });   // 🛠️ v3.2.7 — HP 라벨 위 별도 레인(겹침 0)
             jRingSpawn(hx, groundY - 42, 34, 22, 0.24, 2.6, '#a5f3fc', '#0ea5e9');
           }
           if (e.type === 'enemyStrike' && e.heroHit && e.dmg > 0) {
             // 🛠️ v3.2 피격 숫자 — 영웅이 맞은 피해를 붉은 숫자로 (머리 위 오른쪽)
-            nums.push({ x: hx + 16, y: groundY - 94, vx: 7, rise: 15, age: 0, life: 0.56, text: '-' + fmtBigR(e.dmg), kind: 'heroDmg' });
+            // 🛠️ v3.2.7 — 피격 숫자는 용사 HP 라벨(HP 293.3K / 293.3K · groundY-93 위) 위 레인(groundY-112)에서 떠오른다 — 라벨·HP바와 겹침 0
+            nums.push({ x: hx + 16, y: groundY - 112, vx: 7, rise: 15, age: 0, life: 0.56, text: '-' + fmtBigR(e.dmg), kind: 'heroDmg' });
           }
           if (e.type === 'enemyStep') {
             jDebrisSpawn(mx0 - 14 * k, groundY - 2, 2, 24, 1.8, skin, 16, 520);
@@ -2493,7 +2494,7 @@
           if (isNeb) nebulaBurst(a.bx, a.by);
           nums.push({
             x: a.mx + 16, y: (isThrust ? py - 8 : a.by) - 2 - (isCrit ? 4 : 0), vx: 5, rise: isNeb ? 18 : (isCrit ? 12 : 10),
-            age: 0, life: isNeb ? 0.82 : (isCrit ? 0.62 : 0.52), text: fmtBigR(e.dmg), kind: isNeb ? 'nebula' : (isCrit ? 'crit' : 'hit'),
+            age: 0, life: isNeb ? 0.82 : (isCrit ? 0.62 : 0.52), text: fmtBigR(e.dmg), kind: isNeb ? 'nebula' : (isCrit ? 'crit' : 'hit'), owner: e.m || mon,
           });
           // 7) 묵직한 대검 — 발밑 픽셀 먼지 퍼프 (앞으로 런지 & 3타 발도 찌르기에서 크게)
           const lxN = S.hero.lungeX || 0;
@@ -2513,6 +2514,18 @@
           // JUICE MAX — 픽셀 돌·흙 파편 (3타는 지면 플룸처럼 더 많이 · 뒤로 튄다)
           jDebrisSpawn(bx0 + 2, groundY - 1, kind === 3 ? 9 : 3, kind === 3 ? 170 : 90, kind === 3 ? 3.4 : 2.2, v3DustSeed + kind * 7, kind === 3 ? 40 : 10, 640);
         } else if (e.type === 'kill') {
+          // 🛠️ v3.2.7 (#4) — 처치 순간 그 몬스터에게 귀속(owner)된 데미지 숫자는 0.1초 안에 빠르게 페이드아웃 + 위로 쓸어 올려
+          //   새로 스폰/전진한 다음 몬스터의 몸·HP 위에 남아 보이지 않는다 (처치 타격의 숫자는 짧게 반짝하고 사라짐)
+          if (e.m) {
+            for (let ni = nums.length - 1; ni >= 0; ni--) {
+              const nn = nums[ni];
+              if (nn.owner === e.m && /dmg|crit|nebula|weak|hit|g\d|ult|dot/.test(nn.kind || '')) {
+                nn.life = Math.min(nn.life, nn.age + 0.10);
+                nn.rise = (nn.rise || 10) + 18;
+                nn.fast = true;
+              }
+            }
+          }
           const a = burstAnchor(mon, e);
           const rnd = mulberry32(2000 + (v3KillSeed++) * 13);
           for (let i = 0; i < 5; i++) {
@@ -2559,7 +2572,7 @@
             else { srcX = S.hero.x + 70; srcY = groundY - 46; }
           }
           leechFx.srcX = srcX; leechFx.srcY = srcY;
-          if (e.gain > 0) nums.push({ x: S.hero.x + 30, y: groundY - 98, vx: 2, rise: 26, age: 0, life: 0.62, text: '+' + fmtBigR(e.gain), kind: 'heal' });
+          if (e.gain > 0) nums.push({ x: S.hero.x + 30, y: groundY - 124, vx: 2, rise: 26, age: 0, life: 0.62, text: '+' + fmtBigR(e.gain), kind: 'heal' });
           for (let i = 0; i < 5; i++) { const ang = -Math.PI * (0.15 + 0.7 * hash(i + (S.hero.x || 0), 3.1)); skStars.push({ x: S.hero.x + (hash(i, 1.7) - 0.5) * 22, y: groundY - 44, vx: Math.cos(ang) * 40, vy: Math.sin(ang) * 60, age: 0, life: 0.34, r: 2.6, col: i % 2 ? '#ff6f9c' : '#7cf5ff' }); }
         } else if (e.type === 'debuff') {
           // ⑪ 화상 불티 · ⑫ 받는 피해 증가 보랏 링
@@ -3078,7 +3091,7 @@
       if (e.dot) {
         const mtD = mon ? monMetrics(mon) : null;
         const dw = (e.wave | 0) % 3;
-        nums.push({ x: a.mx - 12 + dw * 12, y: (mtD ? mtD.top : a.by - 30) + 10 + dw * 9, vx: 3, rise: 10, age: 0, life: 0.42, text: fmtBigR(e.dmg), kind: 'dot' });
+        nums.push({ x: a.mx - 12 + dw * 12, y: (mtD ? mtD.top : a.by - 30) + 10 + dw * 9, vx: 3, rise: 10, age: 0, life: 0.42, text: fmtBigR(e.dmg), kind: 'dot', owner: e.m || mon });
         if ((e.wave | 0) % 2 === 1) skStars.push({ x: a.bx + (hash(e.wave, 2.2) - 0.5) * 16, y: a.by - 8 - hash(e.wave, 4.2) * 12, vx: 0, vy: -38 - hash(e.wave, 8.2) * 24, age: 0, life: 0.26, r: 2.4, col: e.wave % 4 < 2 ? '#ffb347' : '#ff6a2a' });
         return;
       }
@@ -3126,8 +3139,8 @@
         const colG = (wvG * 2) % 5;                 // 0,2,4,1,3 — 이웃 타격이 같은 x 칸을 쓰지 않는다
         const rowG = wvG % 4;                       // 0..3 — 18px 행 간격
         const nxG = Math.max(fieldLeft + 22, Math.min(fieldLeft + fieldW - 24, a.mx - 28 + colG * 14));
-        nums.push({ x: nxG, y: a.by - 46 - rowG * 18 + (e.fin ? -4 : 0), vx: 4, rise: e.fin ? 24 : 11, age: 0, life: e.fin ? 0.72 : 0.42, text: fmtBigR(e.dmg), kind: isNebG ? 'nebula' : (e.fin ? 'ult' : 'g5') });
-        if (e.weak) nums.push({ x: nxG + 22, y: a.by - 46 - rowG * 18 + (e.fin ? -4 : 0) - 22, vx: 4, rise: e.fin ? 20 : 11, age: 0, life: e.fin ? 0.72 : 0.46, text: 'WEAK!', kind: 'weak' });
+        nums.push({ x: nxG, y: a.by - 46 - rowG * 18 + (e.fin ? -4 : 0), vx: 4, rise: e.fin ? 24 : 11, age: 0, life: e.fin ? 0.72 : 0.42, text: fmtBigR(e.dmg), kind: isNebG ? 'nebula' : (e.fin ? 'ult' : 'g5'), owner: e.m || mon });
+        if (e.weak) nums.push({ x: nxG + 22, y: a.by - 46 - rowG * 18 + (e.fin ? -4 : 0) - 22, vx: 4, rise: e.fin ? 20 : 11, age: 0, life: e.fin ? 0.72 : 0.46, text: 'WEAK!', kind: 'weak', owner: e.m || mon });
         return;
       }
       // 1) 몬스터 컬러 실루엣 섬광 — 등급 α (0.10 → 0.44)
@@ -3221,15 +3234,15 @@
         const nxs = Math.max(fieldLeft + 24, Math.min(fieldLeft + fieldW - 24, a.mx + 10 + (row % 2 ? 10 : 0) + (wvN % 3) * 14));
         nums.push({
           x: nxs, y: a.by - 44 - row * 18, vx: 5, rise: isNeb ? 24 : 15 + g * 1.2,
-          age: 0, life: isNeb ? 0.86 : (g >= 5 ? 0.34 : (g >= 4 ? 0.42 : 0.5 + 0.02 * g)), text: fmtBigR(e.dmg), kind: isNeb ? 'nebula' : (e.numKind || 'g1'),
+          age: 0, life: isNeb ? 0.86 : (g >= 5 ? 0.34 : (g >= 4 ? 0.42 : 0.5 + 0.02 * g)), text: fmtBigR(e.dmg), kind: isNeb ? 'nebula' : (e.numKind || 'g1'), owner: e.m || mon,
         });
         // ☀️🌙⭐ 상성 유리 적중 — 데미지 숫자 위에 금빛 WEAK! (×1.30)
         if (e.weak) nums.push({
           x: nxs, y: a.by - 44 - row * 18 - 20, vx: 5, rise: 15 + g * 1.2,
-          age: 0, life: isNeb ? 0.86 : (g >= 5 ? 0.40 : 0.52 + 0.02 * g), text: 'WEAK!', kind: 'weak',
+          age: 0, life: isNeb ? 0.86 : (g >= 5 ? 0.40 : 0.52 + 0.02 * g), text: 'WEAK!', kind: 'weak', owner: e.m || mon,
         });
       } else if (e.weak) {
-        nums.push({ x: a.mx + 16, y: a.by - 62, vx: 5, rise: 14, age: 0, life: 0.5, text: 'WEAK!', kind: 'weak' });
+        nums.push({ x: a.mx + 16, y: a.by - 62, vx: 5, rise: 14, age: 0, life: 0.5, text: 'WEAK!', kind: 'weak', owner: e.m || mon });
       }
     }
 
@@ -6390,9 +6403,33 @@
         ctx.restore();
       }
     }
+    // 🛠️ v3.2.7 — 검끝 지면 클램프: 그려지는 검끝이 지면 기준선(groundY)을 1px 도 넘지 않게 '그리기 각도'만 보정한다.
+    //   · 판정·포즈 표(CFG.V3.ANGLE)·h.angle 은 그대로 — 화면에 그리는 각도만 지면에 닿는 최대 각으로 클램프(디버그 훅에 raw/clamped 기록)
+    //   · 몸통 변환(발바닥 피벗 lean·sx·sy)까지 그대로 적용한 뒤의 검끝 좌표로 판단한다(렌더러 drawHero 와 같은 수식)
+    const heroTipDrawn = { active: false, frame: null, angle: 0, rawAngle: 0, clamped: false, tipX: 0, tipY: 0, groundY: 0, len: 0, gap: 0 };
+    function _swordTipAt(angDeg, gx, gy, pivX, groundY, leanRad, sx, sy, L) {
+      const r = angDeg * RAD;
+      const qx = gx + L * Math.sin(r), qy = gy - L * Math.cos(r);
+      const ux = (qx - pivX) * sx, uy = (qy - groundY) * sy;
+      return { x: pivX + ux * Math.cos(leanRad) - uy * Math.sin(leanRad), y: groundY + ux * Math.sin(leanRad) + uy * Math.cos(leanRad) };
+    }
+    function swordGroundClamp(angDeg, gx, gy, pivX, groundY, leanRad, sx, sy, L) {
+      const FLOOR = groundY - 1;                       // 지면 기준선 1px 위에서 멈춤
+      const ty = function (a) { return _swordTipAt(a, gx, gy, pivX, groundY, leanRad, sx, sy, L).y; };
+      if (!(L > 0) || ty(angDeg) <= FLOOR) return angDeg;
+      // 180°(곧게 아래)가 최저점 — 아래를 향한 각(90~270°)은 '앞(90°) 쪽으로' 들어 올려 검끝을 앞 지면에 딛게 하고,
+      // 위를 향한 각(270°~360°·0~90°)은 위쪽으로만 조금 보정한다 (idle 185° 가 뒤(255°)로 꺾여 보이지 않게)
+      const dir = angDeg > 270 ? 1 : -1;
+      let lo = angDeg, hi = angDeg + dir * 90, ok = false;
+      for (let k = 0; k < 4 && !ok; k++) { ok = ty(hi) <= FLOOR; if (!ok) hi += dir * 45; }
+      if (!ok) return angDeg;
+      for (let i = 0; i < 26; i++) { const mid = (lo + hi) / 2; if (ty(mid) <= FLOOR) hi = mid; else lo = mid; }
+      return hi;
+    }
+
     function drawHero(S, time) {
       const g = S.gender, h = S.hero, HM = window.V2.HERO, swObj = swordFor(S), SW = swObj.geo, sImg = swObj.im;
-      heroSwordDrawn = false;
+      heroSwordDrawn = false; heroTipDrawn.active = false;
       // 🎞️ v3.2 hero-motion — idle 4F 호흡 (260ms/프레임, 4F = 1.04s 한 호흡) · 프레임 이름이 'idle' 일 때만
       let hfIdle = null;
       if (h.frame === 'idle' && HM.motion && HM.motion.idle && img.hero[g].idle_2) {
@@ -6542,9 +6579,17 @@
       //   각각의 실제 배율로 매핑해야 그려진 주먹 픽셀과 힐트 중심이 수학적으로 정확히 0.0px 일치한다)
       const gp = HM.grip[g][hf] || HM.grip[g].idle;
       const gx = bx + (gp[0] + 0.5) * kx, gy = fy + (gp[1] + 0.5) * ky;
+      // 🛠️ v3.2.7 — 검끝 지면 클램프(그리기 각도만 보정 · 판정/포즈 값 불변)
+      const swLen = SW.gripY * SW.scale;
+      const swRaw = h.angle + SW.rot;
+      const swAng = swordGroundClamp(swRaw, gx, gy, pivX, groundY, hln * RAD, hsx, hsy, swLen);
+      const swTip = _swordTipAt(swAng, gx, gy, pivX, groundY, hln * RAD, hsx, hsy, swLen);
+      heroTipDrawn.active = !!sImg; heroTipDrawn.frame = hf; heroTipDrawn.angle = +swAng.toFixed(2); heroTipDrawn.rawAngle = +swRaw.toFixed(2);
+      heroTipDrawn.clamped = Math.abs(swAng - swRaw) > 1e-6; heroTipDrawn.tipX = +swTip.x.toFixed(2); heroTipDrawn.tipY = +swTip.y.toFixed(2);
+      heroTipDrawn.groundY = groundY; heroTipDrawn.len = +swLen.toFixed(2); heroTipDrawn.gap = +(groundY - swTip.y).toFixed(2);
       ctx.save();
       ctx.translate(gx, gy);
-      ctx.rotate((h.angle + SW.rot) * RAD);
+      ctx.rotate(swAng * RAD);
       if (sImg) { ctx.drawImage(sImg, -SW.gripX * SW.scale, -SW.gripY * SW.scale, SW.w * SW.scale, SW.h * SW.scale); heroSwordDrawn = true; }
       ctx.restore();
 
@@ -7974,6 +8019,8 @@
       // 검증용 — 마지막으로 그린 보스(생존 중) 불투명 픽셀 bbox(잘림·상단 UI 가림 실측)
       monContentInfo: function () { return JSON.parse(JSON.stringify(monDrawn)); },
       heroHpInfo: function () { return JSON.parse(JSON.stringify(heroHpDrawn)); },
+      // 🛠️ v3.2.7 — 마지막으로 그린 영웅 검끝(지면 클램프 후 각도·좌표) 실측 훅
+      heroTipInfo: function () { return JSON.parse(JSON.stringify(heroTipDrawn)); },
       // 검증용 — 🎞️ v3.2 idle 4F 호흡 프레임 · 은하 셰도 '마수 사냥' 상태 · 숫자 목록 · 마스터 스프라이트 적재
       heroIdleInfo: function () { return { frame: heroIdleDrawn.frame, active: heroIdleDrawn.active, motion: (window.V2 && window.V2.HERO && window.V2.HERO.motion) || null }; },
       // 🎞️ v3.2 — 등급별 마스터 스프라이트 단독 프리뷰 (다음 render 호출에서 가짜 sk 를 1회 그린다)
@@ -7988,7 +8035,23 @@
       },
       masterPreviewClear: function () { skOverride = null; },
       galaxyRushInfo: function () { return JSON.parse(JSON.stringify(galaxyRushDrawn)); },
-      numsInfo: function () { return nums.map(function (n) { return { kind: n.kind, text: n.text, x: Math.round(n.x), y: Math.round(n.y), age: +n.age.toFixed(2) }; }); },
+      // 🛠️ v3.2.7 — numsInfo 확장: 실제 그려지는 중심(dx,dy)·크기(w,h CSS px)·남은 수명·owner 여부 (HP 라벨/몬스터 겹침 실측용)
+      numsInfo: function () {
+        return nums.map(function (n) {
+          const k = n.age / n.life;
+          const popK = ({ gold: 0.15, ult: 0.26, nebula: 0.34, g1: 0.14, g2: 0.17, g3: 0.21, g4: 0.26, g5: 0.31, g6: 0.38, skill: 0.20, crit: 0.22, weak: 0.30, dot: 0.14, heal: 0.24, shield: 0.24, heroDmg: 0.26 })[n.kind] || 0.20;
+          const pop = 1 + popK * Math.max(0, 1 - n.age / 0.07);
+          const base = ({ hit: 3, crit: 4.2, gold: 3, skill: 3.6, ult: 4.0, nebula: 4.8, g1: 2.6, g2: 3.0, g3: 3.4, g4: 3.9, g5: 4.3, g6: 4.8, weak: 2.1, dot: 3.0, heal: 3.4, shield: 3.4, heroDmg: 3.6, time: 4.2 })[n.kind] || 3;
+          let sp = null; try { sp = numSprite(n.text, n.kind); } catch (e) {}
+          const scale = base * pop;
+          const wpx = sp ? Math.round(sp.w * scale) : 0, hpx = sp ? Math.round(sp.h * scale) : 0;
+          const ex = n.x + n.vx * easeOutCubic(k), ey = n.y - n.rise * easeOutCubic(k);
+          const dx = Math.round(ex * DPR - wpx / 2), dy = Math.round(ey * DPR - hpx / 2);
+          return { kind: n.kind, text: n.text, x: Math.round(n.x), y: Math.round(n.y), age: +n.age.toFixed(3), life: +n.life.toFixed(3),
+            cx: +((dx + wpx / 2) / DPR).toFixed(1), cy: +((dy + hpx / 2) / DPR).toFixed(1), w: +(wpx / DPR).toFixed(1), h: +(hpx / DPR).toFixed(1),
+            fast: !!n.fast, owned: !!n.owner, deadOwner: !!(n.owner && n.owner.hp <= 0) };
+        });
+      },
       fxMasterInfo: function () { const o = {}; for (const k of Object.keys(img.fxMaster || {})) o[k] = (img.fxMaster[k] || []).map(function (im) { return im ? [im.naturalWidth, im.naturalHeight] : null; }); return o; },
       // 검증용 — 🎰 필드 드랍 연출 상태 · 💀 ZIP(23) 사망 6프레임 적재/그린 상태
       dropInfo: function () {

@@ -324,6 +324,16 @@
         ],
       },
       HITSTOP_K: { 1: 2.6, 2: 2.6, 3: 4.25 },                   // 타(1/2/3타)별 히트스톱 틱(20ms) — 52 / 52 / 85 ms (JUICE MAX: 3타 78→85ms)
+      // 🛠️ v3.2.7 (#1) — 평타 판정 사거리 = 실제로 그려지는 검끝의 도달 거리 (hero.x → 검끝 x · 히트 프레임 + HIT 런지 + 지면 클램프 반영)
+      //   · 렌더러 실측(기준 무기 legend_1 · 검 길이 SWORD_REF_LEN)에서 0.5px 안전 여유를 뺀 값
+      //   · 다른 무기는 검 길이 차이만큼 (L − L_ref) × sin(각도) 로 늘고 준다 (장비 검 geo rot = 0)
+      //   · ATTACK_ANGLE = 각 타격의 명중 프레임 팔뚝 각도(0=위·시계방향+) — CFG.V3.ANGLE 의 히트 비트 값과 같다
+      SWORD_REF_LEN: 41.4042,    // 기준 무기 legend_1 검 길이 (gripY 144.77 × scale 0.286) — 렌더러 실측 때 장착 무기
+      ATTACK_REACH: {            // [성별][타] hero.x → 검끝 x (실측 64.10 / 59.70 / 70.99 · 여 59.12 / 52.18 / 53.08 에서 −0.5px 안전 여유)
+        male:   { 1: 63.6, 2: 59.2, 3: 70.5 },
+        female: { 1: 58.6, 2: 51.7, 3: 52.6 }
+      },
+      ATTACK_ANGLE: { male: { 1: 104, 2: 52, 3: 90 }, female: { 1: 104, 2: 52, 3: 118 } },   // 명중 프레임 팔뚝 각도 (여 3타는 지면 클램프로 106.3° 로 그려짐)
       // ── 묵직한 대검 — 몸의 무게 이동(코일 → 앞으로 런지 → 스프링 복귀) & 기울기·스쿼시 ──
       //  · 렌더러가 발바닥 피벗으로 몸통·검·손 패치에 같은 아핀 변환을 건다(그립 0.000px 유지 · 그림자만 땅에 고정).
       //  · x = 앞으로(+)/뒤로(−) 런지 px · lean = 발바닥 피벗 기울기(도, +앞) · sx/sy = 스쿼시/스트레치 배율
@@ -1143,6 +1153,18 @@
     saved = saved || {};
     const lv = { atk: saved.lvAtk | 0, hp: Math.max(0, saved.lvHp | 0), spd: saved.lvSpd | 0, critDmg: saved.lvCritDmg | 0, crit: Math.max(0, Math.min(CRIT_MAX_LV, saved.lvCrit | 0)), nebulaDmg: saved.lvNebulaDmg | 0, nebula: Math.max(0, Math.min(NEBULA_MAX_LV, saved.lvNebula | 0)) };
     const stage0 = Math.max(1, saved.stage | 0 || 1);
+    // 🛠️ v3.2.7 (#9) — 보스 실패 후 같은 스테이지 파밍 고정(bossGate)을 세이브(v2.bossGate)에서 복원한다.
+    //   · 재접속해도 마릿수를 다 채워도 자동으로 보스에 들어가지 않고 같은 스테이지를 반복하며, [보스 도전] 으로만 재도전
+    //   · 유효 조건: 보스층(10의 배수) · from = stage−1 · 세이브의 현재 스테이지 stage0 가 그 파밍층일 때만 (다른 층 세이브의 옛 게이트는 무시)
+    const gateInit0 = (function () {
+      const g = saved && saved.bossGate;
+      if (!g || typeof g !== 'object') return null;
+      const gs = g.stage | 0, gf = g.from | 0;
+      if (!(gs >= 10) || !isBossStage(gs)) return null;
+      if (gf !== gs - 1) return null;
+      if (stage0 !== gf) return null;
+      return { stage: gs, from: gf };
+    })();
     // ── 3부위 장비 초기 상태 — 기존 세이브(v2.weapons · v2.eqWeapon) 를 그대로 살리며 새 24종 체인으로 이관 ──
     //   · 옛 무기 w0_1..w5_1 → normal_1 · rare_1 · hero_1 · legend_1 · myth_1 · constellation_1 (보유 수량 유지)
     //   · 옛 방어구 a0..a5 → a0_1..a5_1 · 반지 r0..r5 → r0_1..r5_1 (ZIP (10) 24종 체인의 T1 · 보유 수량·강화 +N·장착 유지 · T1 기본값은 기존과 동일)
@@ -1290,6 +1312,7 @@
       // 💀 영웅 사망 연출 { on, t, dur, stage, boss } — 1.75s ZIP(23) 6프레임 뒤 그전 스테이지 풀피 복귀
       dead: null,
       // ⏱ 보스 시간 초과·사망 후 파밍 고정 { stage: 보스층, from: 파밍층 } — [보스 도전] 으로만 재도전
+      // 🛠️ v3.2.7 (#9) — 세이브(v2.bossGate)에서 복원한 값은 create() 끝 resetBattle() 뒤에 다시 꽂는다(아래 gateInit0)
       bossGate: null,
       // ☀️🌙⭐ 신규 7종 상태 — 보호막(불굴의 보호막) · 흡혈 쿨(별빛 흡혈) · 화상/약화는 몬스터별 m.burn/m.vuln/m.weaken
       shieldHp: 0, shieldMax: 0, shieldDR: 0, shieldBroken: false, shieldAbsorbed: 0,
@@ -2011,7 +2034,8 @@
       }
       if (kind === 'boss') {
         const n = Math.min(DGN.boss.maxLv, Math.max(0, perf.lv | 0));
-        return { gold: Math.round(n * Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold')), gems: n * DGN.boss.gemBase + DGN.boss.gemStep * n * (n - 1) / 2,
+        let gemSum = 0; for (let k = 1; k <= n; k++) gemSum += Math.round(DGN.boss.gemBase + DGN.boss.gemStep * (k - 1));   // 🛠️ v3.2.7 (#5) — 실전 dungeonKill 과 같은 정수 합산 (소수 0)
+        return { gold: Math.round(n * Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold')), gems: gemSum,
                  exp: Math.round(n * (Math.round(expNeed(S.level) * DGN.boss.expPct) + expGain(stg, true)) * adScrollMul('exp')), dust: 0 };
       }
       if (kind === 'dust') {
@@ -2060,6 +2084,15 @@
       S.scrollX = main.scrollX; S.scrollV = main.scrollV; S.braking = main.braking;
       syncFront();
     }
+    // 🛠️ v3.2.7 (#10) — 콘텐츠(던전 4종 · 승급 시험) 진입/복귀 시 용사 HP 를 100% 로 되돌린다
+    //   · 필드에서 몬스터에게 깎인 HP 가 그대로 넘어가 깰 수 있는 보스 러시·별빛 광산·승급 시험까지 실패하던 문제
+    //   · 최대 HP 가 아직 0 이면(부팅 첫 틱 전) 아무 것도 하지 않는다 — heroVitals 가 첫 틱에 풀피로 채운다
+    function healHeroFull() {
+      if (S.heroMaxHp) S.heroHp = S.heroMaxHp;
+      S.heroHurtT = 0; S.heroInvulnT = 0; S.heroHkx = 0; S.heroHkv = 0; S.heroHkSoft = false; S.heroHitT = -99;
+      S.heroHurtAnim = null; S.heroCastAnim = null; S.heroHurtCd = 0;
+      S.shieldHp = 0; S.shieldMax = 0; S.shieldDR = 0; S.shieldBroken = false; S.leechCd = 0;
+    }
     function enterDungeon(kind, opts) {
       if (S.dungeon && S.dungeon.on) return { ok: false, reason: 'active' };
       const C = DGN[kind];
@@ -2078,6 +2111,7 @@
       for (const k in S.cd) S.cd[k] = 0;
       initPbRuntime(false);
       resetHeroState();
+      healHeroFull();   // 🛠️ v3.2.7 (#10) — 던전(보스 러시 · 별빛 광산 · 골드 · 성소) 진입 = 용사 HP 100% 리셋
       const stg = S.stage;
       const D = {
         on: true, kind: kind, dur: C.dur, t: 0, stage: 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,
@@ -2210,6 +2244,7 @@
       };
       dungeonRestoreMain(D.main);
       S.dungeon = null;
+      healHeroFull();   // 🛠️ v3.2.7 (#10) — 던전 종료(승리·시간 종료·포기·사망) → 필드 복귀도 풀피 (0 HP 로 필드에 남는 일 없음)
       S.gold += res.reward.gold; S.gems += res.reward.gems; S.exp += res.reward.exp; S.dust += res.reward.dust || 0;
       if (ev) ev.push({ type: 'dungeonEnd', kind: D.kind, reason: reason, result: res });
       return res;
@@ -2331,7 +2366,8 @@
         else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 단계 보스로 넘어가며 남은 시간 +6초 (최대 45초)
       } else {
         D.bosses += 1; up = true;
-        gold = D.perGold; gem = C.gemBase + C.gemStep * (D.bosses - 1); exp = D.perExp;
+        // 🛠️ v3.2.7 (#5) — 보스 러시 보상 다이아를 정수로 통일: 보스 k번째 격파 = round(gemBase + gemStep×(k−1)) → 1~10단계 합 112 · 1~20단계 합 384 (기존 공식과 합계 동일 · 소수 잔재 0)
+        gold = D.perGold; gem = Math.round(C.gemBase + C.gemStep * (D.bosses - 1)); exp = D.perExp;
         D.earn.gold += gold; D.earn.gems += gem; D.earn.exp += exp; D.stage = D.bosses + 1;
         if (D.bosses >= C.maxLv) { D.clearedAll = true; D.t = D.dur; }
         else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 보스로 넘어가며 남은 시간 +8초 (최대 60초)
@@ -2883,6 +2919,7 @@
       for (const k in S.cd) S.cd[k] = 0;
       initPbRuntime(false);
       resetHeroState();
+      healHeroFull();   // 🛠️ v3.2.7 (#10) — 승급 시험 진입 = 용사 HP 100% 리셋
       const hp = promoBossHp(ti);
       const scale = fitBossScale(def, (M.stageScales && M.stageScales[id]) || 0.42, id);
       const cw = (def.bbox[2] - def.bbox[0] + 1) * scale;
@@ -2925,6 +2962,7 @@
       dungeonRestoreMain(D.main);
       S.promo = null;
       if (reason === 'clear') { S.promoTier = D.tier; S.gems += t.gems; }
+      healHeroFull();   // 🛠️ v3.2.7 (#10) — 승급 시험 종료(성공·시간 종료·포기·사망) → 필드 복귀 풀피
       if (ev) ev.push({ type: 'promotionEnd', result: res });
       return res;
     }
@@ -3139,13 +3177,51 @@
       return false;
     }
 
-    function tryLandHit(b, st, ev) {
-      const h = S.hero;
-      const m = S.monsters[0] || null;
-      if (!m || m.state !== 'idle' || S.phase !== 'battle') return false;
-      if ((m.x - h.x) > m.engageGap + 0.5) return false;
-      landHit(ev, m, st, b.hitNo, b.seq);
-      return true;
+    // 🛠️ v3.2.7 (#1) — 평타 판정 사거리: "몬스터가 engageGap 안에 줄 서 있는지"가 아니라
+    //   "지금 그려지는 검끝이 몬스터의 보이는 앞경계(near edge)에 닿는지"로 판정한다.
+    //   (앞몹을 처치한 뒤 다음 몹이 1~2px 앞에 서 있는데도 간격 74.6 > engageGap 39.1 이라는 이유로 0딜이 나가던 불일치 제거)
+    function _swordGeoNow() {
+      try {
+        const W = window.V2Weapons; const g = W && S.weapon && W.geo(S.weapon);
+        if (g && g.gripY && g.scale) return g;
+      } catch (e) { /* 렌더러 없이도 기본 검 길이로 계속 */ }
+      return window.V2 && window.V2.SWORD ? window.V2.SWORD : null;
+    }
+    function attackReach(kind) {
+      const gk = S.gender === 'female' ? 'female' : 'male';
+      const V = CFG.V3;
+      const base = ((V.ATTACK_REACH[gk] || V.ATTACK_REACH.male)[kind]) || 0;
+      const geo = _swordGeoNow();
+      const L = (geo && geo.gripY && geo.scale) ? (geo.gripY * geo.scale) : V.SWORD_REF_LEN;
+      const ang = (((V.ATTACK_ANGLE[gk] || V.ATTACK_ANGLE.male)[kind]) || 90) + ((geo && geo.rot) || 0);
+      return base + (L - V.SWORD_REF_LEN) * Math.sin(ang * Math.PI / 180);
+    }
+    // 몬스터가 실제로 그려지는 가로 위치 — 렌더러 drawMonster 와 같은 식 (넉백 kx · 공격 런지 포함)
+    function monDrawX(m) {
+      let lg = 0;
+      if (m.lungeT > 0) { const lk = 1 - m.lungeT / 0.26; lg = Math.sin(Math.PI * Math.min(1, lk * 1.35)) * (m.boss ? 16 : 9); }
+      return m.x + (m.kx || 0) + lg;
+    }
+    // 몬스터 내용 bbox 반폭(cw/2) — bbox 가로 중심 = anchorX 라서 그려지는 앞경계 = monDrawX − halfW
+    function monHalfW(m) { const b = m.def && m.def.bbox; return b ? (b[2] - b[0] + 1) * (m.scale || 1) * 0.5 : 20; }
+    // 지금 이 타격(kind)의 검끝이 닿는 가장 앞의 몬스터 — 없으면 null (등장 연출 중 보스는 제외)
+    function hitTargetFor(kind) {
+      if (S.phase !== 'battle') return null;
+      const h = S.hero, lim = h.x + attackReach(kind);
+      for (let i = 0; i < S.monsters.length; i++) {
+        const m = S.monsters[i];
+        if (!m || !(m.hp > 0) || m.state === 'dying') continue;
+        if (m.state !== 'idle' && m.state !== 'walk') continue;
+        if (introImmune(m)) continue;
+        if (monDrawX(m) - monHalfW(m) <= lim + 1e-6) return m;
+      }
+      return null;
+    }
+    // idx 번째 비트부터 처음 나오는 명중 비트 (없으면 null)
+    function nextHitBeatFrom(idx) {
+      const bs = S.hero.beats || [];
+      for (let k = idx; k < bs.length; k++) if (bs[k] && bs[k].hit) return bs[k];
+      return null;
     }
 
     // v6 비트 루프 — 한 update 에서 여러 비트를 넘어가도(2× = dt*2) 명중 비트 '진입'을 한 번씩 반드시 처리한다.
@@ -3158,10 +3234,13 @@
         const b = h.beats[h.beatIdx];
         if (!b) { exitToMarch(); return; }
         if (b.hit && !b.landed) {
-          // 명중 비트 진입(그 프레임 첫 순간): 휘두름 소리 → 한 번만 타격 판정
+          // 🛠️ v3.2.7 (#1) — 명중 비트 진입: 실제 검끝이 닿는 몬스터가 있을 때만 휘두른다.
+          //   닿는 몬스터가 없으면(앞몹 처치 직후 다음 몹이 아직 검끝 밖) 허공 스윙 없이 행군으로 전환 → 무판정(허무) 0%
+          const tgt = hitTargetFor(b.hitNo);
+          if (!tgt) { exitToMarch(); break; }
           b.landed = true;
           ev.push({ type: 'swing', kind: b.hitNo, seq: b.seq });   // kind: 1=위베기 · 2=J자 아래베기 · 3=관통 찌르기 (사운드 분기용 메타데이터 — 전투 계산 무관)
-          tryLandHit(b, st, ev);
+          landHit(ev, tgt, st, b.hitNo, b.seq);
         }
         const need = b.dur - h.beatT;
         if (rem < need - 1e-9) { h.beatT += rem; rem = 0; break; }
@@ -3170,8 +3249,16 @@
         const next = h.beatIdx + 1;
         if (next >= h.beats.length) {
           if (!continueOrMarch(st)) break;
+          // 🛠️ v3.2.7 (#1) — 새 콤보의 첫 명중 비트가 닿지 않으면 시작 전에 행군으로 (허공 스윙 0)
+          const nb0 = nextHitBeatFrom(0);
+          if (nb0 && !hitTargetFor(nb0.hitNo)) { exitToMarch(); break; }
           continue;                                   // 새 콤보 beat 0 부터 남은 rem 소화
         }
+        // 🛠️ v3.2.7 (#1) — 다음 비트로 넘어가기 전에 '다가올 명중 비트'의 검끝이 닿는지 먼저 확인 — 아니면 코일 동작 없이 행군으로
+        //   단, 방금 명중한 타격의 여운(follow · recover) 비트는 그대로 마저 재생한 뒤 다음 타격 준비(coil)에서 멈춘다
+        const nb = nextHitBeatFrom(next);
+        const nbRole = h.beats[next] ? h.beats[next].role : '';
+        if (nb && !hitTargetFor(nb.hitNo) && nbRole !== 'follow' && nbRole !== 'recover') { exitToMarch(); break; }
         applyBeat(next);
       }
       easeSwordAngle();                              // v4 서브프레임 칼 각도 보간
@@ -4701,13 +4788,15 @@
 
     function serialize() {
       return {
-        gold: S.gold, gems: S.gems, dust: S.dust, kills: S.kills, stage: S.stage,
+        gold: S.gold, gems: Math.max(0, Math.floor(S.gems)), dust: S.dust, kills: S.kills, stage: S.stage,
         stageKills: Math.min(S.stageKills, stageNeed(S.stage) - 1),
         lvAtk: S.lv.atk, lvHp: S.lv.hp, lvSpd: S.lv.spd, lvCritDmg: S.lv.critDmg, lvCrit: S.lv.crit, lvNebulaDmg: S.lv.nebulaDmg, lvNebula: S.lv.nebula, gender: S.gender,
         lv: S.level, exp: S.exp, sp: S.sp, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold,
         weapon: S.weapon, weapons: S.weapons,
         equip3: { enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring, lock: S.lock },
         s10Owned: S.skills.owned, s10Lv: S.skills.lv, s10Presets: S.skills.presets, s10ActivePreset: S.skills.activePreset,
+        // 🛠️ v3.2.7 (#9) — 보스 실패 후 같은 스테이지 파밍 고정(bossGate) 저장 — 재접속 뒤에도 자동 보스 진입 없이 같은 층 반복
+        bossGate: S.bossGate ? { stage: S.bossGate.stage | 0, from: S.bossGate.from | 0 } : null,
       };
     }
 
@@ -4856,6 +4945,7 @@
     // 저장된 중간 진행(stageKills>0)에서 이어할 때: 그 배치의 남은 줄을 영웅 앞에 세워 둔다
     heroVitals(0, curStats());   // 🐉✨ 부팅 즉시 영웅 HP 최대치 동기화 (첫 프레임 전에도 HP 바가 가득 차 있게)
     resetBattle();
+    if (gateInit0) S.bossGate = gateInit0;   // 🛠️ v3.2.7 (#9) — resetBattle 이 지운 파밍 고정을 세이브에서 복원
 
     return {
       S: S, update: update, buy: buy, setField: setField, setGender: setGender,

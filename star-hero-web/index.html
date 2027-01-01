@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.2.6</title>
+<title>별빛 용사 키우기 v3.2.7</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -933,7 +933,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.2.6</span>
+          <span class="set-sub">별빛 용사 키우기 v3.2.7</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1039,7 +1039,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2.6</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.2.7</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1091,13 +1091,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">⚡ v3.2.6 발열·배터리 풀 다이어트</h2>
+          <h2 class="um-title" id="pkTitle">🛠️ v3.2.7 출시 전 점검 패치</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.2.6 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.2.7 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
@@ -1116,11 +1116,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v2 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.2.7 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.2.7 — 출시 전 점검 패치 공지 (2027-01-01) -->
+        <div class="nt-item" data-nid="patch_v327_20270101">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.2.7 출시 전 점검 패치 안내</b><span class="nt-d">검끝이 닿았는데 데미지 0 이 나가던 공격 판정을 실제 검끝에 맞춰 고쳤어요. 검끝이 지면을 뚫던 자세, 피격 숫자와 HP 글자 겹침, 처치 직후 남던 데미지 숫자도 정리했어요. 보스 러시 다이아를 정수로 통일했고, 보스 실패 안내의 권장 CP 를 실제 클리어 가능한 수준(STAGE 10 5,376)으로 조정했어요. 보스를 실패해 같은 스테이지에서 파밍할 때는 게임을 다시 켜도 자동으로 보스에 들어가지 않으며, 던전(보스 러시·별빛 광산·별빛 가루 성소)과 승급 시험에 들어가면 용사 HP 가 100% 로 시작해요. 일괄 레벨업은 Lv. 변화·EXP 소모/잔여·획득 SP 를 보여 주는 확인창을 거쳐 실행되고, 스킬 확률표의 확정 보상 문구도 "신화 스킬 확정 (성좌 스킬은 각성 전용 · 소환 0%)" 으로 명확하게 다듬었어요.</span></div>
+        </div>
         <!-- 🆕 v2.7 — 업데이트 안내 공지 (읽지 않으면 제목 옆 N 태그 · ≡ 메뉴 빨간 N 배지) -->
         <div class="nt-item" data-nid="patch_v27_20261230">
           <span class="nt-tag new">업데이트</span>
@@ -1132,13 +1137,13 @@
         </div>
         <div class="nt-item" data-nid="odds_system_20261228">
           <span class="nt-tag">시스템</span>
-          <div class="nt-txt"><b class="nt-t">[시스템 안내] 뽑기·소환 확률 및 광고 스크롤</b><span class="nt-d">소환은 1회 4💎 · 10연차 35💎 · 30연차 90💎이며, 무료 소환은 하루 공용 5회(자정 KST 리셋)예요. 등급별 확률과 소환 Lv. 보상은 소환 탭 [확률표]에서 확인할 수 있어요. 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음)이며, 누적 소환 횟수와 소환 Lv. 는 무기·방어구·반지(악세서리)·스킬 4풀 각자 따로 계산해요(기존 세이브는 4풀 모두 같은 Lv. 로 이관). 스킬 소환은 별도 확률표로 영웅·전설 등급 비중을 억제하고(성좌는 모든 Lv. 0% · 각성 전용), 같은 등급 안 모든 스킬은 100% 균등 추첨이에요. 확률표 기준일은 2026-12-30 (v2.1 · v2.8 표기 정정)이고, 필드 장비 드랍은 일반몹 1~50스테이지 15.00% · 51~100스테이지 8.57% · 101~150스테이지 6.00% · 151~200스테이지 4.29% · 201스테이지~ 3.00% · 보스 30.00%(스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산되며 스테이지당 기대 드랍 수는 동일 · 등급 일반 78%·희귀 18%·영웅 4%, 단계 T1 60%·T2 32%·T3 8%·T4 0%, 부위 균등)이며 확률 변경 시 공지사항으로 사전 안내해요. 광고 버프 스크롤 3종(골드 · 경험치 · 별빛 가루 +100% · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적)은 출시 전 테스트 모드로 동작해요(광고 연동 전이라 광고 시청 없이 바로 적용 · 광고 보상·유료 상품은 실연동 전 테스트 상태).</span></div>
+          <div class="nt-txt"><b class="nt-t">[시스템 안내] 뽑기·소환 확률 및 광고 스크롤</b><span class="nt-d">소환은 1회 4💎 · 10연차 35💎 · 30연차 90💎이며, 무료 소환은 하루 공용 5회(자정 KST 리셋)예요. 등급별 확률과 소환 Lv. 보상은 소환 탭 [확률표]에서 확인할 수 있어요. 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음)이며, 누적 소환 횟수와 소환 Lv. 는 무기·방어구·반지(악세서리)·스킬 4풀 각자 따로 계산해요(기존 세이브는 4풀 모두 같은 Lv. 로 이관). 스킬 소환은 별도 확률표로 영웅·전설 등급 비중을 억제하고(성좌는 모든 Lv. 0% · 각성 전용), 같은 등급 안 모든 스킬은 100% 균등 추첨이에요. 확률표 기준일은 2027-01-01 (v3.2.7)이고, 필드 장비 드랍은 일반몹 1~50스테이지 7.50% · 51~100스테이지 4.29% · 101~150스테이지 3.00% · 151~200스테이지 2.14% · 201스테이지~ 1.50% · 보스 30.00%(스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산되며 스테이지당 기대 드랍 수는 동일 · 일반몹 등급 일반 82%·희귀 18%·영웅 0%, 보스 등급 일반 62%·희귀 30%·영웅 8%, 단계 T1 60%·T2 32%·T3 8%·T4 0%, 부위 균등)이며 확률 변경 시 공지사항으로 사전 안내해요. 광고 버프 스크롤 3종(골드 · 경험치 · 별빛 가루 +100% · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적)은 출시 전 테스트 모드로 동작해요(광고 연동 전이라 광고 시청 없이 바로 적용 · 광고 보상·유료 상품은 실연동 전 테스트 상태).</span></div>
         </div>
         <div class="nt-item" data-nid="save_info_20261227">
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v2 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.2.7 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>
@@ -1354,6 +1359,29 @@
       <div class="exit-btns">
         <button class="exit-btn cancel" id="exitCancel" type="button">취소</button>
         <button class="exit-btn ok" id="exitOk" type="button">종료</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ ⬆️ 일괄 레벨업 확인 모달 (v3.2.7 #7) ═══════════
+     · [일괄] 버튼 → 바로 소모하지 않고 Lv.X → Lv.Y · EXP 소모 / 잔여 EXP · 획득 SP 를 먼저 보여 준다
+     · [취소] = 소모 0 · [레벨업!] = 기존 combat.levelUpMax() 그대로 실행 (자동 레벨업 없음) -->
+<div id="lvMaxConfirm" role="dialog" aria-modal="true" aria-labelledby="lvmTitle" aria-hidden="true">
+  <div class="um-pos">
+    <div class="um-card exit-card" id="lvMaxCard">
+      <span class="exit-ico" aria-hidden="true">⬆️</span>
+      <h2 class="exit-title" id="lvmTitle">일괄 레벨업 할까요?</h2>
+      <p class="exit-sub" id="lvmSub">쌓인 경험치로 가능한 만큼 한 번에 레벨업해요.</p>
+      <div class="lvm-rows" id="lvmRows">
+        <div class="lvm-row lv"><span>레벨</span><b id="lvmLv">Lv.1 → Lv.1</b></div>
+        <div class="lvm-row"><span>EXP 소모</span><b id="lvmExp">0</b></div>
+        <div class="lvm-row"><span>잔여 EXP</span><b id="lvmLeft">0</b></div>
+        <div class="lvm-row"><span>획득 SP</span><b id="lvmSp">+0</b></div>
+      </div>
+      <div class="exit-btns">
+        <button class="exit-btn cancel" id="lvmCancel" type="button">취소</button>
+        <button class="exit-btn ok" id="lvmOk" type="button">레벨업!</button>
       </div>
     </div>
   </div>
