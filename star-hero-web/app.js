@@ -712,6 +712,29 @@
   const elSkAwakeBtn = document.getElementById('skAwakeBtn');
   const elSkdClose = document.getElementById('skdClose');
   const S10 = window.V2Skills10;
+  // 🆕 v3.8 — 신규 27종(HIT/CD/MYTHIC_CD/BUFF_CD/PASSIVE · 화염/서리/번개/별빛)
+  const S27 = window.V2Skills27 || null;
+  function s27KindText(tr) { return tr === 'HIT' ? 'HIT' : (tr === 'CD' || tr === 'MYTHIC_CD') ? 'CD' : tr === 'BUFF_CD' ? '버프' : tr === 'PASSIVE' ? '패시브' : ''; }
+  function s27KindLong(tr) { return tr === 'HIT' ? '평타 누적 발동' : tr === 'MYTHIC_CD' ? '신화 등급 쿨타임' : tr === 'CD' ? '쿨타임 발동' : tr === 'BUFF_CD' ? '주기 자동 버프' : tr === 'PASSIVE' ? '상시 패시브' : ''; }
+  // 🆕 v3.8 — 신규 27종 한 줄 효과 요약(카드 aria·title 용)
+  function s27EffText(it, id, lv) {
+    const D = S10;
+    const v2 = it.v2 != null ? +(it.v2 * D.pctMul(lv)).toFixed(1) : 0;
+    if (it.role === 'active') {
+      const base = '×' + D.totalMult(id, lv).toFixed(2);
+      if (it.trigger === 'HIT') return '평타 ' + it.hitNeed + '회마다 ' + base;
+      if (it.trigger === 'MYTHIC_CD') return '신화 · CD ' + it.cd.toFixed(0) + 's ' + base;
+      return 'CD ' + it.cd.toFixed(0) + 's ' + base;
+    }
+    if (it.stat === 'ATK') return 'ATK +' + D.pctText(D.pct(id, lv)) + '%';
+    if (it.stat === 'DR') return '받는 피해 −' + D.pctText(D.pct(id, lv)) + '%';
+    if (it.stat === 'SPD') return 'SPD +' + D.pctText(D.pct(id, lv)) + '%';
+    if (it.stat === 'ATKCRIT') return 'ATK +' + D.pctText(D.pct(id, lv)) + '% · 치피 +' + D.pctText(v2) + '%';
+    if (it.stat === 'PHOENIX') return 'HP 재생 ' + D.pctText(D.pct(id, lv)) + '%/s · 부활 ' + D.pctText(v2) + '%';
+    if (it.stat === 'CRITDR') return '치확 +' + D.pctText(D.pct(id, lv)) + '% · 받피해 −' + D.pctText(v2) + '%';
+    if (it.stat === 'SKILLDMG') return '스킬 피해 +' + D.pctText(D.pct(id, lv)) + '%';
+    return '';
+  }
   // ══════════════ ☀️🌙⭐ 3원소 상성 (PREVIEW 2026-12-25 · ZIP(12) 실제 도트) ══════════════
   //  · 태양 → 달 → 별 → 태양 · 유리 ×1.30 (+30%) · 동일/무속성 ×1.00 · 불리 ×0.85 (−15%) — 규칙은 engine/combat.js ELEM
   //  · 아이콘 3종(64×64)은 data/pack_equip.js 의 ELEM (data URL · 새 파일 0)
@@ -765,7 +788,7 @@
     for (let i = 0; i < SLOT_MAX; i++) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'skill'; btn.dataset.slot = String(i);
-      btn.innerHTML = '<canvas class="sk-ico" width="128" height="128" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden>';   // v3.7.2 — 스킬 이름 줄(.sk-name) 삭제 · 이름은 aria-label/title 에 유지
+      btn.innerHTML = '<canvas class="sk-ico" width="128" height="128" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden><i class="sk-kind" aria-hidden="true" hidden></i>';   // v3.7.2 — 스킬 이름 줄(.sk-name) 삭제 · 이름은 aria-label/title 에 유지 · v3.8 — HIT/CD/버프/패시브 배지(.sk-kind)
       // 탭 = 스킬 발동(그대로) · 꾹 누르기(460ms) = 스킬 상세 팝업
       btn.addEventListener('pointerdown', function (ev) {
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -792,7 +815,7 @@
         onSkillSlotClick(i);
       });
       elSkillSlots.appendChild(btn);
-      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), name: null, pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), id: undefined, sig: '' });
+      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), name: null, pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), kind: btn.querySelector('.sk-kind'), id: undefined, sig: '' });
     }
   }
   function onSkillSlotClick(i) {
@@ -2021,13 +2044,57 @@
           if (e) { if (sl.elemImg.getAttribute('src') !== ELEM_ICONS[e]) sl.elemImg.src = ELEM_ICONS[e]; sl.elemImg.hidden = false; sl.elemImg.dataset.elem = e; }
           else { sl.elemImg.hidden = true; sl.elemImg.removeAttribute('src'); delete sl.elemImg.dataset.elem; }
         }
-        sl.btn.setAttribute('aria-label', it ? (it.fullName + ' · ' + it.roleName + (it.hits && it.family === 'galaxy_rush' ? ' · ' + it.hits + '연타' : '') + (it.cd ? ' · 쿨타임 ' + it.cd + '초' : '') + ' · 등급 ' + it.gradeName) : '빈 스킬 슬롯');
+        sl.btn.setAttribute('aria-label', it ? (it.fullName + ' · ' + it.roleName + (it.s27 ? ' · ' + it.elemName + ' · ' + s27KindLong(it.trigger) : '') + (it.hits && it.family === 'galaxy_rush' ? ' · ' + it.hits + '연타' : '') + (it.s27 && it.trigger === 'HIT' ? ' · 평타 ' + it.hitNeed + '회마다 자동 발동' : (it.cd ? ' · 쿨타임 ' + it.cd + '초' : '')) + ' · 등급 ' + it.gradeName) : '빈 스킬 슬롯');
+        // 🆕 v3.8 — HIT/CD/버프/패시브 소형 배지 + 신규 27종 속성 색 링
+        if (sl.kind) {
+          const k = it && it.s27 ? s27KindText(it.trigger) : '';
+          if (sl.kind.textContent !== k) sl.kind.textContent = k;
+          sl.kind.hidden = !k;
+          if (k) { sl.kind.dataset.kind = it.trigger; sl.kind.dataset.e = it.elemKey || ''; } else { delete sl.kind.dataset.kind; delete sl.kind.dataset.e; }
+        }
+        if (it && it.s27 && it.color) sl.btn.style.setProperty('--e27', it.color); else sl.btn.style.removeProperty('--e27');
+        sl.btn.classList.toggle('s27', !!(it && it.s27));
+        sl.btn.classList.toggle('hit-skill', !!(it && it.s27 && it.trigger === 'HIT'));
       }
       if (!it) {
-        if (sl.sig !== 'empty') { sl.sig = 'empty'; sl.btn.classList.remove('ready', 'cooling', 'casting'); sl.btn.style.setProperty('--p', '0'); if (sl.sec) sl.sec.textContent = ''; }
+        if (sl.sig !== 'empty') { sl.sig = 'empty'; sl.btn.classList.remove('ready', 'cooling', 'casting', 'hit-ready'); sl.btn.style.setProperty('--p', '0'); if (sl.sec) sl.sec.textContent = ''; }
         continue;
       }
-      if (it.role === 'buff' || it.role === 'passive') {
+      // 🆕 v3.8 — 신규 27종: HIT(평타 누적 H 잔여/필요) · BUFF_CD/PASSIVE(활성 상태) · CD/MYTHIC_CD는 아래 공용 쿨타임 카운트다운
+      if (it.s27) {
+        const rt27 = S.s27 || {};
+        if (it.trigger === 'HIT') {
+          const need = it.hitNeed || 1, ch = Math.max(0, Math.min(need, (rt27.charge && rt27.charge[id]) | 0)), rdy = ch >= need;
+          const casting = !!(S.skill && S.skill.id === id);
+          const txt = rdy ? 'HIT!' : (ch + '/' + need);
+          const sig = 'h|' + ch + '|' + (rdy ? 1 : 0) + '|' + (casting ? 1 : 0);
+          if (sl.sig === sig) continue;
+          sl.sig = sig;
+          sl.btn.style.setProperty('--p', (rdy ? 1 : ch / need).toFixed(3));
+          sl.btn.classList.toggle('ready', rdy);
+          sl.btn.classList.toggle('cooling', !rdy);
+          sl.btn.classList.toggle('casting', casting);
+          sl.btn.classList.toggle('hit-ready', rdy);
+          if (sl.sec) sl.sec.textContent = txt;
+          continue;
+        }
+        if (it.trigger === 'BUFF_CD' || it.trigger === 'PASSIVE') {
+          const bt = it.trigger === 'BUFF_CD' ? ((rt27.buffs && rt27.buffs[id]) || null) : null;
+          const on = it.trigger === 'PASSIVE' || !!(bt && bt.active);
+          const sig = 's|' + (on ? 'on' : 'off') + '|' + (bt ? Math.ceil(bt.left || 0) : '');
+          if (sl.sig === sig) continue;
+          sl.sig = sig;
+          sl.btn.style.setProperty('--p', '0');
+          sl.btn.classList.toggle('ready', on);
+          sl.btn.classList.toggle('cooling', !on);
+          sl.btn.classList.toggle('casting', false);
+          sl.btn.classList.remove('hit-ready');
+          if (sl.sec) sl.sec.textContent = '';
+          continue;
+        }
+        sl.btn.classList.remove('hit-ready');   // CD · MYTHIC_CD → 아래 공용 카운트다운
+      }
+      if (!it.s27 && (it.role === 'buff' || it.role === 'passive')) {
         const pb = it.role === 'buff' ? (S.pb[it.fam] || null) : null;
         const on = it.role === 'passive' || !!(pb && pb.active);
         const sig = (on ? 'on' : 'off') + '|' + (pb ? Math.ceil(pb.left || 0) : '');
@@ -2054,6 +2121,7 @@
       sl.btn.classList.toggle('ready', cdv <= 0);
       sl.btn.classList.toggle('cooling', cdv > 0);
       sl.btn.classList.toggle('casting', casting);
+      sl.btn.classList.remove('hit-ready');
       if (sl.sec) sl.sec.textContent = secTxt;
     }
   }
@@ -2135,9 +2203,15 @@
       });
       cell.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (swap.on) exitSwapMode('card'); Sound.ui(); openSkillDetail(fam.id); } });
       const frm = document.createElement('span'); frm.className = 's10-frm'; frm.appendChild(img);   // v3.7.2 — 흰 테두리 프레임(span) 안에 아이콘(img)을 넣어 카드 프레임과 분리 (아이콘만 확대·클리핑)
+      // 🆕 v3.8 — 신규 27종 카드 배지: 아이콘 프레임 안 왼쪽 아래 [HIT/CD/버프/패시브] · 오른쪽 아래 [화염/서리/번개/별빛]
+      const kind = document.createElement('i'); kind.className = 's10-kind'; kind.setAttribute('aria-hidden', 'true');
+      const eltag = document.createElement('i'); eltag.className = 's10-eltag'; eltag.setAttribute('aria-hidden', 'true');
+      if (fam.s27) { kind.textContent = s27KindText(fam.trigger); kind.dataset.kind = fam.trigger || ''; eltag.textContent = fam.elemName || ''; eltag.dataset.elem27 = fam.elemKey || ''; }
+      else { kind.hidden = true; eltag.hidden = true; }
+      frm.appendChild(kind); frm.appendChild(eltag);
       cell.appendChild(frm); cell.appendChild(eqb); cell.appendChild(elb); cell.appendChild(role); cell.appendChild(gauge); cell.appendChild(nm); cell.appendChild(mg);
       elS10Grid.appendChild(cell);
-      s10Cards.push({ cell: cell, fam: fam.id, img: img, name: nm, role: role, gauge: gtxt, gfill: gfill, merge: mg, eqb: eqb, mergeId: null, elemImg: elb });
+      s10Cards.push({ cell: cell, fam: fam.id, img: img, name: nm, role: role, gauge: gtxt, gfill: gfill, merge: mg, eqb: eqb, mergeId: null, elemImg: elb, kind: kind, eltag: eltag });
     });
     if (elS10Load) {
       elS10Load.innerHTML = ''; s10LoadCells.length = 0;
@@ -2168,6 +2242,7 @@
   function skillEffText(it, id, lv) {
     if (!it) return '';
     const D = S10;
+    if (it.s27) return s27EffText(it, id, lv);   // 🆕 v3.8 신규 27종
     if (it.role === 'active' || it.role === 'special') {
       if (it.family === 'time_distortion') return '쿨 -' + D.pctText(Math.min(60, D.pct(id, lv))) + '%';
       if (it.family === 'galaxy_rush') return it.hits + '연타 ×' + D.totalMult(id, lv).toFixed(2);
@@ -2232,7 +2307,7 @@
       c.merge.disabled = !mergeId;
       const eff = it ? skillEffText(it, best, lv) : '';
       c.cell.setAttribute('aria-pressed', eq ? 'true' : 'false');
-      c.cell.setAttribute('aria-label', fam.name + ' · ' + fam.roleName + ' · ' + (it ? ('보유 ' + gi.name + ' ×' + n + ' Lv.' + lv + ' · ' + eff + (eq ? ' · 장착중' : '') + ' · 탭하여 상세 보기') : '미보유 · 탭하여 상세 보기') + (mergeId ? ' · 합성 가능' : ''));
+      c.cell.setAttribute('aria-label', fam.name + ' · ' + fam.roleName + (fam.s27 ? ' · ' + fam.elemName + ' · ' + s27KindLong(fam.trigger) : '') + ' · ' + (it ? ('보유 ' + gi.name + ' ×' + n + ' Lv.' + lv + ' · ' + eff + (eq ? ' · 장착중' : '') + ' · 탭하여 상세 보기') : '미보유 · 탭하여 상세 보기') + (mergeId ? ' · 합성 가능' : ''));
       c.cell.title = fam.name + ' · ' + fam.sub + (it ? (' · ' + gi.name + ' ×' + n + ' Lv.' + lv + ' · ' + eff) : '');
       c.mergeId = mergeId;
     }
@@ -2576,6 +2651,82 @@
     return '타격 대상은 없고, 다른 장착 스킬의 쿨타임을 줄여요.';
   }
 
+  // 🆕 v3.8 — 신규 27종 스킬 상세 모델 (HIT/CD/MYTHIC_CD/BUFF_CD/PASSIVE) — 실제 전투 수식(combat.js s27Mods · skillDamage · castSkill) 그대로
+  function s27StatLabel(stat) {
+    return stat === 'ATK' ? '공격력 증가' : stat === 'DR' ? '받는 피해 감소' : stat === 'SPD' ? '공격 속도 증가' : stat === 'ATKCRIT' ? '공격력 · 치명타 피해' : stat === 'PHOENIX' ? 'HP 재생 · 부활' : stat === 'CRITDR' ? '치명타 확률 · 받는 피해' : stat === 'SKILLDMG' ? '스킬 피해 증가' : '효과';
+  }
+  function s27StatVal(stat, p, v2) {
+    if (stat === 'ATK') return 'ATK +' + skdPct(p);
+    if (stat === 'DR') return '−' + skdPct(p);
+    if (stat === 'SPD') return 'SPD +' + skdPct(p);
+    if (stat === 'ATKCRIT') return 'ATK +' + skdPct(p) + ' · 치피 +' + skdPct(v2);
+    if (stat === 'PHOENIX') return '+' + skdPct(p) + '/s · 부활 ' + skdPct(v2);
+    if (stat === 'CRITDR') return '치확 +' + skdPct(p) + ' · 피해 −' + skdPct(v2);
+    if (stat === 'SKILLDMG') return '+' + skdPct(p);
+    return '';
+  }
+  function buildSkillDetailS27(fam, it, gi, owned, lv, id, eqSlot) {
+    const D = S10, tiles = [];
+    let formula = '', formulaCls = '', foot = '', nextCap = '', nextVal = '', nextMax = false;
+    const pm = D.pctMul(lv);
+    const v2 = it.v2 != null ? +(it.v2 * pm).toFixed(1) : 0;
+    if (it.role === 'active') {
+      const one = it.mult * D.lvMul(lv) * 100;
+      const total = one * it.hits;
+      tiles.push({ lb: '타당 데미지', val: skdPct(one), sub: '공격력의 ' + skdPct(one), cls: 'hot' });
+      tiles.push({ lb: '총 데미지', val: skdPct(total), sub: '한 명에게 최대 · ' + it.hits + (it.hits > 1 ? '파동' : '타'), cls: 'hot' });
+      tiles.push({ lb: '타격 대상', val: D.targetText(it), sub: it.targetNote || '', cls: 'tgt' });
+      if (it.trigger === 'HIT') {
+        tiles.push({ lb: '발동 조건', val: '평타 ' + it.hitNeed + '회', sub: '평타 적중 누적 · 쿨타임 없음', cls: 'cool' });
+        formula = '평타 ' + it.hitNeed + '회 적중마다 자동 시전 · 타당 ' + skdPct(one) + (it.hits > 1 ? ' × ' + it.hits + '파동' : '') + ' = 총 ' + skdPct(total);
+        foot = '※ 쿨타임이 아니라 내 평타 박자에 맞춰 터져요 · 공격 속도가 빨라질수록 더 자주 나가요';
+      } else if (it.trigger === 'MYTHIC_CD') {
+        tiles.push({ lb: '쿨타임', val: it.cd.toFixed(1) + 's', sub: '신화 등급 고정 · AUTO/탭 시전', cls: '' });
+        formula = 'CD ' + it.cd.toFixed(1) + 's · 타당 ' + skdPct(one) + (it.hits > 1 ? ' × ' + it.hits + '파동' : '') + ' = 총 ' + skdPct(total);
+        foot = '※ 신화 등급 전용 스킬 — 신화 확률 풀에서 나와요';
+      } else {
+        tiles.push({ lb: '쿨타임', val: it.cd.toFixed(1) + 's', sub: '시간 왜곡으로 단축 가능', cls: '' });
+        formula = 'CD ' + it.cd.toFixed(1) + 's · 타당 ' + skdPct(one) + (it.hits > 1 ? ' × ' + it.hits + '파동' : '') + ' = 총 ' + skdPct(total);
+        foot = '※ AUTO 를 켜면 사거리 안에서 자동으로 시전돼요';
+      }
+      if (lv < D.LV_MAX) {
+        nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1);
+        const oneN = it.mult * D.lvMul(lv + 1) * 100;
+        nextVal = '타당 ' + skdPct(one) + ' → ' + skdPct(oneN) + ' · 총 ' + skdPct(total) + ' → ' + skdPct(oneN * it.hits);
+      } else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 고정 등급 최고예요'; nextMax = true; }
+    } else if (it.role === 'buff') {
+      const p = D.pct(id, lv), pn = lv < D.LV_MAX ? D.pct(id, lv + 1) : 0;
+      const v2n = it.v2 != null ? +(it.v2 * D.pctMul(lv + 1)).toFixed(1) : 0;
+      const up = it.cycle > 0 ? Math.round((it.dur / it.cycle) * 1000) / 10 : 0;
+      tiles.push({ lb: s27StatLabel(it.stat), val: s27StatVal(it.stat, p, v2), sub: it.cycle + 's마다 ' + it.dur + 's', cls: 'hot' });
+      tiles.push({ lb: '지속 시간', val: it.dur.toFixed(1) + 's', sub: '켜져 있는 동안 적용', cls: '' });
+      tiles.push({ lb: '발동 주기', val: it.cycle.toFixed(1) + 's', sub: '전투 시작부터 자동', cls: '' });
+      tiles.push({ lb: '적용 대상', val: it.targetLabel || '자기 자신 (버프)', sub: '가동률 ' + skdNumStr(up) + '% · ' + it.dur + 's/' + it.cycle + 's', cls: 'cool tgt txt' });
+      formula = s27StatVal(it.stat, p, v2) + ' · ' + it.cycle + 's마다 ' + it.dur + 's 자동 발동' + (it.stat === 'SPD' ? ' · 총 공격속도 상한 ×' + D.SPD_CAP.toFixed(1) : '');
+      foot = it.stat === 'SPD' ? '※ 켜진 동안 평타 3연타가 빨라지고, 평타 누적형(HIT) 스킬도 더 자주 터져요' : it.stat === 'DR' ? '※ 불굴의 보호막 피해 감소와는 곱연산으로 합산돼요(상한 75%)' : '※ 켜진 동안 평타와 모든 스킬 데미지가 함께 커져요';
+      if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = s27StatVal(it.stat, p, v2) + ' → ' + s27StatVal(it.stat, pn, v2n); }
+      else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 고정 등급 최고예요'; nextMax = true; }
+    } else {
+      const p = D.pct(id, lv), pn = lv < D.LV_MAX ? D.pct(id, lv + 1) : 0;
+      const v2n = it.v2 != null ? +(it.v2 * D.pctMul(lv + 1)).toFixed(1) : 0;
+      tiles.push({ lb: s27StatLabel(it.stat), val: s27StatVal(it.stat, p, v2), sub: '상시 적용', cls: 'hot' });
+      tiles.push({ lb: '적용 대상', val: it.targetLabel || '자기 자신 (패시브)', sub: '장착만 해 두면 항상', cls: 'cool tgt txt' });
+      tiles.push({ lb: '등급', val: it.gradeName + ' 고정', sub: '레벨마다 +7%', cls: '' });
+      tiles.push({ lb: 'Lv.' + D.LV_MAX + ' 최대', val: s27StatVal(it.stat, D.pct(id, D.LV_MAX), it.v2 != null ? +(it.v2 * D.pctMul(D.LV_MAX)).toFixed(1) : 0), sub: '상시 적용', cls: 'tgt txt' });
+      formula = s27StatVal(it.stat, p, v2) + ' · 상시 적용 (데미지 판정에 그대로 곱해져요)';
+      foot = it.stat === 'PHOENIX' ? '※ 쓰러지는 순간 60초에 한 번 부활해요 (던전·승급 포함 · 성소 불사와는 별개)' : it.stat === 'SKILLDMG' ? '※ 평타에는 붙지 않고 스킬 피해에만 곱해져요' : it.stat === 'SPD' ? '※ 총 공격속도 상한 ×' + D.SPD_CAP.toFixed(1) + ' 안에서 적용돼요' : '※ 치명타 확률은 100% 를 넘지 않아요';
+      if (lv < D.LV_MAX) { nextCap = '다음 레벨 · Lv.' + lv + ' → Lv.' + (lv + 1); nextVal = s27StatVal(it.stat, p, v2) + ' → ' + s27StatVal(it.stat, pn, v2n); }
+      else { nextCap = '최대 성장 완료'; nextVal = 'Lv.' + D.LV_MAX + ' · ' + it.gradeName + ' 고정 등급 최고예요'; nextMax = true; }
+    }
+    const enhNeed = lv < D.LV_MAX ? D.enhNeed(lv) : null;
+    const enhHave = Math.max(0, owned - 1);
+    const enhCan = enhNeed != null && enhHave >= enhNeed;
+    const enhTag = lv >= D.LV_MAX ? 'MAX' : (enhCan ? '가능! ×' + enhNeed : enhHave + '/' + enhNeed);
+    const enhOff = lv >= D.LV_MAX || !enhCan;
+    return { fam: fam, it: it, gi: gi, id: id, locked: false, owned: owned, lv: lv, eqSlot: eqSlot, equipped: eqSlot >= 0, elem: it.elem || fam.elem || null, elemName: it.elemName || '',
+      tiles: tiles, formula: formula, formulaCls: formulaCls, desc: ((it.desc || fam.desc || '') + ' ' + skdTargetLine(it)).trim(), nextCap: nextCap, nextVal: nextVal, nextMax: nextMax, foot: foot,
+      mergeId: null, mergeTag: '고정 등급', mergeOff: true, enhNeed: enhNeed, enhCan: enhCan, enhTag: enhTag, enhOff: enhOff, awakeOk: false };
+  }
   function buildSkillDetail(famId) {
     if (!S10) return null;
     const D = S10, sk = S.skills;
@@ -2596,6 +2747,8 @@
     const tiles = [];
     let formula = '', formulaCls = '', foot = '', nextCap = '', nextVal = '', nextMax = false;
     const role = it.role;
+
+    if (it.s27) return buildSkillDetailS27(fam, it, gi, owned, lv, id, eqSlot);   // 🆕 v3.8 신규 27종 전용 상세
 
     if (role === 'active') {
       const d = skdDmg(it, lv);
@@ -2773,13 +2926,14 @@
   }
 
   // ☀️🌙⭐ 스킬 상세 팝업 속성 1줄 — [아이콘] ☀️ 태양 · 유리: 🌙 달 +30% · 불리: ⭐ 별 −15%
-  function paintSkillElem(el) {
+  function paintSkillElem(el, nameOverride) {
     const on = !!(el && ELEM.NAME && ELEM.NAME[el]);
     if (elSkdElem) { elSkdElem.hidden = !on; elSkdElem.dataset.elem = on ? el : ''; }
     if (!on) return;
     const src = ELEM_ICONS[el] || '';
     if (elSkdElemIco) { if (src) { if (elSkdElemIco.getAttribute('src') !== src) elSkdElemIco.src = src; elSkdElemIco.hidden = false; } else elSkdElemIco.hidden = true; }
-    if (elSkdElemName) elSkdElemName.textContent = (ELEM.NAME[el] || '') + ' 속성';
+    // 🆕 v3.8 — 신규 27종은 표시 이름을 계열 직관 배지(화염/서리/번개/별빛)로 + 괄호 안에 내부 상성 계열(태양/달/별)을 표기
+    if (elSkdElemName) elSkdElemName.textContent = nameOverride ? (nameOverride + ' 속성 (' + (ELEM.GLYPH[el] || '') + ' ' + (ELEM.NAME[el] || '') + ')') : ((ELEM.NAME[el] || '') + ' 속성');
     if (elSkdElemAdv) elSkdElemAdv.textContent = elemMatchLine(el);
   }
 
@@ -2828,7 +2982,7 @@
         elSkdStats.appendChild(el);
       });
     }
-    paintSkillElem(m.elem || (m.it && m.it.elem) || (m.fam && m.fam.elem));
+    paintSkillElem(m.elem || (m.it && m.it.elem) || (m.fam && m.fam.elem), (m.it && m.it.elemName) || (m.fam && m.fam.elemName) || '');
     if (elSkdFormula) { elSkdFormula.textContent = m.formula || ''; elSkdFormula.className = 'skd-formula' + (m.formulaCls ? ' ' + m.formulaCls : ''); elSkdFormula.hidden = !m.formula; }
     if (elSkdDesc) elSkdDesc.textContent = m.desc || '';
     if (elSkdNextCap) elSkdNextCap.textContent = m.nextCap || '';
@@ -3754,7 +3908,7 @@
       '<button type="button" class="so-tab' + (isSkill ? ' on' : '') + '" data-so-tab="skill" role="tab" aria-selected="' + isSkill + '">✨ 스킬 확률</button></div>';
     h += '<div class="so-now"><span>' + POOL_LABEL[pool] + ' <b>소환 Lv.' + st.lv + '</b></span><span>누적 <b>' + exact(st.count) + '회</b></span><span>' +
       (st.next == null ? '최고 레벨 달성!' : ('다음 Lv.' + (st.lv + 1) + '까지 <b>' + exact(Math.max(0, st.next - st.count)) + '회</b>')) + '</span></div>';
-    h += '<div class="so-meta">기준일: 2027-01-02 (v3.7) · 변경 시 공지사항 사전 안내</div>';
+    h += '<div class="so-meta">기준일: 2027-01-02 (v3.8) · 변경 시 공지사항 사전 안내</div>';
     h += '<div class="so-note so-unified">📢 ' + oddsNoticeText(pool) + '</div>';
     h += '<table class="so-tbl" aria-label="' + (isSkill ? '스킬' : '장비') + ' 소환 레벨별 등급 확률(%) 및 합계"><colgroup><col class="c-lv"><col><col><col><col><col><col><col class="c-sum"></colgroup><thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col" class="sum">합계</th></tr></thead><tbody>';
     for (let lv = 1; lv <= SLV.MAX_LV; lv++) {
@@ -3772,9 +3926,9 @@
         S10.GRADES.map(function (g, i) {
           if (i === 5) return '<li class="so-const-out"><i style="color:' + g.col + '">' + g.name + '</i> ' + numv(cur[i]) + ' · <b>뽑기 제외 · 장비 각성 전용</b></li>';
           return '<li><i style="color:' + g.col + '">' + g.name + '</i> ' + numv(cur[i]) + ' ÷ ' + sizes[i] + '종 = <b>' + ind[i].toFixed(ind[i] >= 0.01 ? 4 : 5) + '%</b></li>';
-        }).join('') + '</ul><em>유성우(신화) = ' + numv(cur[4]) + ' ÷ 11종 = <b>' + (cur[4] / 11).toFixed(5) + '%</b> · 약 ' + exact(Math.round(100 / (cur[4] / 11))) + '뽑에 1장</em></div>';
+        }).join('') + '</ul><em>신화 스킬 1종 = ' + numv(cur[4]) + ' ÷ ' + sizes[4] + '종 = <b>' + (cur[4] / sizes[4]).toFixed(5) + '%</b> · 약 ' + exact(Math.round(100 / (cur[4] / sizes[4]))) + '뽑에 1장</em></div>';
       h += '<div class="so-note so-v3-key"><b>🔮 성좌: 뽑기 제외 · 장비 각성 전용</b> — 스킬 소환 모든 Lv.에서 <b>성좌 0.00%</b> (뽑기로는 절대 나오지 않아요). 성좌 스킬은 <b>🔮 각성 탭</b>에서 신화 스킬 + 성좌 장비(또는 신화 장비 2개) + ✨ 별빛 가루로 100% 확정 각성으로만 얻을 수 있어요.</div>';
-      h += '<div class="so-note"><b>스킬</b>(17계열 · 67종) — 먼저 위 <b>스킬 전용 등급 확률표</b>로 등급을 뽑고 <b>등급별 계열 풀 균등 추첨</b> (일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11) — <b>같은 등급 안 모든 스킬 확률 100% 동일(가중치 없음)</b>. 개별 확률 = 등급 확률 ÷ 풀 크기 · 기존 10계열은 일반~신화 전 등급 등장 · 신규 7종은 영웅 3 · 전설 3 · 신화 1 로 해당 등급에만 등장: 태양의 창·월식 참격·성광 돌진 전설 / 유성우 신화 / 불굴의 보호막·달의 약화·별빛 흡혈 영웅</div>';
+      h += '<div class="so-note"><b>스킬</b>(' + S10.FAMILIES.length + '계열 · ' + S10.LIST.length + '종) — 먼저 위 <b>스킬 전용 등급 확률표</b>로 등급을 뽑고 <b>등급별 계열 풀 균등 추첨</b> (일반 ' + S10.BY_GRADE[0].length + ' · 희귀 ' + S10.BY_GRADE[1].length + ' · 영웅 ' + S10.BY_GRADE[2].length + ' · 전설 ' + S10.BY_GRADE[3].length + ' · 신화 ' + S10.BY_GRADE[4].length + ') — <b>같은 등급 안 모든 스킬 확률 100% 동일(가중치 없음)</b>. 개별 확률 = 등급 확률 ÷ 풀 크기 · 기존 10계열은 일반~신화 전 등급 등장 · 신규 7종 + v3.8 신규 27종(HIT 7 · CD 8 · 신화 CD 4 · 버프 4 · 패시브 4)은 고정 등급(영웅 3 · 전설 4 · 신화 5)에만 등장</div>';
       h += '<div class="so-note"><b>스킬 확률표 (v3.0 대개편)</b> — 일반·희귀는 넉넉하게, <b>영웅·전설·신화는 확실히 희귀하게</b> 조인 곡선 · <b>성좌는 모든 Lv. 0.00%</b>. Lv.1 70.00/27.65/1.90/0.37/0.08/0 · Lv.5 62.00/34.05/3.10/0.68/0.17/0 · Lv.10 52.00/41.65/4.60/1.20/0.55/0</div>';
       h += '<div class="so-note"><b>🔄 랜덤 합성 · 🌟 카드 강화</b> — 같은 스킬 중복 5장을 합성하면 <b>다음 등급 전체 풀에서 100% 균등 무작위 1장</b>(계열 고정 아님!). <b>신화 → 성좌 합성은 불가(각성 전용)</b>. 같은 스킬 중복 카드는 [강화]로 소모해 Lv.1→10 (레벨당 ×+25% · 필요 카드 1·2·3·5·7·10·14·19·25장)</div>';
     } else {
@@ -4538,7 +4692,7 @@
     { cat: 'weapon', glyph: '⚔️', name: '무기 소환',   stat: '공격력', sub: '무기 24종 · T1→T4', kind: 'equip', item: 'myth_4' },
     { cat: 'armor',  glyph: '🛡️', name: '방어구 소환', stat: 'HP',     sub: '방어구 24종 · HP%', kind: 'equip', item: 'a3_4' },
     { cat: 'ring',   glyph: '💍', name: '반지 소환',   stat: '증폭',   sub: '반지 24종 · 증폭%', kind: 'equip', item: 'r5_4' },
-    { cat: 'skill',  glyph: '✨', name: '스킬 소환',   stat: '17종',   sub: '스킬 17종 · 신규 7종 포함', kind: 'skill', item: 'galaxy_rush_5' },
+    { cat: 'skill',  glyph: '✨', name: '스킬 소환',   stat: '44종',   sub: '스킬 44종 · HIT/CD 분리', kind: 'skill', item: 'galaxy_rush_5' },
   ];
   // 🧹 v3.7.2 — 카드 왼쪽 아이콘: 복잡한 고퀄 PNG 도트 → 한눈에 알아보는 심플 인라인 SVG 4종 (파일 추가 0 · 56파일 유지)
   //   · 무기 = 검 · 방어구 = 방패 · 반지 = 보석 반지 · 스킬 = 스킬북(마법책)
@@ -9251,22 +9405,20 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v37-patch',
-    version: 'v3.7.1',
-    title: '💎 v3.7 다이아 ×100 · 골드 ×10 · 레벨 1000 통합 개편',
-    sub: '다이아 단위 ×100 + 만 단위 표기 · 골드 ×10 · 강화 ×5 세분화 + 접이식 배율 · 무기 소환 확률표 Lv.1~10 · 레벨 1000 2차 곡선 · 보스 러시 층 등반',
+    id: 'v38-patch',
+    version: 'v3.8',
+    title: '🌟 v3.8 — 신규 스킬 27종 · HIT / CD 분리 개방',
+    sub: '총 44종 스킬(기존 17 + 신규 27) · 평타 누적 발동(HIT) · 쿨타임 발동(CD) · 화염 / 서리 / 번개 / 별빛',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🛒', title: 'v3.7.1 상점(✨ 소환) 탭 — 슬레이어식 가로 카드 4종', desc: '무기 · 방어구 · 반지 · 스킬 소환을 풀 서브탭 없이 가로 카드 4장으로 한 번에 보여 줘요. 카드마다 [P 확률표] · [▶ 무료] · 큰 아이콘 · [1회 400💎 · 10회 3,500💎 · 30회 9,000💎 -25%] · 소환 Lv. 게이지(누르면 다음 확정 보상 안내)가 3줄로 깔끔하게 들어갑니다. 가격·확률·확정 보상·무료 소환 규칙은 그대로예요' },
-      { icon: '💎', title: '다이아 단위 ×100', desc: '가격·수급·잔액이 전부 100배가 돼요 — 1회 400💎 · 10연차 3,500💎 · 30연차 9,000💎 · 무료 보급 5,000💎. 실제 가치는 그대로예요. HUD 는 10만 미만 쉼표 전체(9,000), 10만 이상 만 단위 축약(12.3만)으로 읽기 쉽게 바뀌었어요' },
-      { icon: '💰', title: '골드 ×10 · 강화 5배 세분화', desc: '골드 수급·비용이 같이 ×10, 강화 단계가 ×5 (Lv.35 → Lv.175)로 잘게 나뉘어 같은 전투력까지 클릭이 5배 늘었어요. MAX 버튼은 사라지고 작은 배수 버튼을 누르면 ×100 · ×10 · ×1 이 펼쳐져요 — 고른 배수는 재접속해도 유지!' },
-      { icon: '⚔️', title: '무기 소환 확률표 Lv.1~10 교체', desc: '무기·방어구·반지 소환 확률표가 슬레이어 키우기식 Lv.1~Lv.10 표로 바뀌었어요 (각 레벨 합계 100%, 등급 내 티어 T1 40% · T2 30% · T3 20% · T4 10%). 스킬 확률표는 그대로예요' },
-      { icon: '⭐', title: '레벨 1000 개편 — 자유 등반', desc: '필요 EXP 가 2차 곡선(20×Lv² + 300×Lv)으로 바뀌어 Lv.1000 까지 자유롭게 오를 수 있어요. 승급해도 레벨 상한은 없어요. 레벨 배율(ATK·HP ×1 + 0.002×(Lv−1)) · 보스 EXP 비중 상향 · SP 체감 곡선 · 행운 EXP 보너스 · 오프라인 EXP 25% · EXP 부스트 합산 상한 +100% · Lv.1000 이후 별빛 숙련도까지 담았어요' },
-      { icon: '👹', title: '보스 러시 — 보스를 깰 때마다 다음 층!', desc: '보스 러시는 보스 1체를 처치할 때마다 즉시 다음 층으로 올라가요 · 처치할 때마다 시간 +8초(최대 60초) · 최고 기록은 처치 즉시 저장되고, 결과 창에 도달한 층이 표시돼요' },
-      { icon: '🎁', title: '전환 기념 선물 · 테스터 세이브 보호', desc: '보유 다이아 ×100 · 골드 ×10 · 강화 레벨 ×5 가 1회 자동 환산되고(새로고침해도 중복 없음), 우편함에 전환 기념 선물 109,000💎(30연차권 포함)이 도착해요. 레벨 100 달성 보상(+100,000💎)도 함께 들어와요' },
-      { icon: '🏷️', title: '표시 버전 v3.7 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.7 로 맞췄어요' },
+      { icon: '🌟', title: '스킬 44종 — 기존 17종 + 신규 27종', desc: '기존 17종은 이름 · 아이콘 · 등급 · 연출 · 밸런스 그대로예요. 여기에 화염 · 서리 · 번개 · 별빛 4계열 신규 27종이 더해져 스킬 탭 카드가 44장으로 늘어났어요.' },
+      { icon: '⚡', title: 'HIT 7종 — 평타를 쌓으면 저절로 터져요', desc: '불꽃 베기 · 홍련 일격 · 서리 송곳 · 빙하 붕괴 · 번개 베기 · 연쇄 방전 · 별가루 산탄은 쿨타임이 없어요. 평타가 4~6번 적중할 때마다 자동으로 나가고, 도크에는 남은 타수(예: 2/4)가 보여요.' },
+      { icon: '⏱️', title: 'CD 8종 + 신화 4종 — 쿨타임마다 크게 터져요', desc: '작열의 폭발 · 용암 균열 · 빙결 파동 · 만년설 폭풍 · 뇌격 · 천둥 강타 · 공허의 틈 · 중력 붕괴는 쿨타임 카운트다운 그대로예요. 태양신 강림 · 절대영도 · 성역의 벼락 · 종말의 성운은 신화 등급 고정이에요.' },
+      { icon: '✨', title: '버프 4종 · 패시브 4종', desc: '태양의 분노(ATK↑) · 달빛 장막(받피해↓) · 폭풍 가호(SPD↑) · 어둠의 서약(ATK·치피↑)은 주기 자동 버프, 불사조의 날개(재생·부활) · 겨울의 심장(치확·방어) · 뇌신의 걸음(SPD↑) · 천체 공명(스킬 피해↑)은 상시 패시브예요.' },
+      { icon: '🏷️', title: '화염 · 서리 · 번개 · 별빛 배지', desc: '카드에는 HIT / CD / 버프 / 패시브 배지와 속성 배지가 붙고, 전투 도크에도 같은 배지가 보여요. 상성은 기존 태양 ☀️ → 달 🌙 → 별 ⭐ 순환을 그대로 따라요 (화염=태양 · 서리=달 · 번개·별빛=별).' },
+      { icon: '🎲', title: '스킬 소환 확률표 — 등급 확률은 그대로', desc: '등급 확률(Lv.1 70/27.65/1.90/0.37/0.08 ~ Lv.10 52/41.65/4.60/1.20/0.55)은 한 글자도 바뀌지 않았어요. 같은 등급 안에서 100% 균등 추첨이라 풀 크기만 커졌어요 (영웅 24 · 전설 25 · 신화 15).' },
     ],
   };
 

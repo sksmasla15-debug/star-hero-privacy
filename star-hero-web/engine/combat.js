@@ -495,6 +495,7 @@
   //    data/skills24.js FEEL 표대로 한 단계씩 커진다. 여기서는 그 표를 전투 cfg 로 펼치기만 한다.
   // ── 통합 스킬 10종 × 6등급 (V2Skills10) — 시전 가능 계열(액티브·특수) 순서 · 버프 2계열 매핑 ──
   const S10 = window.V2Skills10;
+  const S27 = window.V2Skills27 || null;   // 🆕 v3.8 — 신규 27종(HIT/CD/MYTHIC_CD/BUFF_CD/PASSIVE) 메타
   const SKILL_FAM_ORDER = S10 ? S10.FAMILIES.filter(function (f) { return f.role === 'active' || f.role === 'special'; }).map(function (f) { return f.id; }) : ['meteor', 'crescent', 'judgement', 'explosion', 'galaxy_rush', 'time_distortion'];
   const PB_FAM_ORDER = ['batk', 'bspd', 'shield'];
   const PB_FAMILY = { batk: 'battle_momentum', bspd: 'starlight_acceleration', shield: 'sun_shield' };
@@ -514,7 +515,8 @@
     D.LIST.forEach(function (it) {
       if (it.role !== 'active' && it.role !== 'special') return;      // 버프·패시브는 시전 타임라인 없음
       const gi = it.grade - 1;
-      const fam = S10_CFGFAM[it.family] || it.family;
+      // 🆕 v3.8 — 신규 27종은 전부 공용 's27' 연출·판정 패밀리로(rosterFamily = 실제 계열 id)
+      const fam = it.s27 ? 's27' : (S10_CFGFAM[it.family] || it.family);
       const cfg = {
         id: it.id, family: fam, rosterFamily: it.family, role: it.role, grade: it.grade, glyph: it.glyph, elem: it.elem || null,
         name: it.name, fullName: it.fullName,
@@ -530,6 +532,9 @@
         burnTick: it.burnTick || 0, burnDur: it.burnDur || 0, burnMult: it.burnMult || 0,
         vulnPct: it.vulnPct || 0, vulnDur: it.vulnDur || 0, weakenDur: it.weakenDur || 0,
         dashDist: it.dash || 0, dashStart: it.dashStart || 0, dashEnd: it.dashEnd || 0,
+        // 🆕 v3.8 신규 27종 — 발동 방식·평타 누적 횟수·시트 메타
+        s27: !!it.s27, trigger: it.trigger || '', hitNeed: it.hitNeed || 0, s27fx: it.s27fx || null, s27stat: it.stat || '',
+        s27kind: it.s27 ? (it.target ? it.target.kind : '') : '',
       };
       if (fam === 'meteor') {
         // ① 대시 후 직선 관통 빔 — 8F 아트(fx_meteor_beam)의 완성 프레임(4)이 명중 순간에 온다
@@ -605,6 +610,16 @@
           { t: 0.00, frame: 'windup' }, { t: 0.04, seq: 'attack2', f: 2 }, { t: 0.09, seq: 'attack2', f: 3 },
           { t: 0.16, seq: 'attack2', f: 4 }, { t: cfg.dur * 0.45, seq: 'attack2', f: 5 }, { t: cfg.dur * 0.68, seq: 'attack2', f: 6 },
           { t: cfg.dur * 0.84, seq: 'attack2', f: 7 }, { t: cfg.dur * 0.94, frame: 'idle' },
+        ];
+      } else if (fam === 's27') {
+        // 🆕 v3.8 신규 27종 액티브(HIT·CD·MYTHIC_CD) — 평타 자세(attack2)로 시전, 타격 시각은 tune.startT
+        //   · 연출은 engine/renderer.js 의 drawS27Fx 가 pixelfx 2레이어 시트로 그린다 (cfg.s27fx)
+        cfg.startT = it.startT; cfg.feelAt = it.startT;
+        cfg.timeline = cfg.dur;
+        cfg.poses = [
+          { t: 0.00, frame: 'windup' }, { t: 0.07, seq: 'attack2', f: 2 }, { t: Math.max(0.12, Math.min(0.24, cfg.startT)), seq: 'attack2', f: 4 },
+          { t: cfg.startT, seq: 'attack2', f: 5 }, { t: cfg.dur * 0.62, seq: 'attack2', f: 6 },
+          { t: cfg.dur * 0.86, seq: 'attack2', f: 7 }, { t: cfg.dur * 0.96, frame: 'idle' },
         ];
       } else if (fam === 'moon_weaken') {
         // ⑮ 달의 약화 — 데미지 없음 · castSkill 에서 즉시 적 전체 약화 적용 (시간 왜곡과 같은 타임라인)
@@ -1452,6 +1467,9 @@
       leechCd: 0, leechCount: 0, leechTotal: 0,
     };
 
+    // 🆕 v3.8 신규 27종 런타임 — HIT 누적(charge/ready) · BUFF_CD 활성 상태(buffs) · 불사조 부활 쿨 · 패시브 펄스 타이머
+    S.s27 = { charge: {}, ready: [], hitTotal: 0, hitCast: 0, buffs: {}, pulse: {}, reviveCd: 0, revives: 0 };
+
     // 24종 쿨타임 표 — 모든 스킬 id 를 0 으로 초기화
     S.cd = {};
     if (window.V2Skills10) window.V2Skills10.LIST.forEach(function (it) { S.cd[it.id] = 0; });
@@ -1535,6 +1553,91 @@
         S.pb[fam] = pb;
       });
       if (!keepTime) { S.shieldHp = 0; S.shieldMax = 0; S.shieldDR = 0; S.shieldBroken = false; }
+      initS27Runtime(keepTime);   // 🆕 v3.8 — 장착 변경 시 HIT 누적칸·BUFF_CD 버프·패시브 펄스 타이머 동기화
+    }
+    // 🆕 v3.8 신규 27종 런타임 동기화 — 장착 슬롯 기준
+    //   · HIT: 장착된 HIT 스킬마다 평타 적중 카운트 charge[id] (0..hitNeed) · ready 큐에 들어가면 다음 빈 틈에 자동 시전
+    //   · BUFF_CD: 기존 버프 3종(S.pb)과 같은 주기(cycle) / 지속(dur) 구조를 id 별로 따로 관리(S.s27.buffs)
+    //   · PASSIVE: 펄스 타이머(S.s27.pulse[id]) — 일정 간격마다 영웅 위에 시트를 살짝 띄워요(연출 전용)
+    function initS27Runtime(keepTime) {
+      const D = window.V2Skills10, rt = S.s27;
+      if (!rt || !D) return;
+      const eq = {};
+      for (let i = 0; i < S.skills.slots.length; i++) { const id = S.skills.slots[i]; if (id && (S.skills.owned[id] | 0) > 0) eq[id] = true; }
+      for (const id in rt.buffs) if (!eq[id]) delete rt.buffs[id];
+      for (const id in rt.charge) if (!eq[id]) { delete rt.charge[id]; }
+      for (const id in rt.pulse) if (!eq[id]) delete rt.pulse[id];
+      rt.ready = rt.ready.filter(function (id) { return !!eq[id]; });
+      for (const id in eq) {
+        const it = D.byId(id);
+        if (!it || !it.s27) continue;
+        const lv = Math.max(1, Math.min(D.LV_MAX, (S.skills.lv[id] | 0) || 1));
+        if (it.trigger === 'HIT') { if (!(id in rt.charge)) rt.charge[id] = 0; }
+        else if (it.trigger === 'BUFF_CD') {
+          let bt = rt.buffs[id];
+          if (!bt) bt = rt.buffs[id] = { acc: 0, active: true, onT: 0, left: it.dur, granted: true };
+          bt.id = id; bt.grade = it.grade; bt.cycle = it.cycle; bt.dur = it.dur; bt.pct = D.pct(id, lv);
+          bt.v2 = it.v2 != null ? +(it.v2 * D.pctMul(lv)).toFixed(1) : 0; bt.stat = it.stat;
+          if (!keepTime) { bt.acc = 0; bt.onT = 0; bt.active = true; bt.left = it.dur; }
+        } else if (it.trigger === 'PASSIVE') {
+          if (!(id in rt.pulse)) rt.pulse[id] = 1.5;   // 장착 직후 1.5s 뒤 첫 펄스
+        }
+      }
+    }
+    // 🆕 v3.8 — BUFF_CD 주기 버프 + 패시브 펄스 타이머 진행 (updatePassives 끝에서 호출 · dt 누적만 사용)
+    function updateS27Buffs(dt, ev) {
+      if (!(dt > 0)) return;
+      const rt = S.s27, D = window.V2Skills10;
+      if (!rt || !D) return;
+      if (rt.reviveCd > 0) rt.reviveCd = Math.max(0, rt.reviveCd - dt);
+      for (const id in rt.buffs) {
+        const bt = rt.buffs[id];
+        bt.acc += dt;
+        if (bt.active) {
+          bt.onT += dt;
+          if (bt.onT >= bt.dur) { bt.active = false; bt.onT = bt.dur; bt.left = 0; ev.push({ type: 's27BuffOff', id: id }); }
+          else bt.left = bt.dur - bt.onT;
+        }
+        let guard = 0;
+        while (bt.acc >= bt.cycle && guard++ < 8) {
+          bt.acc -= bt.cycle; bt.active = true; bt.onT = 0; bt.left = bt.dur;
+          ev.push({ type: 's27BuffOn', id: id, grade: bt.grade, pct: bt.pct, v2: bt.v2, dur: bt.dur, cycle: bt.cycle });
+        }
+      }
+      for (const id in rt.pulse) {
+        const it = D.byId(id); if (!it) continue;
+        rt.pulse[id] += dt;
+        const every = (it.s27fx && it.s27fx.pulse) || 10;
+        if (rt.pulse[id] >= every) { rt.pulse[id] = 0; ev.push({ type: 's27Pulse', id: id, x: S.hero.x, alpha: (it.s27fx && it.s27fx.alpha) || 1 }); }
+      }
+    }
+    // 🆕 v3.8 — 신규 27종 버프·패시브 계수 (활성 BUFF_CD + 장착 PASSIVE) — applyS10Stats 가 매 틱 호출
+    function s27Mods() {
+      const D = window.V2Skills10;
+      const out = { atk: 0, spd: 0, critP: 0, dr: 0, critDmg: 0, skill: 0, regen: 0, gold: 0, revive: 0, phoenix: null };
+      if (!D || !S27 || !S.s27) return out;
+      const lvOf = function (id) { return Math.max(1, Math.min(D.LV_MAX, (S.skills.lv[id] | 0) || 1)); };
+      for (const id in S.s27.buffs) {
+        const bt = S.s27.buffs[id]; if (!bt.active) continue;
+        const it = D.byId(id); if (!it) continue;
+        const v = D.pct(id, lvOf(id));
+        const v2 = it.v2 != null ? +(it.v2 * D.pctMul(lvOf(id))).toFixed(1) : 0;
+        if (it.stat === 'ATK') out.atk += v;
+        else if (it.stat === 'DR') out.dr += v;
+        else if (it.stat === 'SPD') out.spd += v;
+        else if (it.stat === 'ATKCRIT') { out.atk += v; out.critDmg += v2; }
+      }
+      for (let i = 0; i < S.skills.slots.length; i++) {
+        const id = S.skills.slots[i]; if (!id) continue;
+        const it = D.byId(id); if (!it || !it.s27 || it.trigger !== 'PASSIVE') continue;
+        const v = D.pct(id, lvOf(id));
+        const v2 = it.v2 != null ? +(it.v2 * D.pctMul(lvOf(id))).toFixed(1) : 0;
+        if (it.stat === 'CRITDR') { out.critP += v; out.dr += v2; }
+        else if (it.stat === 'SPD') out.spd += v;
+        else if (it.stat === 'SKILLDMG') out.skill += v;
+        else if (it.stat === 'PHOENIX') { out.regen += v; out.revive = Math.max(out.revive, v2); out.phoenix = id; }
+      }
+      return out;
     }
     function buffAtkMul() { const pb = S.pb.batk; return (pb && pb.active && pb.pct > 0) ? 1 + pb.pct / 100 : 1; }
     function buffSpdMul() { const pb = S.pb.bspd; return (pb && pb.active && pb.pct > 0) ? 1 + pb.pct / 100 : 1; }
@@ -1556,6 +1659,21 @@
       st.goldPct = Math.round((effSP(S.st.gold | 0) + gp) * 10) / 10;
       st.expPct = Math.round((Math.min(50, 0.25 * effSP(S.st.gold | 0)) + gp) * 10) / 10;
       st.buffAtk = am; st.buffSpd = sm; st.critDmgPct = cp; st.harvestPct = gp; st.spdCap = D ? D.SPD_CAP : 2.5;
+      // 🆕 v3.8 — 신규 27종 BUFF_CD·PASSIVE 실반영: ATK↑(sun_wrath·dark_pact) · SPD↑(storm_blessing·thunder_step) · 치확↑(winter_heart)
+      //   · 받는 피해 ↓(moon_veil·winter_heart → st.dr27 · enemyStrike) · 치피↑(dark_pact) · 스킬 피해↑(celestial_resonance · skillDamage)
+      //   · HP 재생·부활(phoenix_wing → heroVitals·update) · 골드↑(해당 없음 · 0)
+      const m27 = (S27 && S.s27) ? s27Mods() : null;
+      if (m27) {
+        if (m27.atk) st.atk = Math.max(1, Math.round(st.atk * (1 + m27.atk / 100)));
+        if (m27.spd) st.spd = Math.min(D ? D.SPD_CAP : 2.5, st.spd * (1 + m27.spd / 100));
+        if (m27.critP) st.crit = Math.min(1, st.crit + m27.critP / 100);
+        if (m27.critDmg) { const tc27 = 1 + m27.critDmg / 100; st.critMult = Math.round(st.critMult * tc27 * 100) / 100; st.nebulaMult = Math.round(st.nebulaMult * tc27 * 100) / 100; }
+        st.dr27 = Math.min(60, +(m27.dr || 0).toFixed(1));
+        st.skillDmgPct = +(m27.skill || 0).toFixed(1);
+        st.regen27 = (m27.regen || 0) / 100;
+        st.revivePct = m27.revive || 0;
+        st.s27 = m27;
+      } else { st.dr27 = 0; st.skillDmgPct = 0; st.regen27 = 0; st.revivePct = 0; }
       return st;
     }
     function updatePassives(dt, ev, st) {
@@ -1606,6 +1724,7 @@
           S.shieldBroken = false;
         }
       } else if (S.shieldHp > 0) { S.shieldHp = 0; S.shieldMax = 0; S.shieldDR = 0; }
+      updateS27Buffs(dt, ev);   // 🆕 v3.8 — 신규 27종 BUFF_CD 주기 버프·불사조 부활 쿨·패시브 펄스
     }
 
     // ── 신규 7종 몬스터 상태 — 화상(burn) · 받는 피해 증가(vuln) · 약화(weaken) ──
@@ -3217,6 +3336,20 @@
       ev.push({ type: 'hit', dmg: dmg, crit: crit, nebula: nebula, debuff: debP, x: m.x, m: m, kind: kind, seq: seq, gender: gNow, frame: h.frame });
       if (m.hp <= 0) killMonster(ev, m, { crit: crit, nebula: nebula, kind: kind, seq: seq, gender: gNow, frame: h.frame });
       tryLifesteal(st, ev, m);   // ⑯ 별빛 흡혈 — 평타 적중도 회복 트리거
+      s27OnNormalHit(ev);        // 🆕 v3.8 — HIT 타입 스킬 평타 적중 누적
+    }
+    // 🆕 v3.8 — HIT 타입(flame_slash · crimson_lotus · frost_spear · glacier_collapse · lightning_slash · chain_discharge · stardust_scatter)
+    //   평타(3연타 각 타격)가 적중할 때마다 장착된 HIT 스킬의 charge[id] 를 1씩 쌓는다 · hitNeed 에 닿으면 ready 큐에 넣고
+    //   다음 틈(updateAction)에 castSkill 로 자동 발동. 쿨타임(cd)은 0 이라 도크에는 'H 남은/필요' 로 표시된다.
+    function s27OnNormalHit(ev) {
+      const rt = S.s27; if (!rt) return;
+      rt.hitTotal = (rt.hitTotal || 0) + 1;
+      for (const id in rt.charge) {
+        const it = S10 && S10.byId(id); if (!it || !it.hitNeed) continue;
+        if (rt.charge[id] >= it.hitNeed) continue;        // 이미 발동 대기 중 — 중복 누적 없음
+        rt.charge[id]++;
+        if (rt.charge[id] >= it.hitNeed) { rt.ready.push(id); ev.push({ type: 'hitReady', id: id, need: it.hitNeed, charge: rt.charge[id], total: rt.hitTotal }); }
+      }
     }
 
     // ── v6 3연타 비트(키 포즈+틱) — 성별·공격속도 배율만큼 틱을 나눈다 ──
@@ -3619,7 +3752,7 @@
       const vulnP = (m.vuln && m.vuln.left > 0) ? m.vuln.pct : 0;
       const weakP = (m.weaken && m.weaken.left > 0) ? m.weaken.pct : 0;
       const debP = Math.min(60, +(vulnP + weakP).toFixed(1));   // 🌙 받는 피해 증가 합산 상한 60% — 월식 참격(vuln) + 달의 약화(weaken)
-      const dmg = Math.max(1, Math.round(st.atk * mult * (nebula ? st.nebulaMult : (crit ? st.critMult : 1)) * elemMul * (1 + debP / 100)));
+      const dmg = Math.max(1, Math.round(st.atk * mult * (nebula ? st.nebulaMult : (crit ? st.critMult : 1)) * elemMul * (1 + debP / 100) * (1 + ((st.skillDmgPct || 0) / 100))));
       m.hp = Math.max(0, m.hp - dmg);
       trackDustDamage(dmg);   // ✨ 별빛 가루 성소 — 누적 딜 비례 보상
       const J = CFG.V3.JUICE;
@@ -3701,6 +3834,15 @@
     // 파동 1회 예약 — 대상별 명중 시각을 sk.sched 에 넣는다 (시간 순 정렬 · q 는 동시각 안정 정렬용 일련번호)
     function fireWave(i, wt, cfg, sk, st, ev) {
       const numKind = cfg.feel.numKind;
+      if (cfg.family === 's27') {
+        // 🆕 v3.8 신규 27종 액티브(HIT·CD·MYTHIC_CD) — 한 파동에 앞줄부터 max(cfg.cap)마리 (HIT 누적형·CD 모두 같은 판정)
+        //   · 실제 명중 시각 = wt + j×stagger · 시작점/필요 타수는 data/skills27.js tune 값 그대로
+        const snap = S.monsters.slice(0, Math.max(1, cfg.cap | 0));
+        for (let j = 0; j < snap.length; j++) sk.sched.push({ t: wt + j * (cfg.stagger || 0), q: sk.q++, m: snap[j], idx: j, wave: i, first: (i === 0 && j === 0), numKind: numKind });
+        ev.push({ type: 'skillFx', id: sk.id, sub: 's27', i: i, x: sk.castX, n: snap.length, xs: snap.map(function (m) { return Math.round(m.x); }) });
+        sk.sched.sort(function (a, b) { return (a.t - b.t) || (a.q - b.q); });
+        return;
+      }
       if (cfg.family === 'galaxy') {
         // ⑦ 은하 쇄도 — 전방 단일(보스/앞 적)에게 등급별 7→20연타. 막타(fin)는 2.0× 폭발
         const tgt = S.monsters[0];
@@ -3802,6 +3944,7 @@
       else if (cfg.family === 'meteor_shower') end = Math.max(end, last + 0.62);
       else if (cfg.family === 'holy_dash') end = Math.max(end, last + 0.46);
       else if (cfg.family === 'moon_weaken') end = Math.max(end, cfg.dur);
+      else if (cfg.family === 's27') end = Math.max(cfg.dur, last + 0.30);   // 🆕 v3.8 신규 27종 — 시트 재생 길이(cfg.dur)까지
       else end = Math.max(end, last + 0.52);
       return end;
     }
@@ -3880,11 +4023,13 @@
     }
 
     // 스킬 시전 — 탭(수동) 또는 AUTO. ev 를 주면 그 이벤트 배열에 skillCast 를 넣고, 없으면 다음 update 시작에 나간다.
-    function castSkill(id, ev) {
+    function castSkill(id, ev, opts) {
       if (SKILL_ALIAS[id]) id = SKILL_ALIAS[id];
       const D10 = window.V2Skills10;
       const it10 = D10 ? D10.byId(id) : null;
       if (it10 && (it10.role === 'buff' || it10.role === 'passive')) return { ok: false, reason: 'passive', id: id };
+      // 🆕 v3.8 HIT 타입 — 평타 누적 발동(내부 opts.byHit)으로만 시전된다 · 탭 시전은 안내 사유 반환
+      if (it10 && it10.trigger === 'HIT' && !(opts && opts.byHit)) return { ok: false, reason: 'hitOnly', id: id, need: it10.hitNeed || 0, charge: (S.s27 && S.s27.charge) ? (S.s27.charge[id] | 0) : 0 };
       const cfg = CFG.SKILLS[id];
       if (!cfg) return { ok: false, reason: 'unknown' };
       if (!((S.skills.owned[id] | 0) > 0)) return { ok: false, reason: 'locked', id: id };
@@ -3944,6 +4089,7 @@
           seen[sid] = true;
           const cit = D10.byId(sid);
           if (!cit || (cit.role !== 'active' && cit.role !== 'special')) continue;   // 버프·패시브는 쿨타임 없음
+          if (cit.trigger === 'HIT') continue;   // 🆕 v3.8 HIT 타입은 쿨타임이 없다 (평타 누적 발동)
           const from = S.cd[sid] || 0;
           const to = +(from * (1 - frac)).toFixed(4);
           S.cd[sid] = to;
@@ -4033,6 +4179,7 @@
       const cit = S10 && S10.byId(sid);
       const m0 = S.monsters[0] || null;
       if (!cit || !m0) return false;
+      if (cit.trigger === 'HIT') return false;   // 🆕 v3.8 HIT 타입은 AUTO 쿨타임 발동 대상이 아니다
       if ((S.cd[sid] || 0) > 0) return false;
       return autoCanCast(sid, cit, m0);
     }
@@ -4061,6 +4208,10 @@
         heroHp: Math.round((S.heroHp || 0) * 10) / 10, heroMaxHp: S.heroMaxHp || 0,
         shield: { hp: Math.round((S.shieldHp || 0) * 10) / 10, max: S.shieldMax || 0, dr: +(S.shieldDR || 0).toFixed(1), active: !!(S.pb.shield && S.pb.shield.id && S.pb.shield.active), absorbed: Math.round((S.shieldAbsorbed || 0) * 10) / 10, broken: !!S.shieldBroken },
         leech: { cd: +(S.leechCd || 0).toFixed(3), count: S.leechCount || 0, total: S.leechTotal || 0, pct: (function () { const lid = equippedSkillId('star_lifesteal'); return lid ? D.pct(lid, S.skills.lv[lid] || 1) : 0; })() },
+        // 🆕 v3.8 신규 27종 실측용 — HIT 누적/발동 · BUFF_CD 상태 · 불사조 부활 · 패시브 계수
+        s27: { charge: Object.assign({}, S.s27.charge), ready: S.s27.ready.slice(), hitTotal: S.s27.hitTotal || 0, hitCast: S.s27.hitCast || 0, reviveCd: +(S.s27.reviveCd || 0).toFixed(2), revives: S.s27.revives || 0,
+          buffs: (function () { const o = {}; for (const k in S.s27.buffs) { const b = S.s27.buffs[k]; o[k] = { active: !!b.active, acc: +b.acc.toFixed(3), onT: +b.onT.toFixed(3), left: +b.left.toFixed(3), cycle: b.cycle, dur: b.dur, pct: b.pct, v2: b.v2 }; } return o; })(),
+          dr27: +(st.dr27 || 0), skillDmgPct: +(st.skillDmgPct || 0), spd27: st.spd, crit: st.crit, atk: st.atk, regen27: +(st.regen27 || 0), revivePct: +(st.revivePct || 0) },
         statuses: (S.monsters || []).slice(0, 12).map(function (m) { return { id: m.id, hp: Math.round(m.hp || 0), x: Math.round((m.x || 0) * 10) / 10,
           burn: m.burn ? { id: m.burn.id, left: +(+m.burn.left).toFixed(2), perTick: m.burn.perTick, wave: m.burn.wave || 0 } : null,
           vuln: m.vuln ? { id: m.vuln.id, left: +(+m.vuln.left).toFixed(2), pct: m.vuln.pct } : null,
@@ -4477,8 +4628,16 @@
       const noDeath = !!(S.dungeon && S.dungeon.on && CFG.SURVIVAL.immortalKinds.indexOf(S.dungeon.kind) >= 0);
       heroVitals(dt, st);                             // 🐉✨ 영웅 HP — 최대HP 동기화·피격 플래시/넉백 감쇠·자연 회복
       // 💀 영웅 HP 0 — ZIP(23) 6프레임 쓰러짐 1.75s 동안 전투 정지 → 끝나면 메인은 그전 스테이지, 던전·승급은 기본 복귀로 풀피 복귀 (부활 ×)
+      // 🆕 v3.8 — phoenix_wing(불사조의 날개) 장착 중이면 60s 쿨로 한 번 부활 (최대 HP × revivePct%) → 진짜 사망 연출 전에 되살아난다
       if (S.dead) { updateHeroDeath(dt, ev); return ev; }
-      if (!noDeath && S.heroHp <= 0) { startHeroDeath(ev); return ev; }
+      if (!noDeath && S.heroHp <= 0) {
+        if (st.revivePct > 0 && S.s27 && S.s27.reviveCd <= 0) {
+          S.s27.reviveCd = 60; S.s27.revives = (S.s27.revives || 0) + 1;
+          S.heroHp = Math.max(1, Math.round(S.heroMaxHp * st.revivePct / 100));
+          S.heroInvulnT = Math.max(S.heroInvulnT || 0, 0.6);
+          ev.push({ type: 'phoenixRevive', hp: Math.round(S.heroHp), pct: st.revivePct, x: S.hero.x, cd: 60 });
+        } else { startHeroDeath(ev); return ev; }
+      }
       updateStatuses(dt, st, ev);                     // 🔥 화상 도트 · 받는 피해 증가(vuln) · 약화(weaken) · 흡혈 쿨 진행
 
       // ── 🏰 던전 진행 중이면 메인 몬스터/스테이지 규칙 대신 던전 틱으로 (영웅 행동은 아래 updateAction 공용) ──
@@ -4580,7 +4739,7 @@
         for (let i = 0; i < n; i++) { S.heroHkv += (-k * S.heroHkx - c * S.heroHkv) * hh; S.heroHkx += S.heroHkv * hh; }
         if (Math.abs(S.heroHkx) < 0.02 && Math.abs(S.heroHkv) < 0.5) { S.heroHkx = 0; S.heroHkv = 0; S.heroHkSoft = false; }
       }
-      if (dt > 0 && S.heroHp > 0 && !S.dead && S.heroHp < S.heroMaxHp) S.heroHp = Math.min(S.heroMaxHp, S.heroHp + S.heroMaxHp * survivalRegenPerSec() * dt);
+      if (dt > 0 && S.heroHp > 0 && !S.dead && S.heroHp < S.heroMaxHp) S.heroHp = Math.min(S.heroMaxHp, S.heroHp + S.heroMaxHp * (survivalRegenPerSec() + (st.regen27 || 0)) * dt);   // 🆕 v3.8 phoenix_wing +재생
       if (noDeath && S.heroHp < 1) S.heroHp = 1;
     }
     // 🍼🌱 1~15층 초반 완화 — 메인 스테이지에서만 (던전·승급 시험은 1.0 · 16층 이상은 1.0)
@@ -4633,6 +4792,12 @@
       if (!dustOn && pbs && pbs.id && pbs.active && (pbs.dr || 0) > 0) {
         drPct = Math.max(0, Math.min(0.5, pbs.dr / 100));   // 보호막 피해감소 상한 50%
         dmg = Math.max(1, Math.round(dmg * (1 - drPct)));
+      }
+      // 🆕 v3.8 — 신규 27종 받는 피해 감소(moon_veil 달빛 장막 · winter_heart 겨울의 심장): 보호막 dr 과 곱연산으로 합산(상한 75%)
+      const dr27v = (st && st.dr27) ? st.dr27 / 100 : 0;
+      if (!dustOn && dr27v > 0 && dmg > 0) {
+        dmg = Math.max(1, Math.round(dmg * (1 - dr27v)));
+        drPct = Math.min(0.75, 1 - (1 - drPct) * (1 - dr27v));
       }
       if (!dustOn && S.heroInvulnT <= 0 && S.shieldHp > 0) {
         absorbed = Math.min(S.shieldHp, dmg);
@@ -4821,6 +4986,20 @@
 
       // ── 스킬 쿨타임 진행 ──
       for (const k in S.cd) if (S.cd[k] > 0) S.cd[k] = Math.max(0, S.cd[k] - dt);
+      // ── 🆕 v3.8 HIT 타입 발동 — 평타 누적이 hitNeed 에 닿은 스킬을 빈 틈에 자동 시전 (AUTO/CD 보다 먼저) ──
+      if (!S.skill && S.phase === 'battle' && h.holdU == null && !autoLock && S.s27 && S.s27.ready.length) {
+        const sid = S.s27.ready[0];
+        const it = S10 && S10.byId(sid);
+        if (!it || !it.hitNeed || S.skills.slots.indexOf(sid) < 0 || (S.s27.charge[sid] | 0) < it.hitNeed) {
+          S.s27.ready.shift();                            // 장착 해제·초기화된 항목 정리
+        } else {
+          const r = castSkill(sid, ev, { byHit: true });
+          if (r.ok) {
+            S.s27.charge[sid] = 0; S.s27.ready.shift(); S.s27.hitCast = (S.s27.hitCast || 0) + 1;
+            ev.push({ type: 'hitCast', id: sid, need: it.hitNeed, n: S.s27.hitCast, total: S.s27.hitTotal });
+          }
+        }
+      }
       // ── AUTO: 맨 앞 살아 있는 몬스터가 그 스킬의 '실제 유효 사거리' 안에 들어왔을 때만 — 장착 6슬롯 순서대로 자동 시전 ──
       //  · 허공 시전 금지: 살아 있는 몬스터가 1마리도 없으면 발동 X, 사거리 밖이면 그 스킬은 대기(다음 슬롯 확인).
       if (!S.skill && S.auto && S.phase === 'battle' && h.holdU == null && !autoLock) {
@@ -4831,6 +5010,7 @@
             if (!sid) continue;
             const cit = S10 && S10.byId(sid);
             if (!cit || (cit.role !== 'active' && cit.role !== 'special')) continue;
+            if (cit.trigger === 'HIT') continue;   // 🆕 v3.8 HIT 타입은 평타 누적 발동 전용 — AUTO 쿨타임 시전 제외
             if (S.cd[sid] > 0) continue;
             if (!autoCanCast(sid, cit, m0)) continue;     // 이 스킬 사거리 밖 → 쿨타임 그대로 대기
             const r = castSkill(sid, ev);

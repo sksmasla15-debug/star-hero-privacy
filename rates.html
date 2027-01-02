@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>별빛 용사 키우기 소환 확률표 · v3.7 (2027-01-02 기준)</title>
-<meta name="description" content="별빛 용사 키우기 v3.7 소환(장비·스킬) 등급 확률, 확정 보상(천장), 소환 가격 공개 — 기준일 2027-01-02">
+<title>별빛 용사 키우기 소환 확률표 · v3.8 (2027-01-02 기준)</title>
+<meta name="description" content="별빛 용사 키우기 v3.8 소환(장비·스킬) 등급 확률, 스킬 1종 개별 확률, 확정 보상(천장), 소환 가격 공개 — 기준일 2027-01-02">
 <style>
 :root { color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -41,13 +41,20 @@ a { color: #8ef0ff; }
   th i { font-size: 8.5px; }
 }
 </style>
+
+<style>
+.new { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 4px; background: #ffd35c; color: #231200; font-size: 9.5px; font-weight: 700; vertical-align: 1px; }
+i.z { display: block; font-style: normal; font-size: 9px; color: #a9a9d6; }
+#tbl-indiv td, #tbl-skills td { white-space: nowrap; }
+#tbl-skills td { white-space: normal; }
+</style>
 </head>
 <body>
 <div class="wrap">
-<h1>별빛 용사 키우기 소환 확률표 <span style="font-size:13px;color:#ffe27a">v3.7 · 2027-01-02 기준</span></h1>
-<p class="meta">적용 버전 v3.7 (2027-01-02) · 공개 웹 초안 · 게임 내 확률표와 같은 값입니다.</p>
+<h1>별빛 용사 키우기 소환 확률표 <span style="font-size:13px;color:#ffe27a">v3.8 · 2027-01-02 기준</span></h1>
+<p class="meta">적용 버전 v3.8 (2027-01-02) · 공개 웹 · 게임 내 확률표와 같은 값입니다.</p>
 <div class="lead">
-<b>v3.7 변경</b> — 무기·방어구·반지(장비) 소환 확률표가 <b>Lv.1~Lv.10 슬레이어 키우기식 표</b>로 교체되었습니다. 모든 레벨 합계 <b>100.0000%</b>, 등급 내 티어 비중은 <b>T1 40% · T2 30% · T3 20% · T4 10%</b>. <b>스킬 소환 확률표는 기존(v3.0) 그대로</b>이며 바뀌지 않았습니다.
+<b>v3.8 변경</b> — 신규 스킬 27종이 추가되어 스킬이 <b>44계열 · 94종</b>이 되었습니다. 이에 따라 스킬 <b>등급별 풀 크기</b>가 <b>일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 · 성좌 10</b>이 되었고(영웅 13→24 · 전설 13→25 · 신화 11→15 · 성좌 10종은 뽑기 제외), <b>스킬 1종 개별 확률</b>을 새 풀 크기 기준으로 갱신했습니다. <b>등급 확률(SKILL_RATES)은 v3.0 값 그대로</b>이며, 장비 확률표(v3.7) · 소환 가격 · 확정 보상도 변경 없습니다.
 </div>
 
 <h2>뽑기 가격 (다이아 ×100)</h2>
@@ -63,7 +70,7 @@ a { color: #8ef0ff; }
 
 <h2>1. 무기(장비) 소환 확률 — Lv.1 ~ Lv.10</h2>
 <div class="tblwrap"><table id="tbl-equip">
-<caption>장비(무기·방어구·반지) 등급 확률 — 각 레벨 합계 100.0000% · 열 순서: 일반 · 희귀(고급) · 영웅(레어) · 전설(영웅) · 신화(전설) · 성좌(신화)</caption>
+<caption>장비(무기·방어구·반지) 등급 확률 — 각 레벨 합계 100.0000% · 열 순서: 일반 · 희귀(고급) · 영웅(레어) · 전설(영웅) · 신화(전설) · 성좌(신화) · v3.7 그대로</caption>
 <thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col">합계</th></tr></thead>
 <tbody>
 <tr><th scope="row"><b>Lv.1</b><i>0회</i></th><td class="num">68.58%</td><td class="num">25.5%</td><td class="num">5.4%</td><td class="num">0.5149%</td><td class="num">0.005%</td><td class="num">0.0001%</td><td class="sum">100.0000%</td></tr>
@@ -80,7 +87,7 @@ a { color: #8ef0ff; }
 <p class="note"><b>동일 등급 내 티어 비중</b> — T1(약) 40% · T2 30% · T3 20% · T4(강) 10%. 같은 등급 안에서 4단계 중 위 가중치로 1종을 추첨하며, 개별 확률 = 등급 확률 × 티어 가중치입니다 (예: Lv.1 일반 T1 = 68.58% × 40% = 27.432% · Lv.10 성좌 T4 = 0.15% × 10% = 0.015%).</p>
 <p class="note">참고표(슬레이어 키우기)의 6등급 표기를 이 게임의 6등급에 순서대로 대응했습니다: 일반→일반 · 고급→희귀 · 레어→영웅 · 영웅→전설 · 전설→신화 · 신화→성좌.</p>
 
-<h2>2. 스킬 소환 확률 — 레벨별 (v3.0 그대로 · 이번 변경 없음)</h2>
+<h2>2. 스킬 소환 등급 확률 — 레벨별 (등급 확률은 v3.0 그대로 · v3.8 변경 없음)</h2>
 <div class="tblwrap"><table id="tbl-skill">
 <caption>스킬 소환 등급 확률 — 성좌는 모든 Lv. 0.00% (각성 전용) · 같은 등급 안 모든 스킬 100% 균등 추첨</caption>
 <thead><tr><th scope="col">Lv·누적</th><th scope="col">일반</th><th scope="col">희귀</th><th scope="col">영웅</th><th scope="col">전설</th><th scope="col">신화</th><th scope="col">성좌</th><th scope="col">합계</th></tr></thead>
@@ -96,7 +103,137 @@ a { color: #8ef0ff; }
 <tr><th scope="row"><b>Lv.9</b><i>17,000회</i></th><td class="num">54.00%</td><td class="num">40.20%</td><td class="num">4.30%</td><td class="num">1.08%</td><td class="num">0.42%</td><td class="num">0.00%</td><td class="sum">100.00%</td></tr>
 <tr><th scope="row"><b>Lv.10</b><i>24,000회</i></th><td class="num">52.00%</td><td class="num">41.65%</td><td class="num">4.60%</td><td class="num">1.20%</td><td class="num">0.55%</td><td class="num">0.00%</td><td class="sum">100.00%</td></tr>
 </tbody></table></div>
-<p class="note">스킬 확률표는 v3.7에서 <b>변경하지 않았습니다</b> (v3.0 대개편 값 그대로). 같은 등급 안 모든 스킬은 100% 균등 추첨(가중치 없음) · 개별 확률 = 등급 확률 ÷ 등급 풀 크기(일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11) · 성좌 스킬은 뽑기 0%로 각성 전용입니다.</p>
+<p class="note">스킬 등급 확률표(SKILL_RATES)는 v3.8에서 <b>변경하지 않았습니다</b> (v3.0 대개편 값 그대로). 같은 등급 안 모든 스킬은 100% 균등 추첨(가중치 없음) · 개별 확률 = 등급 확률 ÷ 등급 풀 크기(<b>일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 · 성좌 10</b>) · 성좌 스킬은 뽑기 0%로 각성 전용입니다.</p>
+
+<h2>2-1. 스킬 등급 풀 크기 · 1종 개별 확률</h2>
+<div class="tblwrap"><table id="tbl-pool">
+<caption>스킬 등급별 풀 크기 — v3.8 (44계열 · 94종) · Lv.10 기준 등급 확률과 1종 개별 확률</caption>
+<thead><tr><th scope="col">등급</th><th scope="col">풀 크기</th><th scope="col">등급 확률 (Lv.10)</th><th scope="col">1종 개별 확률 (Lv.10)</th><th scope="col">비고</th></tr></thead>
+<tbody>
+<tr><th scope="row">일반</th><td class="num">10종</td><td class="num">52.00%</td><td class="num">5.2000%</td><td>v3.8 변동 없음</td></tr>
+<tr><th scope="row">희귀</th><td class="num">10종</td><td class="num">41.65%</td><td class="num">4.1650%</td><td>v3.8 변동 없음</td></tr>
+<tr><th scope="row">영웅</th><td class="num">24종</td><td class="num">4.60%</td><td class="num">0.1917%</td><td>v3.8 신규 27종 편입</td></tr>
+<tr><th scope="row">전설</th><td class="num">25종</td><td class="num">1.20%</td><td class="num">0.0480%</td><td>v3.8 신규 27종 편입</td></tr>
+<tr><th scope="row">신화</th><td class="num">15종</td><td class="num">0.55%</td><td class="num">0.0367%</td><td>v3.8 신규 27종 편입</td></tr>
+<tr><th scope="row">성좌</th><td class="num">10종</td><td class="num">0.00%</td><td class="num">0.00000%</td><td>뽑기 제외 · 장비 각성 전용</td></tr>
+</tbody></table></div>
+<div class="tblwrap"><table id="tbl-indiv">
+<caption>스킬 1종 개별 확률(%) — 레벨별 · 등급 확률 ÷ 등급 풀 크기 (일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 · 성좌 10)</caption>
+<thead><tr><th scope="col">Lv·누적</th><th scope="col">일반 (10종)</th><th scope="col">희귀 (10종)</th><th scope="col">영웅 (24종)</th><th scope="col">전설 (25종)</th><th scope="col">신화 (15종)</th><th scope="col">성좌 (10종)</th></tr></thead>
+<tbody>
+<tr><th scope="row"><b>Lv.1</b><i>0회</i></th><td class="num" data-c="0">7.0000%</td><td class="num" data-c="1">2.7650%</td><td class="num" data-c="2">0.0792%</td><td class="num" data-c="3">0.0148%</td><td class="num" data-c="4">0.00533%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.2</b><i>126회</i></th><td class="num" data-c="0">6.8000%</td><td class="num" data-c="1">2.9250%</td><td class="num" data-c="2">0.0917%</td><td class="num" data-c="3">0.0176%</td><td class="num" data-c="4">0.00733%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.3</b><i>330회</i></th><td class="num" data-c="0">6.6000%</td><td class="num" data-c="1">3.0850%</td><td class="num" data-c="2">0.1042%</td><td class="num" data-c="3">0.0208%</td><td class="num" data-c="4">0.00867%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.4</b><i>870회</i></th><td class="num" data-c="0">6.4000%</td><td class="num" data-c="1">3.2450%</td><td class="num" data-c="2">0.1167%</td><td class="num" data-c="3">0.0240%</td><td class="num" data-c="4">0.0100%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.5</b><i>1,920회</i></th><td class="num" data-c="0">6.2000%</td><td class="num" data-c="1">3.4050%</td><td class="num" data-c="2">0.1292%</td><td class="num" data-c="3">0.0272%</td><td class="num" data-c="4">0.0113%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.6</b><i>3,840회</i></th><td class="num" data-c="0">6.0000%</td><td class="num" data-c="1">3.5600%</td><td class="num" data-c="2">0.1417%</td><td class="num" data-c="3">0.0312%</td><td class="num" data-c="4">0.0147%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.7</b><i>7,080회</i></th><td class="num" data-c="0">5.8000%</td><td class="num" data-c="1">3.7150%</td><td class="num" data-c="2">0.1542%</td><td class="num" data-c="3">0.0352%</td><td class="num" data-c="4">0.0180%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.8</b><i>12,600회</i></th><td class="num" data-c="0">5.6000%</td><td class="num" data-c="1">3.8700%</td><td class="num" data-c="2">0.1667%</td><td class="num" data-c="3">0.0392%</td><td class="num" data-c="4">0.0213%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.9</b><i>17,000회</i></th><td class="num" data-c="0">5.4000%</td><td class="num" data-c="1">4.0200%</td><td class="num" data-c="2">0.1792%</td><td class="num" data-c="3">0.0432%</td><td class="num" data-c="4">0.0280%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+<tr><th scope="row"><b>Lv.10</b><i>24,000회</i></th><td class="num" data-c="0">5.2000%</td><td class="num" data-c="1">4.1650%</td><td class="num" data-c="2">0.1917%</td><td class="num" data-c="3">0.0480%</td><td class="num" data-c="4">0.0367%</td><td class="num" data-c="5">0.00000%<i class="z">각성 전용</i></td></tr>
+</tbody></table></div>
+<p class="note">게임 내 [확률표] 팝업의 <b>스킬 1종 개별 확률</b>과 같은 값입니다(코드 <b>individualRates()</b> = 등급 확률 ÷ 등급 풀 크기 · 0.01% 이상 소수 4자리 · 미만 소수 5자리 표기). 성좌 스킬 10종은 모든 Lv.에서 <b>0.00000%</b>이며 뽑기로는 나오지 않고 각성으로만 얻습니다.</p>
+
+<h2>2-2. 스킬 94종 목록 · 1종 개별 확률 (Lv.10 기준)</h2>
+<div class="tblwrap"><table id="tbl-skills">
+<caption>스킬 44계열 · 94종 — 등급 · Lv.10 등급 확률 · 풀 크기 · 1종 개별 확률 (NEW = v3.8 신규 27종 · 영웅 11 · 전설 12 · 신화 4)</caption>
+<thead><tr><th scope="col">등급</th><th scope="col">스킬</th><th scope="col">등급 확률</th><th scope="col">풀 크기</th><th scope="col">1종 개별 확률</th></tr></thead>
+<tbody>
+<tr><th scope="row">일반</th><td>유성 일섬 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>초승달 검파 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>별빛 심판 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>성운 폭발 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>전장의 기세 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>별빛 가속 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>은하 쇄도 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>성좌의 집념 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>시간 왜곡 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">일반</th><td>황금 수확 · 일반</td><td class="num">52.00%</td><td class="num">10종</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">희귀</th><td>유성 일섬 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>초승달 검파 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>별빛 심판 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>성운 폭발 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>전장의 기세 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>별빛 가속 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>은하 쇄도 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>성좌의 집념 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>시간 왜곡 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">희귀</th><td>황금 수확 · 희귀</td><td class="num">41.65%</td><td class="num">10종</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">영웅</th><td>유성 일섬 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>초승달 검파 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>별빛 심판 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>성운 폭발 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>전장의 기세 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>별빛 가속 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>은하 쇄도 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>성좌의 집념 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>시간 왜곡 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>황금 수확 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>불굴의 보호막 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>달의 약화 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>별빛 흡혈 · 영웅</td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>불꽃 베기 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>작열의 폭발 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>서리 송곳 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>빙결 파동 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>달빛 장막 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>겨울의 심장 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>번개 베기 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>뇌격 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>뇌신의 걸음 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>별가루 산탄 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">영웅</th><td>천체 공명 · 영웅 <span class="new">NEW</span></td><td class="num">4.60%</td><td class="num">24종</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">전설</th><td>유성 일섬 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>초승달 검파 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>별빛 심판 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>성운 폭발 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>전장의 기세 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>별빛 가속 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>은하 쇄도 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>성좌의 집념 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>시간 왜곡 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>황금 수확 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>태양의 창 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>월식 참격 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>성광 돌진 · 전설</td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>홍련 일격 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>용암 균열 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>태양의 분노 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>불사조의 날개 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>빙하 붕괴 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>만년설 폭풍 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>연쇄 방전 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>천둥 강타 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>폭풍 가호 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>공허의 틈 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>어둠의 서약 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">전설</th><td>중력 붕괴 · 전설 <span class="new">NEW</span></td><td class="num">1.20%</td><td class="num">25종</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">신화</th><td>유성 일섬 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>초승달 검파 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>별빛 심판 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>성운 폭발 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>전장의 기세 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>별빛 가속 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>은하 쇄도 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>성좌의 집념 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>시간 왜곡 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>황금 수확 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>유성우 · 신화</td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>태양신 강림 · 신화 <span class="new">NEW</span></td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>절대영도 · 신화 <span class="new">NEW</span></td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>성역의 벼락 · 신화 <span class="new">NEW</span></td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">신화</th><td>종말의 성운 · 신화 <span class="new">NEW</span></td><td class="num">0.55%</td><td class="num">15종</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">성좌</th><td>유성 일섬 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>초승달 검파 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>별빛 심판 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>성운 폭발 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>전장의 기세 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>별빛 가속 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>은하 쇄도 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>성좌의 집념 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>시간 왜곡 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+<tr><th scope="row">성좌</th><td>황금 수확 · 성좌</td><td class="num">0.00%</td><td class="num">10종</td><td class="num">0.00000% <i class="z">각성 전용 · 뽑기 제외</i></td></tr>
+</tbody></table></div>
 
 <h2>3. 소환 레벨 달성 확정 보상</h2>
 <div class="tblwrap"><table id="tbl-gift">
@@ -115,9 +252,9 @@ a { color: #8ef0ff; }
 <p class="note">누적 소환 횟수가 각 풀의 Lv. 기준(위 표의 회수)에 도달하면 그 풀에서 100% 1회 지급합니다. 장비 확정 보상은 그 등급·단계 1종이 각 부위에 지급됩니다.</p>
 
 <h2>4. 참고 — 확률표 무결성</h2>
-<p class="note">장비 확률표 10개 레벨 모두 합계 <b>100.0000%</b> · 스킬 확률표 10개 레벨 모두 합계 <b>100.00%</b>. 게임 내 [확률표] 팝업 · 코드(data/equip3.js RATES · data/skills10.js SKILL_RATES) · 이 페이지의 수치는 같은 원본에서 생성됩니다.</p>
+<p class="note">장비 확률표 10개 레벨 모두 합계 <b>100.0000%</b> · 스킬 확률표 10개 레벨 모두 합계 <b>100.00%</b> · <b>individualRates × 풀 크기 합 = 100%</b>. 게임 내 [확률표] 팝업 · 코드(data/equip3.js RATES · data/skills10.js SKILL_RATES · individualRates()) · 이 페이지의 수치는 같은 원본에서 생성됩니다.</p>
 
-<div class="foot">별빛 용사 키우기 v3.7 · © 바싹 게임즈 · 기준일 2027-01-02 · 확률 변경 시 공지사항으로 사전 안내합니다.</div>
+<div class="foot">별빛 용사 키우기 v3.8 · © 바싹 게임즈 · 기준일 2027-01-02 · 확률 변경 시 공지사항으로 사전 안내합니다.</div>
 </div>
 </body>
 </html>

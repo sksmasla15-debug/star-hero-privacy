@@ -9065,3 +9065,53 @@ body.title-on #gainFeed { display: none; }
   pointer-events: none; z-index: 4;
 }
 #shop .eq3-cell .eq3-up[hidden] { display: none; }
+
+/* ============================================================
+   🌟 v3.8 — 44종 스킬(HIT/CD/버프/패시브 · 화염/서리/번개/별빛) 배지
+   · 파일 추가 0 · 백드롭필터 0 · shadowBlur 0 · 기존 17종 배지 없음(그대로)
+   ============================================================ */
+/* 스킬 탭 카드 — 아이콘 프레임 안 왼쪽 아래: HIT / CD / 버프 / 패시브 */
+#shop .s10-card > .s10-frm > .s10-kind {
+  position: absolute; left: 3px; bottom: 3px; height: 13px; padding: 0 4px; border-radius: 4px;
+  display: inline-flex; align-items: center; font-style: normal;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 7.5px; font-weight: 700; line-height: 13px; letter-spacing: -0.1px;
+  color: #1b1200; background: #ffb347; pointer-events: none; z-index: 3;
+}
+#shop .s10-card > .s10-frm > .s10-kind[hidden] { display: none; }
+#shop .s10-card > .s10-frm > .s10-kind[data-kind="HIT"] { background: linear-gradient(180deg, #ffd35c, #ff9a2e); color: #231200; }
+#shop .s10-card > .s10-frm > .s10-kind[data-kind="CD"] { background: linear-gradient(180deg, #9fd4ff, #4a8fe8); color: #06122b; }
+#shop .s10-card > .s10-frm > .s10-kind[data-kind="MYTHIC_CD"] { background: linear-gradient(90deg, #e6c8ff, #ff8ad8 55%, #ffe27a); color: #1c0a3a; }
+#shop .s10-card > .s10-frm > .s10-kind[data-kind="BUFF_CD"] { background: linear-gradient(180deg, #ffe488, #ffc53d); color: #2a1a00; }
+#shop .s10-card > .s10-frm > .s10-kind[data-kind="PASSIVE"] { background: linear-gradient(180deg, #b8f4ff, #67e8f9); color: #06222a; }
+/* 스킬 탭 카드 — 아이콘 프레임 안 오른쪽 아래: 화염 / 서리 / 번개 / 별빛 */
+#shop .s10-card > .s10-frm > .s10-eltag {
+  position: absolute; right: 3px; bottom: 3px; height: 13px; padding: 0 4px; border-radius: 4px;
+  font-style: normal; font-family: 'Galmuri11', 'Jua', monospace; font-size: 7.5px; font-weight: 700; line-height: 13px; letter-spacing: -0.2px;
+  color: #10122c; background: #c8cede; pointer-events: none; z-index: 3;
+}
+#shop .s10-card > .s10-frm > .s10-eltag[hidden] { display: none; }
+#shop .s10-card > .s10-frm > .s10-eltag[data-elem27="fire"] { background: #ff9a5c; color: #2b1000; }
+#shop .s10-card > .s10-frm > .s10-eltag[data-elem27="frost"] { background: #8fd8ff; color: #06202e; }
+#shop .s10-card > .s10-frm > .s10-eltag[data-elem27="bolt"] { background: #a4c8ff; color: #061231; }
+#shop .s10-card > .s10-frm > .s10-eltag[data-elem27="star"] { background: #dcb0ff; color: #1f0a33; }
+
+/* 전투 도크 — 8칸: 신규 27종은 왼쪽 아래 HIT / CD / 버프 / 패시브 배지 + 속성 색 링 */
+body #skillBar .skill .sk-kind {
+  position: absolute; left: 0; bottom: 0; height: 11px; padding: 0 2px; border-radius: 4px;
+  font-style: normal; font-family: 'Galmuri11', 'Jua', monospace; font-size: 7px; font-weight: 700; line-height: 11px; letter-spacing: -0.2px;
+  color: #231200; background: linear-gradient(180deg, #ffd35c, #ff9a2e); pointer-events: none; z-index: 4;
+}
+body #skillBar .skill .sk-kind[hidden] { display: none; }
+body #skillBar .skill .sk-kind[data-kind="HIT"] { background: linear-gradient(180deg, #ffd35c, #ff9a2e); color: #231200; }
+body #skillBar .skill .sk-kind[data-kind="CD"] { background: linear-gradient(180deg, #9fd4ff, #4a8fe8); color: #06122b; }
+body #skillBar .skill .sk-kind[data-kind="MYTHIC_CD"] { background: linear-gradient(90deg, #e6c8ff, #ff8ad8 55%, #ffe27a); color: #1c0a3a; }
+body #skillBar .skill .sk-kind[data-kind="BUFF_CD"] { background: linear-gradient(180deg, #ffe488, #ffc53d); color: #2a1a00; }
+body #skillBar .skill .sk-kind[data-kind="PASSIVE"] { background: linear-gradient(180deg, #b8f4ff, #67e8f9); color: #06222a; }
+body #skillBar .skill.s27 { box-shadow: inset 0 0 0 1.5px var(--e27, #8f92cc); }
+body #skillBar .skill.hit-skill .sk-sec { font-size: 8.5px; letter-spacing: -0.3px; padding: 0 2px; min-width: 0; }
+body #skillBar .skill.hit-skill.cooling .sk-ico { filter: saturate(0.62) brightness(0.80) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.30)); }
+body #skillBar .skill.hit-ready .sk-ico {
+  filter: drop-shadow(0 0 4px rgba(255, 176, 70, 0.95)) drop-shadow(0 0 10px rgba(255, 140, 40, 0.70)) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.34));
+  animation: skReady 0.55s ease-in-out infinite;
+}
+body #skillBar .skill.hit-ready .sk-sec { color: #ffe9a8; }

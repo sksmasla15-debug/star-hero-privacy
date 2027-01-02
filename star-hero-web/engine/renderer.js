@@ -74,7 +74,7 @@
     let W = 390, H = 844, DPR = 2;
     let groundY = 456, groundLift = 0, fieldLeft = 0, fieldW = 390;
 
-    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, fxMaster: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, dungeonBg: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
+    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, fx27: {}, fxMaster: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, dungeonBg: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
     // 🎞️ v3.2 — hero-motion idle 4F 호흡 마지막으로 그린 프레임 (검증용)
     const heroIdleDrawn = { frame: null, active: false };
     // 🎞️ v3.2 — 은하 쇄도 '마수 사냥' 난무 상태 (히어로 잔상 위치·암전 강도)
@@ -2129,6 +2129,24 @@
         } catch (e) { img.fx16[_sid] = null; }
       }
 
+      // ✨ v3.8 — 신규 27종 pixelfx 2레이어 WebP 시트 (data/pack_fx27_<속성>.js data-URL 번들 · 색 + 빛)
+      //   · 셀 규격은 window.V2Skills27.FX (data/skills27.js) — w/h = 셀 크기 · ox/oy = 셀 안 효과 원점 · cols×2줄 그리드
+      //   · 색 시트가 없으면(null) 그 스킬은 연출 없이 피해·숫자만 나온다 (오류 없음)
+      img.fx27 = {};
+      if (window.V2Skills27 && window.V2Skills27.LIST) {
+        const _pk27 = window.V2PackFx27 || {};   // v3.8 번들(data/pack_fx27_<속성>.js) — data-URL 우선, 없으면 경로 폴백
+        for (const _id27 of window.V2Skills27.LIST) {
+          const _m27 = window.V2Skills27.fx(_id27);
+          const _p27 = _pk27[_id27] || null;
+          try {
+            const _c27 = await loadImage(_p27 ? _p27.c : ('assets/fx27/' + _id27 + '.webp'));
+            let _l27 = null;
+            try { _l27 = await loadImage((_p27 && _p27.l) ? _p27.l : ('assets/fx27/' + _id27 + '_light.webp')); } catch (e3) { _l27 = null; }
+            img.fx27[_id27] = { img: _c27, light: _l27, frames: _m27.frames, cols: _m27.cols, rows: _m27.rows, cw: _m27.w, ch: _m27.h, ox: _m27.ox, oy: _m27.oy, fps: _m27.fps, sheet: true };
+          } catch (e4) { img.fx27[_id27] = null; }
+        }
+      }
+
       // ── Step 2: 몬스터 16종 (일반 12 · 보스 4) 불러오기 + 흰색 실루엣 만들기 ──
       const MM = window.V2M;
       img.mon = {};
@@ -2685,6 +2703,11 @@
           if (skFx && skFx.id === e.id) skFx.ended = true;
         } else if (e.type === 'skillFx') {
           onSkillFx(e, S);
+        } else if (e.type === 's27BuffOn' || e.type === 's27Pulse' || e.type === 'phoenixRevive') {
+          // ✨ v3.8 — 신규 27종 BUFF_CD 발동(영웅 위 오라) · PASSIVE 주기 펄스 · 불사조 부활을 열 위에서 한 번 재생
+          s27PulseSpawn(e, S);
+        } else if (e.type === 'hitCast') {
+          // HIT 타입 자동 발동 — 별도 연출 없음 (스킬 자체 skFx.s27 가 시트를 그림)
         } else if (e.type === 'skillHit') {
           onSkillHit(e, S);
         }
@@ -2880,6 +2903,12 @@
     function skPal(id) {
       const c = skCfg(id);
       if (!c) return SK_PAL.meteor[0];
+      // ✨ v3.8 — 신규 27종은 속성 색 (화염·서리·번개·별빛) 그대로
+      if (c.s27 && window.V2Skills27) {
+        const d = window.V2Skills27.byId(c.rosterFamily);
+        const e = d ? window.V2Skills27.ELEM[d.elem] : null;
+        if (e) return { main: e.col, hot: '#ffffff', edge: e.col, glow: e.col };
+      }
       const arr = SK_PAL[c.family] || SK_PAL.meteor;
       return arr[Math.max(0, Math.min(5, (c.grade | 0) - 1))];
     }
@@ -2950,6 +2979,8 @@
 
     function skillAdvance(dt, S) {
       const sk = skFx;
+      // ✨ v3.8 — 신규 27종 버프·패시브 펄스 나이 진행 (skFx 와 따로 돔다)
+      for (let i = s27Pulses.length - 1; i >= 0; i--) { const p = s27Pulses[i]; if (dt > 0) p.age += dt; if (p.age >= p.play + 0.02) s27Pulses.splice(i, 1); }
       if (!sk) return;
       if (dt > 0) sk.age += dt;
       const cfg = sk.cfg || skCfg(sk.id);
@@ -4487,6 +4518,74 @@
       fxSheetDrawn.last = { id: id, frame: fr, x: x, y: y, w: w, h: h, a: +a.toFixed(2), sc: +sc.toFixed(2), rotDeg: rot ? +(rot * 180 / Math.PI).toFixed(1) : 0 };
       if (fxSheetDrawn.log.length < 96) fxSheetDrawn.log.push(fxSheetDrawn.last);
       return true;
+    }
+    // ✨ v3.8 — 신규 27종 pixelfx 시트 블릿 (fx16SheetBlit 과 같은 규칙: 색 source-over → 빛 lighter · AA OFF · 정수좌표 · shadowBlur 0)
+    //   · id = data/skills27.js 의 계열 id · frame = 0..frames-1 · (ax, ay) = 셀 안 원점(ox, oy)이 놓일 월드 좌표 · sc = 배율
+    const fx27Drawn = { last: null, log: [] };
+    function fx27(id) { return (img.fx27 && img.fx27[id]) || null; }
+    function fx27Blit(id, frame, ax, ay, sc, alpha, colK, lightK, rot) {
+      const o = fx27(id);
+      if (!o || !o.img || !(alpha > 0.004) || !(sc > 0.05)) return false;
+      const fr = Math.max(0, Math.min(o.frames - 1, frame | 0));
+      const c = fr % o.cols, r = Math.floor(fr / o.cols);
+      const a = Math.max(0, Math.min(1, alpha));
+      const x = Math.round(ax - o.ox * sc), y = Math.round(ay - o.oy * sc);
+      const w = Math.round(o.cw * sc), h = Math.round(o.ch * sc);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (rot) { ctx.translate(ax, ay); ctx.rotate(rot); ctx.translate(-ax, -ay); }
+      if (colK !== 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.max(0, Math.min(1, a * (colK == null ? 1 : colK))); ctx.drawImage(o.img, c * o.cw, r * o.ch, o.cw, o.ch, x, y, w, h); }
+      if (o.light && lightK !== 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.max(0, Math.min(1, a * (lightK == null ? 1 : lightK))); ctx.drawImage(o.light, c * o.cw, r * o.ch, o.cw, o.ch, x, y, w, h); }
+      ctx.restore();
+      fx27Drawn.last = { id: id, frame: fr, frames: o.frames, x: x, y: y, w: w, h: h, sc: +sc.toFixed(2), a: +a.toFixed(2), light: !!o.light, ax: Math.round(ax), ay: Math.round(ay) };
+      if (fx27Drawn.log.length < 160) fx27Drawn.log.push(fx27Drawn.last);
+      return true;
+    }
+    // ✨ v3.8 — 신규 27종 버프·패시브 연출 펄스 목록 (BUFF_CD 발동 · PASSIVE 주기 펄스 · 불사조 부활)
+    const s27Pulses = [];
+    function s27PulseSpawn(e, S) {
+      // e.id 는 스킬 아이템 id (예: sun_wrath_4) — 계열 id(sun_wrath)로 바꾸고 data/skills27.js 에서 fx 를 읽는다
+      const fid = String(e.id || '').replace(/_[0-9]+$/, '');
+      const d = window.V2Skills27 && window.V2Skills27.byId(fid);
+      if (!d || !d.fx) return;
+      const f = d.fx;
+      if (s27Pulses.length > 6) s27Pulses.shift();
+      s27Pulses.push({ id: fid, age: 0, play: Math.max(0.2, f.play), place: f.place, dx: f.dx, dy: f.dy, sc: f.sc, rot: f.rot || 0,
+        alpha: (f.alpha == null ? 1 : f.alpha), colK: f.colK, lightK: f.lightK, x: (e.x != null ? e.x : S.hero.x) });
+    }
+    function drawS27Pulses(S) {
+      for (let i = 0; i < s27Pulses.length; i++) {
+        const p = s27Pulses[i];
+        const o = fx27(p.id); if (!o || !o.img) continue;
+        const u = p.age / p.play; if (u < 0 || u > 1.0001) continue;
+        const fr = Math.max(0, Math.min(o.frames - 1, Math.floor(Math.max(0, u) * o.frames)));
+        const a = (p.alpha == null ? 1 : p.alpha) * clamp(p.age / 0.08, 0, 1) * clamp((1 - u) / 0.14, 0, 1);
+        const m0 = S && S.monsters && S.monsters[0];
+        const en = m0 ? clamp(m0.x, fieldLeft + 26, fieldLeft + fieldW - 26) : p.x + 86;
+        let ax = p.place === 'hero' ? p.x + (p.dx || 0) : (p.place === 'mid' ? (p.x + en) * 0.5 + (p.dx || 0) : en + (p.dx || 0));
+        fx27Blit(p.id, fr, ax, groundY + (p.dy || 0), p.sc || 1, a, p.colK == null ? 1 : p.colK, p.lightK == null ? 1 : p.lightK, p.rot || 0);
+      }
+    }
+    // ✨ v3.8 — 신규 27종 액티브(HIT·CD·MYTHIC_CD) 시트 재생 — skFx.family === 's27' 전용
+    //   · 시트는 시전 0.15s(CAST_LEAD) 뒤부터 cfg.s27fx.play 초 동안 재생 (frame = floor(u × frames))
+    //   · place: 'hero'(용사 위·앞) · 'enemy'(앞 적 위치) · 'mid'(용사↔적 중간) · 끝 12% 페이드아웃
+    function drawS27Fx(sk, S, time) {
+      const cfg = sk.cfg || {}, fx = cfg.s27fx, id = cfg.rosterFamily;
+      if (!fx || !id) return;
+      const o = fx27(id); if (!o || !o.img) return;
+      const u = (sk.age - 0.15) / Math.max(0.05, fx.play);
+      if (u < -0.02 || u > 1.0001) return;
+      const fr = Math.max(0, Math.min(o.frames - 1, Math.floor(Math.max(0, u) * o.frames)));
+      const a = (fx.alpha == null ? 1 : fx.alpha) * clamp((1.0 - u) / 0.12, 0, 1) * sk.fade;
+      // 적 무리 앵커 — cap 에 따라 앞쪽 span(1~4)마리의 평균 x 로 무리 가운데를 잡는다 (좁은 단일기는 맨 앞적)
+      //   · 시트가 넓을수록 화면 밖으로 덜 잘리게 안쪽 여유(halfW, 최대 150px)를 두고 클램프
+      const span = Math.max(1, Math.min(4, (cfg.cap || 1) - 2));
+      let sx = 0, cnt = 0;
+      for (let i = 0; i < span && S && S.monsters && i < S.monsters.length; i++) { sx += S.monsters[i].x; cnt++; }
+      const sc27 = fx.sc || 1, halfW = Math.min(150, o.cw * sc27 * 0.5);
+      const en = clamp(cnt ? sx / cnt : sk.castX + 86, fieldLeft + halfW, Math.max(fieldLeft + halfW, fieldLeft + fieldW - halfW));
+      const ax = fx.place === 'hero' ? sk.castX + (fx.dx || 0) : (fx.place === 'mid' ? (sk.castX + en) * 0.5 + (fx.dx || 0) : en + (fx.dx || 0));
+      fx27Blit(id, fr, ax, groundY + (fx.dy || 0), fx.sc || 1, a, fx.colK == null ? 1 : fx.colK, fx.lightK == null ? 1 : fx.lightK, fx.rot || 0);
     }
     // ZIP3 skills-dynamic.js 등급 계수·이징 이식 (gs = .72 + g*.13 · easeIn · clamp01)
     function z3gs(g) { return 0.72 + g * 0.13; }
@@ -6496,7 +6595,9 @@
         else if (sk.family === 'meteor_shower') (fx16('meteor_shower') ? drawMeteorRainFx(sk, S, time) : (fxMaster('meteor_shower', gM) ? drawMasterMeteorShower(sk, S, time) : drawMeteorShowerFx(sk, S, time)));
         else if (sk.family === 'holy_dash') drawHolyDashFx(sk, S, time);
         else if (sk.family === 'moon_weaken') drawMoonWeakenFx(sk, S, time);
+        else if (sk.family === 's27') drawS27Fx(sk, S, time);   // 🆕 v3.8 신규 27종 pixelfx 2레이어 시트
       }
+      drawS27Pulses(S);   // 🆕 v3.8 버프·패시브 펄스 (활성 스킬 위에 겹쳐도 무방)
       drawStatusMarks(S, time);
       drawLeechFx(S, time);
 
@@ -8545,7 +8646,7 @@
       weatherSetTint: function (on) { wxSt.tintOn = !!on; return wxSt.tintOn; },
       weatherAdvance: function (ms) { wxSt.clock += Math.max(0, +ms || 0); return Math.round(wxSt.clock); },
       weatherRules: function () { return { cycleMs: WX_CYCLE_MS, phases: WX_PHASES.slice(), tint: WX_TINT.map(function (k) { return k.slice(); }), conf: JSON.parse(JSON.stringify(WX_CONF)) }; },
-      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; fxSheetDrawn.last = null; fxSheetDrawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
+      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; fxSheetDrawn.last = null; fxSheetDrawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0; fx27Drawn.last = null; fx27Drawn.log.length = 0; s27Pulses.length = 0;
         jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; impCrisps = []; impFlash.on = false; impFlash.age = 9; impFlash.life = 0; impFlashDrawn.active = false; impFlashDrawn.alpha = 0; impDrawn.crisps = 0; impDrawn.rays = 0; impDrawn.rings = 0; impDrawn.whiteCore = 0; impDrawn.frames = 0; },
       // ⚡ v3.4 — 검증 훅: 임팩트 암전·크리스프 실측 (마지막 render 기준)
       impactInfo: function () {
@@ -8636,6 +8737,13 @@
         return { assets: a, drawn: JSON.parse(JSON.stringify(fx16Drawn.last)), log: fx16Drawn.log.slice(), sheet: JSON.parse(JSON.stringify(fxSheetDrawn.last)), sheetLog: fxSheetDrawn.log.slice() };
       },
       fx16Reset: function () { fx16Drawn.last = null; fx16Drawn.log.length = 0; fxSheetDrawn.last = null; fxSheetDrawn.log.length = 0; return true; },
+      // ✨ v3.8 — 신규 27종 pixelfx 시트 적재 상태 + 마지막으로 그린 프레임/로그(검증용)
+      fx27Info: function () {
+        const a = {};
+        if (window.V2Skills27) for (const kk of window.V2Skills27.LIST) { const o = img.fx27 && img.fx27[kk]; a[kk] = (o && o.img) ? { frames: o.frames, cols: o.cols, rows: o.rows, cw: o.cw, ch: o.ch, ox: o.ox, oy: o.oy, fps: o.fps, w: o.img.naturalWidth || 0, h: o.img.naturalHeight || 0, loaded: !!o.img.naturalWidth, light: !!(o.light && o.light.naturalWidth), lightW: o.light ? (o.light.naturalWidth || 0) : 0, lightH: o.light ? (o.light.naturalHeight || 0) : 0 } : null; }
+        return { assets: a, drawn: JSON.parse(JSON.stringify(fx27Drawn.last)), log: fx27Drawn.log.slice(), pulses: s27Pulses.map(function (p) { return { id: p.id, age: +p.age.toFixed(3), play: p.play }; }) };
+      },
+      fx27Reset: function () { fx27Drawn.last = null; fx27Drawn.log.length = 0; s27Pulses.length = 0; return true; },
       // 🤕💨 ZIP(26) 강한 피격 2F(hurt_1 → hurt_2) + 뒤로 넉백 — 적재/그린 프레임 · 흰 번쩍 강도 · hkx
       // 검증용 — 🪄 ZIP(32) 스킬 시전 4F 적재/그린 상태 · ✨ 새 VFX 7종 적재 상태
       heroCastInfo: function () {

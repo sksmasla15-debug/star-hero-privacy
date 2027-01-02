@@ -159,7 +159,17 @@ window.V2Skills10 = (function () {
       tune: NEW.holy_dash, target: { kind: 'max', per: NEW.holy_dash.cap, note: '돌진 경로 관통 · 강한 넉백' } },
   ];
 
-  // 등급별 계열 풀 — 기존 10계열은 1~6 전 등급, 신규 7종은 고정 등급(영웅 3 · 전설 4 · 신화 5)에만 등장
+  // 🆕 v3.8 — 신규 27종(data/skills27.js · HIT 7 / CD 8 / MYTHIC_CD 4 / BUFF_CD 4 / PASSIVE 4)을 같은 FAMILIES 풀에 합친다
+  //   · 기존 17종(위 배열)은 이름·아이콘·6등급·연출·밸런스·세이브 ID 100% 그대로 — 뒤에 27계열만 덧붙인다
+  //   · 신규 27종은 전부 고정 등급(fixedGrade: 영웅 3 · 전설 4 · 신화 5) → BY_GRADE[2/3/4] 풀에 자동 편입 · SKILL_RATES 수치는 무변경
+  //   · elem 은 내부 상성(sun/moon/star)으로 매핑(fire→sun · frost→moon · bolt→star · star→star) · elemKey/elemName 은 UI 배지용(화염/서리/번개/별빛)
+  if (window.V2Skills27 && window.V2Skills27.families) {
+    const _s27f = window.V2Skills27.families();
+    for (let _i = 0; _i < _s27f.length; _i++) FAMILIES.push(_s27f[_i]);
+  }
+
+  // (v3.8) 풀 크기 — 일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 · 성좌 10 (개별 확률 = 등급 확률 ÷ 풀 크기 · individualRates 자동)
+  // 등급별 계열 풀 — 기존 10계열은 1~6 전 등급, 신규 7종 + v3.8 신규 27종은 고정 등급(영웅 3 · 전설 4 · 신화 5)에만 등장
   const BY_GRADE = [[], [], [], [], [], []];
   FAMILIES.forEach(function (f) {
     if (f.fixedGrade) BY_GRADE[f.fixedGrade - 1].push(f);
@@ -171,7 +181,7 @@ window.V2Skills10 = (function () {
   //   · 스킬 전용 표 = V2Summon.SKILL_RATES (data/equip3.js) — 장비(무기·방어구·악세서리) 확률표 V2Summon.RATES 와 별도
   //   · v3.0 대개편: 일반·희귀는 넉넉하게 · 영웅·전설·신화는 희귀하게 조인 곡선 · 성좌는 모든 Lv. 0.00%(뽑기 제외 · 각성 전용)
   //   · 같은 등급 안의 모든 스킬은 100% 균등 추첨 (가중치 없음) — 개별 확률 = 등급 확률 ÷ 그 등급 계열 풀 크기
-  //     풀: 일반 10 · 희귀 10 · 영웅 13 · 전설 13 · 신화 11 (BY_GRADE 실배열이 단일 진실 원천 · 성좌 10종은 뽑기 제외)
+  //     풀: 일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 (v3.8 · BY_GRADE 실배열이 단일 진실 원천 · 성좌 10종은 뽑기 제외)
   //   · 폴백 상수(창 없을 때) = SKILL_RATES 사본 — 창이 있으면 항상 window.V2Summon.ratesFor(lv, 'skill') 를 쓴다
   // 🆕 v3.0 스킬 소환 등급 확률표 — 일반·희귀 넉넉 · 영웅·전설·신화 확실히 희귀 · 성좌 0%(뽑기 제외 · 장비 각성 전용)
   //   Lv.1 70.00/27.65/1.90/0.37/0.08/0 · Lv.5 62.00/34.05/3.10/0.68/0.17/0 · Lv.10 52.00/41.65/4.60/1.20/0.55/0 (각 행 합 100.00)
@@ -223,6 +233,10 @@ window.V2Skills10 = (function () {
         maxTargets: fam.target && fam.target.per ? fam.target.per[gi] : (fam.target && fam.target.kind === 'single' ? 1 : 0),
       };
       it.fixedGrade = fam.fixedGrade || 0; it.fxKey = fam.fxKey || ''; it.fxFrames = fam.fxFrames || 0;
+      // 🆕 v3.8 신규 27종 — HIT/CD/MYTHIC_CD/BUFF_CD/PASSIVE 구분 · elemKey(화염/서리/번개/별빛) · s27fx(시트 재생·배치)
+      it.s27 = fam.s27 || 0; it.trigger = fam.trigger || ''; it.hitNeed = fam.hitNeed || 0; it.s27fx = fam.s27fx || null;
+      it.elemKey = fam.elemKey || ''; it.elemName = fam.elemName || '';
+      if (fam.v2) it.v2 = fam.v2[gi];
       if (fam.tune) {
         const T = fam.tune, ti = gi;
         it.cd = T.cd[ti]; it.hits = T.hits[ti]; it.mult = T.mult[ti]; it.cap = T.cap[ti]; it.dur = T.dur[ti]; it.step = T.step[ti]; it.stagger = T.stagger; it.startT = T.startT;
