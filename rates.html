@@ -47,6 +47,12 @@ a { color: #8ef0ff; }
 i.z { display: block; font-style: normal; font-size: 9px; color: #a9a9d6; }
 #tbl-indiv td, #tbl-skills td { white-space: nowrap; }
 #tbl-skills td { white-space: normal; }
+@media (max-width: 520px) {
+  #tbl-indiv { font-size: 9.5px; }
+  #tbl-indiv th, #tbl-indiv td { padding: 4px 2px; }
+  #tbl-indiv thead th { white-space: normal; line-height: 1.25; }
+  #tbl-pool th, #tbl-pool td { white-space: normal; }
+}
 </style>
 </head>
 <body>
@@ -108,15 +114,16 @@ i.z { display: block; font-style: normal; font-size: 9px; color: #a9a9d6; }
 <h2>2-1. 스킬 등급 풀 크기 · 1종 개별 확률</h2>
 <div class="tblwrap"><table id="tbl-pool">
 <caption>스킬 등급별 풀 크기 — v3.8 (44계열 · 94종) · Lv.10 기준 등급 확률과 1종 개별 확률</caption>
-<thead><tr><th scope="col">등급</th><th scope="col">풀 크기</th><th scope="col">등급 확률 (Lv.10)</th><th scope="col">1종 개별 확률 (Lv.10)</th><th scope="col">비고</th></tr></thead>
+<thead><tr><th scope="col">등급</th><th scope="col">풀 크기</th><th scope="col">등급 확률 (Lv.10)</th><th scope="col">1종 개별 확률 (Lv.10)</th></tr></thead>
 <tbody>
-<tr><th scope="row">일반</th><td class="num">10종</td><td class="num">52.00%</td><td class="num">5.2000%</td><td>v3.8 변동 없음</td></tr>
-<tr><th scope="row">희귀</th><td class="num">10종</td><td class="num">41.65%</td><td class="num">4.1650%</td><td>v3.8 변동 없음</td></tr>
-<tr><th scope="row">영웅</th><td class="num">24종</td><td class="num">4.60%</td><td class="num">0.1917%</td><td>v3.8 신규 27종 편입</td></tr>
-<tr><th scope="row">전설</th><td class="num">25종</td><td class="num">1.20%</td><td class="num">0.0480%</td><td>v3.8 신규 27종 편입</td></tr>
-<tr><th scope="row">신화</th><td class="num">15종</td><td class="num">0.55%</td><td class="num">0.0367%</td><td>v3.8 신규 27종 편입</td></tr>
-<tr><th scope="row">성좌</th><td class="num">10종</td><td class="num">0.00%</td><td class="num">0.00000%</td><td>뽑기 제외 · 장비 각성 전용</td></tr>
+<tr><th scope="row">일반</th><td class="num">10종</td><td class="num">52.00%</td><td class="num">5.2000%</td></tr>
+<tr><th scope="row">희귀</th><td class="num">10종</td><td class="num">41.65%</td><td class="num">4.1650%</td></tr>
+<tr><th scope="row">영웅</th><td class="num">24종</td><td class="num">4.60%</td><td class="num">0.1917%</td></tr>
+<tr><th scope="row">전설</th><td class="num">25종</td><td class="num">1.20%</td><td class="num">0.0480%</td></tr>
+<tr><th scope="row">신화</th><td class="num">15종</td><td class="num">0.55%</td><td class="num">0.0367%</td></tr>
+<tr><th scope="row">성좌</th><td class="num">10종</td><td class="num">0.00%</td><td class="num">0.00000%</td></tr>
 </tbody></table></div>
+<p class="note">v3.8에서 신규 스킬 27종(영웅 11 · 전설 12 · 신화 4)이 편입되어 <b>영웅 13→24 · 전설 13→25 · 신화 11→15</b>로 늘었고, 일반 10 · 희귀 10 · 성좌 10은 그대로입니다. 성좌 10종은 뽑기 0% · 장비 각성 전용입니다.</p>
 <div class="tblwrap"><table id="tbl-indiv">
 <caption>스킬 1종 개별 확률(%) — 레벨별 · 등급 확률 ÷ 등급 풀 크기 (일반 10 · 희귀 10 · 영웅 24 · 전설 25 · 신화 15 · 성좌 10)</caption>
 <thead><tr><th scope="col">Lv·누적</th><th scope="col">일반 (10종)</th><th scope="col">희귀 (10종)</th><th scope="col">영웅 (24종)</th><th scope="col">전설 (25종)</th><th scope="col">신화 (15종)</th><th scope="col">성좌 (10종)</th></tr></thead>
