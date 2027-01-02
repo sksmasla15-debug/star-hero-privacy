@@ -63,7 +63,7 @@
     let W = 390, H = 844, DPR = 2;
     let groundY = 456, groundLift = 0, fieldLeft = 0, fieldW = 390;
 
-    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, fxMaster: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
+    const img = { hero: { male: {}, female: {} }, heroDeath: { male: [], female: [] }, heroHurt: { male: [], female: [] }, heroCast: { male: [], female: [] }, fx6: {}, fx16: {}, fxMaster: {}, dropIco: {}, sword: null, swords: {}, mon: {}, death: {}, bg4: {}, dungeonBg: {}, skill: { beam: [], crescent: [], sword: [] }, galaxy: { fx: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] } } };
     // 🎞️ v3.2 — hero-motion idle 4F 호흡 마지막으로 그린 프레임 (검증용)
     const heroIdleDrawn = { frame: null, active: false };
     // 🎞️ v3.2 — 은하 쇄도 '마수 사냥' 난무 상태 (히어로 잔상 위치·암전 강도)
@@ -1932,9 +1932,56 @@
       return true;
     }
 
-    // 배경 그리기: (신규 4테마 배경 이미지가 있으면 그것을 무한 가로 스크롤로 먼저) → 고정 하늘 → 먼 언덕(0.18×) → 전나무(0.42×) → 안개 → 풀밭 바탕 → 풀밭 디테일(1.0×)
+    // ── 🏰🖼️ v3.6 — 던전 전투 전용 테마 배경 (2027-01-02) ──
+    //   · 던전 전투 중(S.dungeon.on)일 때만 해당 던전의 bg_*.webp(540×960)를 화면 가득 cover 로 그린다
+    //     gold=황금 금고(bg_gold) · gem=별빛 광산(bg_mine) · boss=보스 러시(bg_boss) · dust=별빛 가루 성소(bg_shrine)
+    //   · 입장 화면(.dg-entry-bg)과 같은 cover 계산 · object-position 50% 44% · 비율 유지 · canvas 비용만 (backdrop-filter 0 · shadowBlur 0)
+    //   · 위·아래 가장자리만 아주 옅은 다크 오버레이 → HUD·캐릭터·데미지 숫자 가독성 유지, 한가운데는 거의 그대로
+    //   · 던전이 끝나면(S.dungeon=null) 다음 프레임에 바로 원래 메인 배경(drawBg4Backdrop · 스테이지 테마)으로 복구
+    const DGN_BG_SRC = { gold: 'assets/dungeon/bg_gold.webp', gem: 'assets/dungeon/bg_mine.webp', boss: 'assets/dungeon/bg_boss.webp', dust: 'assets/dungeon/bg_shrine.webp' };
+    const DGN_BG_POS_Y = 0.44;   // .dg-entry-bg 의 object-position 50% 44% 와 동일
+    const dgnBgDrawn = { on: false, kind: null, src: null, imgW: 0, imgH: 0, dx: 0, dy: 0, dw: 0, dh: 0, scale: 0, cover: false, draws: 0,
+      entered: 0, left: 0, lastKind: null, lastSrc: null, viewW: 0, viewH: 0 };
+    function drawDungeonBackdrop(S) {
+      const D = (S && S.dungeon && S.dungeon.on) ? S.dungeon : null;
+      const kind = D ? D.kind : null;
+      const im = (kind && img.dungeonBg) ? img.dungeonBg[kind] : null;
+      if (!im || !im.naturalWidth) {
+        if (dgnBgDrawn.on) { dgnBgDrawn.on = false; dgnBgDrawn.left++; }
+        return false;
+      }
+      const nw = im.naturalWidth, nh = im.naturalHeight;
+      const sc = Math.max(W / nw, H / nh);            // cover — 비율 유지(빈틈 0)
+      const dw = nw * sc, dh = nh * sc;
+      const dx = (W - dw) * 0.5, dy = (H - dh) * DGN_BG_POS_Y;
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;               // 픽셀 아트 배경을 부드럽게 축소 (캐릭터·이펙트 픽셀은 그대로)
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(im, dx, dy, dw, dh);
+      ctx.restore();
+      // 옅은 다크 오버레이 — 상단 HUD / 하단 패널 자리만 살짝, 전투 한가운데는 거의 그대로
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0.00, 'rgba(5,6,18,0.44)');
+      g.addColorStop(0.14, 'rgba(5,6,18,0.16)');
+      g.addColorStop(0.30, 'rgba(5,6,18,0.04)');
+      g.addColorStop(0.62, 'rgba(5,6,18,0.00)');
+      g.addColorStop(0.80, 'rgba(5,6,18,0.10)');
+      g.addColorStop(1.00, 'rgba(5,6,18,0.46)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      if (!dgnBgDrawn.on || dgnBgDrawn.kind !== kind) dgnBgDrawn.entered++;
+      dgnBgDrawn.on = true; dgnBgDrawn.kind = kind; dgnBgDrawn.src = DGN_BG_SRC[kind] || null; dgnBgDrawn.imgW = nw; dgnBgDrawn.imgH = nh;
+      dgnBgDrawn.scale = +sc.toFixed(4); dgnBgDrawn.cover = (dw >= W - 0.01 && dh >= H - 0.01 && Math.abs(dw / dh - nw / nh) < 1e-3);
+      dgnBgDrawn.dx = +dx.toFixed(2); dgnBgDrawn.dy = +dy.toFixed(2); dgnBgDrawn.dw = +dw.toFixed(2); dgnBgDrawn.dh = +dh.toFixed(2);
+      dgnBgDrawn.draws++; dgnBgDrawn.lastKind = kind; dgnBgDrawn.lastSrc = dgnBgDrawn.src; dgnBgDrawn.viewW = W; dgnBgDrawn.viewH = H;
+      bg4Drawn.on = false;   // 던전 배경을 그린 프레임 — 메인 bg4 는 이 프레임에 그리지 않았다
+      return true;
+    }
+
+    // 배경 그리기: (던전 전투 중이면 던전 전용 테마 배경) → (신규 4테마 배경 이미지가 있으면 그것을 무한 가로 스크롤로 먼저) → 고정 하늘 → 먼 언덕(0.18×) → 전나무(0.42×) → 안개 → 풀밭 바탕 → 풀밭 디테일(1.0×)
     function drawBackground(S) {
       const sx = (S && S.scrollX) || 0;
+      if (drawDungeonBackdrop(S)) return;
       if (drawBg4Backdrop(S)) {
         // 🖼️ 신규 배경 뒤에 기존 절차식 풀받·눈밭·용암바닥 접지면과 디테일은 그대로 → 발밑 접지선(groundY) 유지
         ctx.drawImage(groundBase, 0, groundY, W, H - groundY);
@@ -1975,6 +2022,12 @@
           const e = BG[k];
           if (e && e.src) img.bg4[k] = await loadImage(e.src);
         }
+      }
+      // 🏰🖼️ v3.6 — 던전 전투 전용 배경 4장 프리로드(assets/dungeon/bg_*.webp · 540×960 · 허브/입장 화면과 같은 파일)
+      //   · 로드 실패해도 게임은 그대로 — 그 던전에선 테마의 기존 메인 배경으로 폴백
+      img.dungeonBg = {};
+      for (const dk of Object.keys(DGN_BG_SRC)) {
+        try { img.dungeonBg[dk] = await loadImage(DGN_BG_SRC[dk]); } catch (e) { img.dungeonBg[dk] = null; }
       }
       for (const g of ['male', 'female']) {
         // 통합 v2: 남캐는 걷기·달리기 8프레임(walk_1~8·run_1~8), 여캐는 기존 3프레임 — 성별별 프레임 목록
@@ -8248,6 +8301,24 @@
         return { assets: o, drawn: JSON.parse(JSON.stringify(heroHurtDrawn)), weaponDrawn: heroSwordDrawn, cfg: (window.V2Combat && window.V2Combat.CFG && window.V2Combat.CFG.HERO_HURT) || null, hero: window.V2 && window.V2.HERO && window.V2.HERO.hurt ? JSON.parse(JSON.stringify(window.V2.HERO.hurt)) : null };
       },
       bg4Info: function () { const o = {}; for (const k of Object.keys(img.bg4 || {})) o[k] = { w: img.bg4[k].naturalWidth, h: img.bg4[k].naturalHeight, loaded: !!img.bg4[k].naturalWidth }; return { loaded: o, drawn: JSON.parse(JSON.stringify(bg4Drawn)), speed: BG4_SPEED }; },
+      // 🏰🖼️ v3.6 — 던전 전투 배경 검증 훅: 4장 적재 상태 + 마지막으로 그린 던전 배경(cover 사각형) + 현재 테마
+      dungeonBgInfo: function () {
+        const a = {};
+        for (const k of Object.keys(DGN_BG_SRC)) { const im = img.dungeonBg ? img.dungeonBg[k] : null; a[k] = { src: DGN_BG_SRC[k], w: im ? im.naturalWidth : 0, h: im ? im.naturalHeight : 0, loaded: !!(im && im.naturalWidth) }; }
+        return { assets: a, drawn: JSON.parse(JSON.stringify(dgnBgDrawn)), posY: DGN_BG_POS_Y, theme: { index: builtTheme, key: THEMES[builtTheme].key }, view: { w: W, h: H, dpr: DPR, groundY: groundY } };
+      },
+      // 검증용 — 캔버스 픽셀 실측: (x,y) CSS px 중심 반지름 kpx 정사각 평균 RGB (던전 배경이 실제로 그려졌는지 픽셀 대조)
+      pixelAvg: function (x, y, k) {
+        const kk = (k == null ? 2 : k | 0), cx = Math.round(x * DPR), cy = Math.round(y * DPR);
+        const x0 = Math.max(0, Math.min(canvas.width - 1, cx - kk)), y0 = Math.max(0, Math.min(canvas.height - 1, cy - kk));
+        const w0 = Math.max(1, Math.min(canvas.width - x0, kk * 2 + 1)), h0 = Math.max(1, Math.min(canvas.height - y0, kk * 2 + 1));
+        try {
+          const d = ctx.getImageData(x0, y0, w0, h0).data;
+          let r = 0, g = 0, b = 0, cnt = w0 * h0;
+          for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+          return { r: Math.round(r / cnt), g: Math.round(g / cnt), b: Math.round(b / cnt) };
+        } catch (e) { return null; }
+      },
       golemAssets: function () { const o = { anim: {}, sw: {} }; for (const id of Object.keys(img.golem || {})) { o.anim[id] = {}; for (const k of ['walk', 'attack', 'idle', 'entrance']) o.anim[id][k] = (img.golem[id][k] || []).map(function (im) { return [im.naturalWidth, im.naturalHeight]; }); } for (const k of Object.keys(img.golemSw || {})) o.sw[k] = img.golemSw[k].map(function (im) { return [im.naturalWidth, im.naturalHeight]; }); return o; },
       // 검증용 — 🚶✨ ZIP(31) 모든 모션 프레임의 불투명 픽셀(알파>24) bbox (스프라이트 좌표 [l,t,r,b,w,h]) — 전 프레임 높이 스캔
       animBoxScan: function () { const o = {}; for (const id of Object.keys(img.golem || {})) { o[id] = {}; for (const k of ['walk', 'attack', 'idle', 'entrance']) { const arr = img.golem[id][k] || []; if (!arr.length) continue; o[id][k] = arr.map(function (im) { const ab = alphaBoxOf(im); return ab ? [ab.l, ab.t, ab.r, ab.b, im.naturalWidth || 0, im.naturalHeight || 0] : null; }); } } return o; },

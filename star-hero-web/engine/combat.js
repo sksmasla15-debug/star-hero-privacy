@@ -2037,6 +2037,11 @@
               //   · 60~115층 체감 가루 수급은 기존과 100% 같다(기준점 anchor 115 보정 — 급감 없음)
               //   · 150층 1.95M · 200층 17.6M · 260층 247M (구 1.10/층: 150층 11.8M · 200층 1.38B · 260층 4.2e11 → 폭발 완화)
               unit0: 8, unitGrow: 1.10, anchor: 115, anchorGrow: 1.045, phaseStep: 0.10, dmgPerHit: 0.024 },
+      // 🏰 v3.6 — 무제한 층수 밸런스 (1층 = 기존 라이브 보상 그대로 · 손해 0)
+      //   · 황금 금고(gold): 1회 클리어 = quota(60)마리 처치 · 층당 골드 보상 ×1.40 (시원한 성장 곡선) · 적 HP ×1.25
+      //   · 별빛 광산(gem) · 보스 러시(boss): 다이아 보상 ×floor^0.55 (완만한 체감 곡선 — 고층 인플레 방지) · 적 HP ×1.12^(층-1)
+      //   · 클리어 목표: 광산 3단계 · 보스 러시 5체 (기존 라이브 최고 기록 3단계 24💎 · 5체 36💎 와 동일 → 손해 0)
+      floor: { quota: 60, gemClear: 3, bossClear: 5, goldMul: 1.40, goldHp: 1.25, gemPow: 0.55, gemHp: 1.12 },
     };
     // 구간 ×k 게이지가 '평균 한 방' 몇 번 분량인가 (k=1 → hits[0])
     function dustPhaseHits(k) {
@@ -2068,22 +2073,30 @@
       const base = U * sm, ph = phaseBonus * sm, db = dmgBonus * sm;
       return { unit: U, cleared: p, base: base, phase: ph, dmgBonus: db, total: base + ph + db, scrollMul: sm };
     }
+    // 🏰 v3.6 — 층수 배율 (floor 1 → 전부 1.0 = 기존 라이브와 100% 동일)
+    function floorGoldMul(f) { return Math.pow(DGN.floor.goldMul, Math.max(0, (f | 0) - 1)); }
+    function floorGoldHp(f) { return Math.pow(DGN.floor.goldHp, Math.max(0, (f | 0) - 1)); }
+    function floorGemMul(f) { return Math.pow(Math.max(1, f | 0 || 1), DGN.floor.gemPow); }
+    function floorGemHp(f) { return Math.pow(DGN.floor.gemHp, Math.max(0, (f | 0) - 1)); }
     function dungeonReward(kind, perf) {
       perf = perf || {};
       const stg = S.stage;
+      const fl = Math.max(1, Math.min(9999, perf.floor | 0 || 1));
+      const fgm = floorGoldMul(fl), fgem = floorGemMul(fl);
       if (kind === 'gold') {
         const k = Math.max(0, perf.kills | 0);
-        return { gold: Math.round(k * Math.round(goldGain(stg, false) * DGN.gold.goldMul) * adScrollMul('gold')), gems: 0, exp: 0, dust: 0 };
+        return { gold: Math.round(k * Math.round(goldGain(stg, false) * DGN.gold.goldMul) * adScrollMul('gold') * fgm), gems: 0, exp: 0, dust: 0, floor: fl };
       }
       if (kind === 'gem') {
         const s = Math.min(DGN.gem.maxStages, Math.max(0, perf.stages | 0));
-        return { gold: Math.round(s * Math.round(goldGain(stg, true) * DGN.gem.goldMul) * adScrollMul('gold')), gems: s <= 0 ? 0 : DGN.gem.base + DGN.gem.step * (s - 1), exp: 0, dust: 0 };
+        const g1 = Math.round(DGN.gem.base * fgem), gs = Math.round(DGN.gem.step * fgem);
+        return { gold: Math.round(s * Math.round(goldGain(stg, true) * DGN.gem.goldMul) * adScrollMul('gold') * fgm), gems: s <= 0 ? 0 : g1 + gs * (s - 1), exp: 0, dust: 0, floor: fl };
       }
       if (kind === 'boss') {
         const n = Math.min(DGN.boss.maxLv, Math.max(0, perf.lv | 0));
-        let gemSum = 0; for (let k = 1; k <= n; k++) gemSum += Math.round(DGN.boss.gemBase + DGN.boss.gemStep * (k - 1));   // 🛠️ v3.2.7 (#5) — 실전 dungeonKill 과 같은 정수 합산 (소수 0)
-        return { gold: Math.round(n * Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold')), gems: gemSum,
-                 exp: Math.round(n * (Math.round(expNeed(S.level) * DGN.boss.expPct) + expGain(stg, true)) * adScrollMul('exp')), dust: 0 };
+        let gemSum = 0; for (let k = 1; k <= n; k++) gemSum += Math.round((DGN.boss.gemBase + DGN.boss.gemStep * (k - 1)) * fgem);   // 🛠️ v3.2.7 (#5) — 실전 dungeonKill 과 같은 정수 합산 (소수 0)
+        return { gold: Math.round(n * Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold') * fgm), gems: gemSum,
+                 exp: Math.round(n * (Math.round(expNeed(S.level) * DGN.boss.expPct) + expGain(stg, true)) * adScrollMul('exp')), dust: 0, floor: fl };
       }
       if (kind === 'dust') {
         // 소탕·기록 정산 — 최고 구간 ×N 이면 '그 구간까지 깎은 누적 딜' 을 게이지 합(평균 한 방 × hits 합)으로 어림해 보상
@@ -2160,11 +2173,12 @@
       resetHeroState();
       healHeroFull();   // 🛠️ v3.2.7 (#10) — 던전(보스 러시 · 별빛 광산 · 골드 · 성소) 진입 = 용사 HP 100% 리셋
       const stg = S.stage;
+      const fl = kind === 'dust' ? 1 : Math.max(1, Math.min(9999, (opts && opts.floor) | 0 || 1));   // 🆕 v3.6 — 도전 층수 (성소는 층수 없음 = 1)
       const D = {
-        on: true, kind: kind, dur: C.dur, t: 0, stage: 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,
+        on: true, kind: kind, floor: fl, dur: C.dur, t: 0, stage: 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,
         bonus: 0, bonusCount: 0,   // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파로 추가된 시간 누적(초) · 횟수
         earn: { gold: 0, gems: 0, exp: 0 }, avgHit: dungeonAvgHit(),
-        perGold: kind === 'dust' ? 0 : Math.round(goldGain(stg, kind === 'gold' ? false : true) * C.goldMul * adScrollMul('gold')),
+        perGold: kind === 'dust' ? 0 : Math.round(goldGain(stg, kind === 'gold' ? false : true) * C.goldMul * adScrollMul('gold') * floorGoldMul(fl)),
         perExp: kind === 'boss' ? Math.round((Math.round(expNeed(S.level) * C.expPct) + expGain(stg, true)) * adScrollMul('exp')) : 0,
         phase: 1, dmg: 0, morph: (kind === 'dust' && opts && opts.morph != null) ? Math.max(0, Math.min(C.golems.length - 1, opts.morph | 0)) : 0,   // ✨ 별빛 가루 성소 — 현재 무한 구간 게이지 ×phase · 누적 딜 · 골렘 변신 단계 morph(0 태양·1 달·2 별)
         spawnX: null, targetX: null, approach: null,   // 🦖🚶 골렘 먼 등장 자리 · 전투 자리 · 걸어오기 상태
@@ -2231,7 +2245,7 @@
       const D = S.dungeon;
       if (!D || !D.on) return null;
       const C = DGN[D.kind];
-      const out = { kind: D.kind, t: +D.t.toFixed(3), dur: +(+D.dur).toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
+      const out = { kind: D.kind, floor: D.floor | 0 || 1, quota: D.kind === 'gold' ? DGN.floor.quota : 0, t: +D.t.toFixed(3), dur: +(+D.dur).toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
         bonus: +((D.bonus || 0)).toFixed(3), bonusCount: D.bonusCount || 0, timeBonus: C.timeBonus || 0, maxLeft: C.maxLeft || 0, baseDur: C.dur,
         earn: { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp }, avgHit: D.avgHit, perGold: D.perGold, perExp: D.perExp,
         monsters: S.monsters.length, dying: S.dying.length, bossHp: S.monsters[0] ? S.monsters[0].hp : 0, bossMaxHp: S.monsters[0] ? S.monsters[0].maxHp : 0,
@@ -2270,6 +2284,13 @@
         if (!D.on) return null;                             // flush 중 종결된 경우 방어
         if (D.clearedAll && reason === 'timeout') reason = 'clear';
       }
+      // 🆕 v3.6 — 층 클리어 판정 (제한시간 종료 시 · 다음 층 해금): 황금 금고 60마리 · 광산 3단계 · 보스 러시 4체
+      //   · 목표를 넘긴 뒤에도 시간이 남으면 그대로 더 돌 수 있다 (추가 처치·단계·보스 보상은 실제 획득 그대로)
+      if (ev && reason === 'timeout') {
+        if (D.kind === 'gold' && D.kills >= DGN.floor.quota) reason = 'clear';
+        else if (D.kind === 'gem' && D.bosses >= DGN.floor.gemClear) reason = 'clear';
+        else if (D.kind === 'boss' && D.bosses >= DGN.floor.bossClear) reason = 'clear';
+      }
       D.on = false;
       const isDust = D.kind === 'dust';
       let dustBd = null, reward;
@@ -2282,7 +2303,8 @@
         reward = { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp, dust: 0 };
       }
       const res = {
-        kind: D.kind, reason: reason, dur: +(+D.dur).toFixed(2), baseDur: DGN[D.kind].dur, bonus: +((D.bonus || 0)).toFixed(2), time: +D.t.toFixed(2),
+        kind: D.kind, floor: D.floor | 0 || 1, clearedFloor: (reason === 'clear' && !isDust) ? (D.floor | 0 || 1) : 0, quota: D.kind === 'gold' ? DGN.floor.quota : 0,
+        reason: reason, dur: +(+D.dur).toFixed(2), baseDur: DGN[D.kind].dur, bonus: +((D.bonus || 0)).toFixed(2), time: +D.t.toFixed(2),
         kills: D.kills, stages: D.kind === 'gem' ? D.bosses : 0, bossLv: D.kind === 'boss' ? D.bosses : 0,
         phases: isDust ? D.phase : 0, cleared: isDust ? Math.max(0, D.phase - 1) : 0, dmg: isDust ? Math.round(D.dmg) : 0,
         perf: isDust ? { phase: D.phase, dmg: Math.round(D.dmg) } : (D.kind === 'gold' ? { kills: D.kills } : (D.kind === 'gem' ? { stages: D.bosses } : { lv: D.bosses })),
@@ -2356,7 +2378,7 @@
         const cw = (def.bbox[2] - def.bbox[0] + 1) * scale;
         const fx = L + Wd + CFG.SPAWN_PAD + Math.max(0, cw / 2 - CFG.GAP_HALF);
         const spacing = spacingFor(def, scale);
-        const hp = Math.max(1, Math.round(D.avgHit * C.hpMul));
+        const hp = Math.max(1, Math.round(D.avgHit * C.hpMul * floorGoldHp(D.floor)));   // 🆕 v3.6 — 층당 적 HP ×1.25
         const arr = [];
         for (let i = 0; i < C.batch; i++) {
           const m = dgnMonster(id, fx + i * spacing, hp, false, '황금 ' + def.name, i);
@@ -2374,7 +2396,7 @@
       const fx = L + Wd + CFG.SPAWN_PAD + Math.max(0, cw / 2 - CFG.GAP_HALF);
       const hi = Math.min(k - 1, C.hits.length - 1);
       const hits = C.hits[hi] * Math.pow(1.28, Math.max(0, k - C.hits.length));
-      const hp = Math.max(1, Math.round(D.avgHit * hits));
+      const hp = Math.max(1, Math.round(D.avgHit * hits * floorGemHp(D.floor)));   // 🆕 v3.6 — 층당 적 HP ×1.12
       const nm = (D.kind === 'gem' ? '💎 ' : '') + def.name;
       const m = dgnMonster(id, fx, hp, true, nm, 0);
       if (!m) return null;
@@ -2407,14 +2429,14 @@
         gold = D.perGold; D.earn.gold += gold;
       } else if (D.kind === 'gem') {
         D.bosses += 1; up = true;
-        gold = D.perGold; gem = (D.bosses === 1 ? C.base : C.step);
+        gold = D.perGold; gem = Math.round((D.bosses === 1 ? C.base : C.step) * floorGemMul(D.floor));   // 🆕 v3.6 — 층수 다이아 배율
         D.earn.gold += gold; D.earn.gems += gem; D.stage = D.bosses + 1;
         if (D.bosses >= C.maxStages) { D.clearedAll = true; D.t = D.dur; }
         else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 단계 보스로 넘어가며 남은 시간 +6초 (최대 45초)
       } else {
         D.bosses += 1; up = true;
         // 🛠️ v3.2.7 (#5) — 보스 러시 보상 다이아를 정수로 통일: 보스 k번째 격파 = round(gemBase + gemStep×(k−1)) → 1~10단계 합 112 · 1~20단계 합 384 (기존 공식과 합계 동일 · 소수 잔재 0)
-        gold = D.perGold; gem = Math.round(C.gemBase + C.gemStep * (D.bosses - 1)); exp = D.perExp;
+        gold = D.perGold; gem = Math.round((C.gemBase + C.gemStep * (D.bosses - 1)) * floorGemMul(D.floor)); exp = D.perExp;   // 🆕 v3.6 — 층수 다이아 배율
         D.earn.gold += gold; D.earn.gems += gem; D.earn.exp += exp; D.stage = D.bosses + 1;
         if (D.bosses >= C.maxLv) { D.clearedAll = true; D.t = D.dur; }
         else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 보스로 넘어가며 남은 시간 +8초 (최대 60초)
@@ -5041,6 +5063,7 @@
       // 🏰 일일 던전 4종 (PREVIEW 2026-12-25 · ✨ 별빛 가루 성소 추가)
       enterDungeon: enterDungeon, endDungeon: function (reason) { return finishDungeon(null, reason || 'quit'); },
       dungeonState: dungeonState, dungeonReward: dungeonReward, DUNGEON: DGN, dustBreakdown: dustBreakdown, dustPhaseHits: dustPhaseHits, dustUnit: dustUnit, dustMorph: dustMorphCheck,
+      floorMul: { gold: floorGoldMul, goldHp: floorGoldHp, gem: floorGemMul, gemHp: floorGemHp },
       // 👑✨ 승급(전직) 10티어 (PREVIEW 2026-12-25)
       enterPromotion: enterPromotion, endPromotion: function (reason) { return finishPromotion(null, reason || 'quit'); },
       promoState: promoState, promoBossHp: promoBossHp, promoBossId: promoBossId, promoRecommendedCp: promoRecommendedCp, PROMOTION: PROMO, promoMul: promoMul,

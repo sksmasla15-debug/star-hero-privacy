@@ -456,24 +456,33 @@
   const elHpNum = document.getElementById('hpNum');
   // 상점(Shop) 탭 DOM — 무료 보급 · 광고 보상 · 다이아 패키지 4종(V2IAP) · 안내 모달/토스트
   const elTabShop = document.getElementById('tabShop');
-  // 🏰 v3.5 — 던전 DOM: 하단 탭(#tabDgn) 제거 → 우측 [던전] 버튼(#dgnBtn) + 전용 모달(#dgnModal) 안 #dgnBody (목록·진행 중 본문·상단 바·결과 팝업은 그대로)
+  // 🏰✨ v3.6 — 던전 DOM: 우측 [던전] 버튼(#dgnBtn) → 풀스크린 허브(#dgnModal > #dgHub) · 테마 입장 화면(#dgEntry) · 스토리 팝업(#dgStory)
   const elDgnModal = document.getElementById('dgnModal');
-  const elDgnCard = document.getElementById('dgnCard');
   const elDgnmClose = document.getElementById('dgnmClose');
   const elDgnTitle = document.getElementById('dgnTitle');
-  const elDgnmSub = document.getElementById('dgnmSub');
   const elDgnBtn = document.getElementById('dgnBtn');
   const elDgnBtnBadge = document.getElementById('dgnBtnBadge');
-  const elDgnBody = document.getElementById('dgnBody');
-  const elDgnList = document.getElementById('dgnList');
-  const elDgnCards = document.getElementById('dgnCards');
-  const elDgnKeysSum = document.getElementById('dgnKeysSum');
-  const elDgnFight = document.getElementById('dgnFight');
-  const elDgnFIco = document.getElementById('dgnFIco');
-  const elDgnFTitle = document.getElementById('dgnFTitle');
-  const elDgnFSub = document.getElementById('dgnFSub');
-  const elDgnFKeys = document.getElementById('dgnFKeys');
-  const elDgnFEarn = document.getElementById('dgnFEarn');
+  const elDgHub = document.getElementById('dgHub');
+  const elDgHubStage = document.getElementById('dgHubStage');
+  const elDgEntry = document.getElementById('dgEntry');
+  const elDgEntryBg = document.getElementById('dgEntryBg');
+  const elDgEntryTitle = document.getElementById('dgEntryTitle');
+  const elDgRaidBadge = document.getElementById('dgRaidBadge');
+  const elDgEntryKeys = document.getElementById('dgEntryKeys');
+  const elDgBack = document.getElementById('dgBack');
+  const elDgFloorBox = document.getElementById('dgFloorBox');
+  const elDgRaidBox = document.getElementById('dgRaidBox');
+  const elDgReward = document.getElementById('dgReward');
+  const elDgFloorPrev = document.getElementById('dgFloorPrev');
+  const elDgFloorNum = document.getElementById('dgFloorNum');
+  const elDgFloorNext = document.getElementById('dgFloorNext');
+  const elDgSweep = document.getElementById('dgSweep');
+  const elDgGo = document.getElementById('dgGo');
+  const elDgRaidBest = document.getElementById('dgRaidBest');
+  const elDgStory = document.getElementById('dgStory');
+  const elDgStoryBtn = document.getElementById('dgStoryBtn');
+  const elDgStoryClose = document.getElementById('dgStoryClose');
+  const dgHubQs = Array.prototype.slice.call(document.querySelectorAll('#dgHub .hub-q'));
   const elDgh = document.getElementById('dungeonHud');
   const elDghIco = document.getElementById('dghIco');
   const elDghTitle = document.getElementById('dghTitle');
@@ -4813,7 +4822,7 @@
   if (elShopAd) elShopAd.addEventListener('click', function () { onAdClick(); });
   if (elIapOk) elIapOk.addEventListener('click', function () { Sound.ui(); closeIapModal(); });
   if (elIapModal) elIapModal.addEventListener('click', function (e) { if (e.target === elIapModal) closeIapModal(); });
-  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (typeof dgnModalOpen !== 'undefined' && dgnModalOpen) { Sound.ui(); closeDungeonModal(); return; } if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof awkCloseModal === 'function' && awk.step) awkCloseModal(); if (typeof closeMissions === 'function') closeMissions(); } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (typeof dgnModalOpen !== 'undefined' && dgnModalOpen) { if (typeof dgnEscape === 'function') { Sound.ui(); dgnEscape(); return; } Sound.ui(); closeDungeonModal(); return; } if (sg.open) { Sound.ui(); closeStageModal(); return; } if (swap.on) { Sound.ui(); exitSwapMode('esc'); return; } closeIapModal(); if (gca.open) { if (gca.phase === 'finale' && !gca.done) gcEndFinale(); else if (!gca.done) gcFinish(true); else closeGacha(); } if (so.open) closeOdds(); if (skd.open) closeSkillDetail(); if (eqd.open) closeEquipDetail(); if (skb.open) closeSkillBulkResult(); if (typeof awkCloseModal === 'function' && awk.step) awkCloseModal(); if (typeof closeMissions === 'function') closeMissions(); } });
   // 📖✨ 스킬 상세 팝업 — 바깥 탭(딤 배경) · ✕ · 장착/해제 · 강화(합성)
   if (elSkd) elSkd.addEventListener('click', function (e) { if (e.target === elSkd || (e.target && e.target.classList && e.target.classList.contains('skd-pos'))) closeSkillDetail(); });
   if (elSkdClose) elSkdClose.addEventListener('click', function () { Sound.ui(); closeSkillDetail(); });
@@ -5202,14 +5211,14 @@
       // ✨ 별빛 가루 성소 — 구간 돌파! 다음 HP 게이지가 꽉 차고 실시간 ✨ 가루 칩이 올라간다
       showBanner('PHASE UP! ×' + e.phase + ' · ✨ +' + fmtNum(e.dust), 'boss', 1100);
       Sound.stageUp();
-      dgHudSig = ''; dgFightSig = '';
+      dgHudSig = '';
       refreshDungeonFight(true);
     }
     else if (e.type === 'dustMorph') {
       // ☀️🌙⭐ 별빛 가루 성소 20초 변환 — switch frame 4(백색 섬광) 순간: 배너("☀️ → 🌙 달 속성 변환!") + 변환음 + HUD(속성 아이콘·이름) 즉시 교체
       showBanner(e.banner || ((ELEM.GLYPH[e.to] || '') + ' ' + (ELEM.NAME[e.to] || '') + ' 속성 변환!'), 'boss', 1200);
       Sound.boss();
-      dgHudSig = ''; dgFightSig = ''; hudCache.bossId = undefined;
+      dgHudSig = ''; hudCache.bossId = undefined;
       refreshDungeonFight(true);
     }
     // ✨ 별빛 가루 성소 96F 골렘 — 등장 컷신/걸음/공격/변환 사운드 (전투 상태와 무관 · 사이드이펙트만)
@@ -6877,19 +6886,36 @@
   //      · 열쇠는 '시간 종료' 시에만 1 차감 — [나가기] 포기 시 열쇠·재화 소모 0 + 메인 100% 복원
   //  · 광고 +1회 버튼은 상점의 광고 훅과 같은 스타일로 '연동 예정' 안내만 (지급 없음 · window.V2AD.ready = false)
   //  · 진행 중 던전은 저장하지 않는다 — 새로고침해도 메인 스테이지 저장값은 던전 입장 전 그대로
+  // ══════════════ 🏰 일일 던전 4종 (v3.6 — 차원문 허브 + 4테마 풀스크린 입장 화면 + 무제한 층수 + 성소 레이드) ══════════════
+  //  · 하루 무료 열쇠 2/2 (던전별) · KST 자정 자동 리셋 · v2.dungeon 한 키(JSON)에 안전 저장 (신규 저장 키 0 · 기존 v2.* 67키 불변)
+  //  · 허브(#dgHub): hub_portals.webp 풀스크린 · 4사분면 탭 → 입장 화면(#dgEntry) · 상단 [스토리] 세계관 팝업 · [✕] 닫기
+  //  · 황금 금고 · 별빛 광산(gem) · 보스 러시(boss) — 무제한 층수 ◀ N층 ▶ (1 ~ 최고 클리어층+1) · 1층 보상 = 기존 라이브 기본 보상 그대로
+  //      · 골드: 층당 보상 ×1.40 · 적 HP ×1.25 · 60마리 처치 = 층 클리어
+  //      · 광산·보스: 다이아 ×floor^0.55 (완만) · 적 HP ×1.12^(층-1) · 광산 10단계 / 보스 20체 올클리어 = 층 클리어
+  //  · 별빛 가루 성소(dust) — 60초 레이드 · 최고 피해량 기록(bestDmg.dust) · 기존 성소 메커니즘 100% 유지
+  //  · [소탕]: 열쇠 1개 → 최고 클리어 층(성소는 최고 피해량 기록) 보상 즉시 1회 지급 + 토스트
+  //  · 진행 중 던전은 저장하지 않는다 — 새로고침해도 메인 스테이지 저장값은 던전 입장 전 그대로
   const DGN_UI = {
-    gold: { key: 'gold', name: '황금 금고', ico: '👑', theme: 'temple', themeIdx: 3, dur: 30,
+    gold: { key: 'gold', name: '황금 금고', short: '골드', floorKey: 'gold', bg: 'assets/dungeon/bg_gold.webp', ico: '👑', theme: 'temple', themeIdx: 3, dur: 30,
             sub: '30초 · 황금 웨이브 → 대량 골드' },
-    gem:  { key: 'gem', name: '별빛 광산', ico: '💎', theme: 'snow', themeIdx: 1, dur: 30,
+    gem:  { key: 'gem', name: '별빛 광산', short: '다이아', floorKey: 'mine', bg: 'assets/dungeon/bg_mine.webp', ico: '💎', theme: 'snow', themeIdx: 1, dur: 30,
             sub: '30초 · 광물 보스 격파 → 별빛 다이아' },
-    boss: { key: 'boss', name: '보스 러시', ico: '👹', theme: 'volcano', themeIdx: 2, dur: 45,
+    boss: { key: 'boss', name: '보스 러시', short: '보스', floorKey: 'boss', bg: 'assets/dungeon/bg_boss.webp', ico: '👹', theme: 'volcano', themeIdx: 2, dur: 45,
             sub: '45초 · 연속 보스 격파 → 골드+💎+대량 EXP' },
-    dust: { key: 'dust', name: '별빛 가루 성소', ico: '✨', icoImg: true, theme: 'temple', themeIdx: 3, dur: 60,
+    dust: { key: 'dust', name: '별빛 가루 성소', short: '가루', floorKey: null, bg: 'assets/dungeon/bg_shrine.webp', ico: '✨', icoImg: true, theme: 'temple', themeIdx: 3, dur: 60,
             sub: '60초 · 보스 오래치기 → ✨ 별빛 가루' },
   };
   const DGN_ORDER = ['gold', 'gem', 'boss', 'dust'];
-  // ✨ 별빛 가루 유리병 픽셀 아이콘 (ZIP11 icon_stardust.png 64×64 → data/pack_equip.js DUST data URL · 새 파일 0)
-  //   장비 탭 칩 · [강화] 팝업 비용 · 던전 4번째 카드 · #dungeonHud 실시간 +가루 · 결과 팝업 · 오프라인 보상 줄에 공통 사용
+  const DGN_FLOOR_KEYS = ['gold', 'mine', 'boss'];
+  const DGN_FLOOR_KEY = { gold: 'gold', gem: 'mine', boss: 'boss' };
+  const DGN_STORY = [
+    { cls: 'gold', name: '황금 금고', txt: '용사들의 연금이 잠든 금고. 수호자들은 지금도 이자를 세느라 바쁘다.' },
+    { cls: 'mine', name: '별빛 광산', txt: '별이 떨어진 자리에 솟은 수정 광산. 삽 대신 기도로 캐는 곳.' },
+    { cls: 'boss', name: '보스 러시', txt: '전설의 보스들 동창회. 1번부터 순서대로 나와서 한 번에 맞는다.' },
+    { cls: 'dust', name: '별빛 가루 성소', txt: '60초 동안 쉬지 않고 때리는 단련장. 수호 골렘은 앉아 있어도 체력이 넘친다.' },
+  ];
+  const DGN_SWEEP_PARTS = [];
+  // ✨ 별빛 가루 유리병 픽셀 아이콘 (data/pack_equip.js DUST data URL · 새 파일 0)
   const DUST_ICON = (window.V2PackEquip && window.V2PackEquip.DUST) || '';
   function dustImg(cls) { return '<img class="dust-bottle' + (cls ? ' ' + cls : '') + '" data-dust-ico alt="" aria-hidden="true">'; }
   function setDustIcons(root) {
@@ -6898,7 +6924,7 @@
     const list = host.querySelectorAll ? host.querySelectorAll('img[data-dust-ico]') : [];
     for (let i = 0; i < list.length; i++) if (list[i].getAttribute('src') !== DUST_ICON) list[i].src = DUST_ICON;
   }
-  window.V2AD = { ready: false };   // 광고 훅 예약 — 출시 후 리워드 광고 SDK 연결 지점 (지금은 입장권 지급 없음)
+  window.V2AD = { ready: false };   // 광고 훅 예약 — 지금은 입장권 지급 없음
   let dgDateOverride = null;        // 검증용 날짜 오버라이드 (자정 리셋 실측) — 평소 null
   function kstTodayStr() {
     if (dgDateOverride) return dgDateOverride;
@@ -6907,7 +6933,7 @@
     return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate());
   }
   function loadDungeonSave() {
-    const out = { date: '', keys: {}, best: {} };
+    const out = { date: '', keys: {}, best: {}, bestFloor: { gold: 0, mine: 0, boss: 0 }, selFloor: { gold: 1, mine: 1, boss: 1 }, bestDmg: { dust: 0 } };
     for (const k of DGN_ORDER) { out.keys[k] = 2; out.best[k] = 0; }
     try {
       const raw = lsGet(K.dungeon);
@@ -6921,42 +6947,54 @@
             const bb = o.best ? parseInt(o.best[k], 10) : NaN;
             out.best[k] = isNaN(bb) ? 0 : Math.max(0, bb);
           }
+          // 🆕 v3.6 — 기존 세이브에 bestFloor/selFloor/bestDmg 가 없으면 기본값(bestFloor 0 · selFloor 1 · bestDmg 0) 으로 안전 마이그레이션
+          //   · 기존 date·keys·best(처치/단계/보스 Lv/구간) 는 한 글자도 바꾸지 않는다 (기록·열쇠·자정 리셋 손실 0)
+          for (const fk of DGN_FLOOR_KEYS) {
+            const bf = o.bestFloor ? parseInt(o.bestFloor[fk], 10) : NaN;
+            out.bestFloor[fk] = isNaN(bf) || bf < 0 ? 0 : Math.min(9999, bf);
+            const sf = o.selFloor ? parseInt(o.selFloor[fk], 10) : NaN;
+            out.selFloor[fk] = isNaN(sf) || sf < 1 ? 1 : Math.min(9999, sf);
+          }
+          const bd = o.bestDmg ? parseInt(o.bestDmg.dust, 10) : NaN;
+          out.bestDmg.dust = isNaN(bd) || bd < 0 ? 0 : bd;
         }
       }
     } catch (e) { /* 깨진 저장은 기본 2/2 로 시작 */ }
     return out;
   }
   const dg = loadDungeonSave();
-  dgnBadgeReady = true;   // 🏰 v3.5 — 이제 refreshDgnBtn 이 dg/DGN_ORDER 를 읽어도 된다
+  dgnBadgeReady = true;   // 🏰 이제 refreshDgnBtn 이 dg/DGN_ORDER 를 읽어도 된다
   function saveDungeon() {
-    try { localStorage.setItem(K.dungeon, JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best })); } catch (e) { /* noop */ }
+    try { localStorage.setItem(K.dungeon, JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best, bestFloor: dg.bestFloor, selFloor: dg.selFloor, bestDmg: dg.bestDmg })); } catch (e) { /* noop */ }
   }
   function ensureDungeonDay() {
     const t = kstTodayStr();
     if (dg.date === t) return false;
     dg.date = t;
-    for (const k of DGN_ORDER) dg.keys[k] = 2;   // KST 자정 리셋 — 던전별 무료 열쇠 2/2 (최고 기록은 유지)
+    for (const k of DGN_ORDER) dg.keys[k] = 2;   // KST 자정 리셋 — 던전별 무료 열쇠 2/2 (최고 기록·층수는 유지)
     saveDungeon();
-    if (dgnModalOpen) refreshDungeonView();   // 🏰 v3.5 — 던전 전용 모달이 열려 있을 때만 목록 갱신
+    if (dgnModalOpen) refreshDungeonView();
     return true;
   }
 
-  const dgCardEls = {};
   let dgHudSig = '';
-  let dgFightSig = '';
   let dgResultOpen = false;
   let dgPausePrev = false;
   let dgLastRes = null;
 
   // ════════════════════════════════════════════════════════════════════
-  //  🏰✨ v3.5 — 던전 전용 모달(#dgnModal) · 우측 [던전] 버튼(#dgnBtn) 입장권 배지
-  //   · #dgnModal 이 .on 이면 프레임 루프의 modalOpen 규칙([id$="Modal"].on)으로 전투 · 보스 30초 · 던전 타이머가 그대로 정지
-  //     (기존 설정 · 공지 · 스테이지 · 스킬 상세 모달과 완전히 같은 규칙 · uiPause 별도 조작 없음)
-  //   · 닫기: ✕ · 바깥(딤 배경) 클릭 · Escape · 열기: [던전] 버튼 · __V2.openTab('dungeon') · 초보자 가이드 '보스 도전 또는 던전 입장'
-  //   · 입장권 데이터는 dg.keys 그대로 읽기만 한다 (새 저장 키 0 · 리셋/차감 로직 변경 0)
+  //  🏰✨ v3.6 — 풀스크린 던전 허브(#dgHub) · 테마 입장 화면(#dgEntry) · 스토리 팝업(#dgStory)
+  //   · #dgnModal 이 .on 이면 프레임 루프의 modalOpen 규칙([id$="Modal"].on)으로 전투·보스 30초·던전 타이머가 그대로 정지
+  //   · 허브: 4사분면(.hub-q) 탭 → 입장 화면 · 상단 [스토리] · [✕] 닫기 · Escape: 스토리 → 허브 → 닫기 순서로 되돌아간다
+  //   · 입장 화면: ← 뒤로(허브 복귀) · 열쇠 X/2 · ◀ N층 ▶ · [소탕] · [입장/레이드 도전]
+  //   · 입장권 데이터는 dg.keys 그대로 — 열쇠 차감·자정 리셋 로직은 기존과 동일
   // ════════════════════════════════════════════════════════════════════
   let dgnModalOpen = false;
   let dgnBtnSig = '';
+  let dgnScreen = 'hub';          // 'hub' | 'entry'
+  let dgnEntryKind = null;
+  let dgStoryOn = false;
+  let dgEntrySig = '';
   function dgnFreeKeys() { let n = 0; for (const k of DGN_ORDER) n += (dg.keys[k] | 0); return n; }
   function refreshDgnBtn() {
     if (!elDgnBtn || !dgnBadgeReady) return;
@@ -6979,18 +7017,21 @@
     document.body.classList.add('dgnm-open');
     elDgnModal.classList.add('on');
     elDgnModal.setAttribute('aria-hidden', 'false');
-    dgHudSig = ''; dgFightSig = '';
-    refreshDungeonView();
+    dgHudSig = ''; dgEntrySig = '';
+    if (dgStoryOn) closeStory(true);
+    showHub(true);
     refreshDgnBtn();
     if (!was) {
       if (!(opts && opts.silent)) { try { Sound.ui(); } catch (e) { /* noop */ } }
-      if (elDgnCard) { elDgnCard.classList.remove('pop'); void elDgnCard.offsetWidth; elDgnCard.classList.add('pop'); }
+      if (elDgHub) { elDgHub.classList.remove('in'); void elDgHub.offsetWidth; elDgHub.classList.add('in'); }
     }
     return true;
   }
   function closeDungeonModal(quiet) {
     if (!elDgnModal || !dgnModalOpen) return false;
+    if (dgStoryOn) closeStory(true);
     dgnModalOpen = false;
+    dgnScreen = 'hub'; dgnEntryKind = null;
     elDgnModal.classList.remove('on');
     elDgnModal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('dgnm-open');
@@ -6999,41 +7040,147 @@
     return true;
   }
   function dgnModalOpenNow() { return !!dgnModalOpen && !!elDgnModal && elDgnModal.classList.contains('on'); }
-
-  function buildDungeonCards() {
-    if (!elDgnCards) return;
-    elDgnCards.innerHTML = '';
-    dgCardEls.length = 0;
-    DGN_ORDER.forEach(function (k) {
-      const c = DGN_UI[k];
-      const card = document.createElement('div');
-      card.className = 'dgn-card ' + k;
-      card.dataset.kind = k;
-      card.innerHTML =
-        '<div class="dgn-head">' +
-          '<span class="dgn-ico" aria-hidden="true">' + (c.icoImg ? dustImg() : c.ico) + '</span>' +
-          '<div class="dgn-name-wrap"><b class="dgn-name">' + c.name + '</b><span class="dgn-sub">' + c.sub + '</span></div>' +
-          '<span class="dgn-keys" data-keys>🗝 2/2</span>' +
-        '</div>' +
-        '<div class="dgn-info"><span class="dgn-desc" data-desc></span><span class="dgn-best" data-best></span></div>' +
-        '<div class="dgn-acts">' +
-          '<button class="dgn-act enter" type="button" data-act="enter">⚔️ 입장</button>' +
-          '<button class="dgn-act sweep" type="button" data-act="sweep">⚡ 소탕</button>' +
-          '<button class="dgn-act ad" type="button" data-act="ad" aria-label="광고 보고 열쇠 1회 더 받기 · 광고 연동 예정">📺 광고 +1회 준비중</button>' +
-        '</div>';
-      card.addEventListener('click', function (e) {
-        const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
-        if (!b) return;
-        const act = b.dataset.act;
-        if (act === 'enter') enterDungeonFromUi(k);
-        else if (act === 'sweep') sweepDungeon(k);
-        else if (act === 'ad') adDungeon(k);
-      });
-      elDgnCards.appendChild(card);
-      dgCardEls[k] = { card: card, keys: card.querySelector('[data-keys]'), desc: card.querySelector('[data-desc]'), best: card.querySelector('[data-best]'),
-                       enter: card.querySelector('[data-act="enter"]'), sweep: card.querySelector('[data-act="sweep"]'), ad: card.querySelector('[data-act="ad"]') };
-    });
-    setDustIcons(elDgnCards);   // ✨ 별빛 가루 성소 카드 — 금빛 유리병 픽셀 아이콘
+  function dgnEscape() {
+    if (dgStoryOn) { closeStory(); return 'story'; }
+    if (dgnScreen === 'entry') { showHub(); try { Sound.ui(); } catch (e) { /* noop */ } return 'entry'; }
+    closeDungeonModal(true);
+    return 'modal';
+  }
+  function openStory() {
+    if (!elDgStory) return false;
+    dgStoryOn = true;
+    elDgStory.hidden = false;
+    elDgStory.setAttribute('aria-hidden', 'false');
+    elDgStory.classList.add('on');
+    try { Sound.ui(); } catch (e) { /* noop */ }
+    return true;
+  }
+  function closeStory(quiet) {
+    if (!elDgStory || !dgStoryOn) return false;
+    dgStoryOn = false;
+    elDgStory.classList.remove('on');
+    elDgStory.setAttribute('aria-hidden', 'true');
+    elDgStory.hidden = true;
+    if (!quiet) { try { Sound.ui(); } catch (e) { /* noop */ } }
+    return true;
+  }
+  function showHub(rise) {
+    dgnScreen = 'hub'; dgnEntryKind = null;
+    if (elDgEntry) elDgEntry.hidden = true;
+    if (elDgHub) { elDgHub.hidden = false; if (rise) { elDgHub.classList.remove('in'); void elDgHub.offsetWidth; elDgHub.classList.add('in'); } }
+    refreshHub();
+    return dgnScreen;
+  }
+  function openDungeonEntry(kind) {
+    const ck = DGN_UI[kind]; if (!ck) return false;
+    if (S.dungeon && S.dungeon.on) { try { Sound.deny(); } catch (e) { /* noop */ } showShopToast('던전 진행 중에는 입장 화면을 열 수 없어요'); return false; }
+    ensureDungeonDay();
+    dgnScreen = 'entry'; dgnEntryKind = kind; dgEntrySig = '';
+    if (dgStoryOn) closeStory(true);
+    if (elDgHub) elDgHub.hidden = true;
+    if (elDgEntry) {
+      elDgEntry.hidden = false; elDgEntry.dataset.kind = kind;
+      elDgEntry.classList.remove('in'); void elDgEntry.offsetWidth; elDgEntry.classList.add('in');
+    }
+    refreshEntry(true);
+    try { Sound.ui(); } catch (e) { /* noop */ }
+    return true;
+  }
+  function refreshHub() {
+    for (let i = 0; i < dgHubQs.length; i++) {
+      const b = dgHubQs[i], k = b.dataset.kind, ck = DGN_UI[k];
+      if (!ck) continue;
+      const n = dg.keys[k] | 0;
+      const sub = b.querySelector('.hub-sub');
+      if (sub) sub.textContent = '열쇠 ' + n + '/2 · ' + ck.short;
+      b.classList.toggle('zero', n <= 0);
+      b.setAttribute('aria-label', ck.name + ' 입장 화면 열기 · 오늘 남은 열쇠 ' + n + '개');
+    }
+  }
+  // 층수 밸런스 — combat.DUNGEON.floor 설정을 그대로 읽는다 (1층 = 기존 라이브 기본 보상)
+  function dgnQuota() { const F = combat.DUNGEON.floor || {}; return F.quota || 60; }
+  function dgnFloorMax(kind) { return Math.max(1, (dg.bestFloor[DGN_FLOOR_KEY[kind]] | 0) + 1); }
+  function dgnSelFloor(kind) {
+    const fk = DGN_FLOOR_KEY[kind];
+    const mx = dgnFloorMax(kind);
+    let s = dg.selFloor[fk] | 0;
+    if (!(s >= 1)) s = 1;
+    if (s > mx) s = mx;
+    dg.selFloor[fk] = s;
+    return s;
+  }
+  function dgnFloorReward(kind, floor) {
+    // 층 1회 클리어(= 목표 달성) 보상 — 1층은 기존 라이브 기본 보상과 동일 (황금 60마리 · 광산 3단계 · 보스 5체)
+    const F = combat.DUNGEON.floor || {};
+    floor = Math.max(1, floor | 0 || 1);
+    if (kind === 'gold') return combat.dungeonReward('gold', { kills: dgnQuota(), floor: floor });
+    if (kind === 'gem') return combat.dungeonReward('gem', { stages: F.gemClear || 3, floor: floor });
+    if (kind === 'boss') return combat.dungeonReward('boss', { lv: F.bossClear || 5, floor: floor });
+    return { gold: 0, gems: 0, exp: 0, dust: 0 };
+  }
+  function dgnBig(v) { const n = +v; return isFinite(n) && n > 0 ? Math.floor(n) : 0; }
+  function dgnRewardLine(kind, floor) {
+    const r = dgnFloorReward(kind, floor);
+    return kind === 'gold' ? ('보상 · 골드 +' + fmtNum(r.gold)) : ('보상 · 다이아 +' + fmtNum(r.gems));
+  }
+  function dgnSweepReady(kind) {
+    if ((dg.keys[kind] | 0) <= 0) return false;
+    if (kind === 'dust') return (dgnBig(dg.bestDmg.dust)) > 0;
+    return (dg.bestFloor[DGN_FLOOR_KEY[kind]] | 0) >= 1;
+  }
+  function refreshEntry(force) {
+    if (dgnScreen !== 'entry' || !dgnEntryKind) return;
+    const kind = dgnEntryKind, ck = DGN_UI[kind];
+    const keys = dg.keys[kind] | 0;
+    const isDust = kind === 'dust';
+    const fl = isDust ? 1 : dgnSelFloor(kind);
+    const r = isDust ? null : dgnFloorReward(kind, fl);
+    const sig = [kind, keys, fl, isDust ? (dgnBig(dg.bestDmg.dust)) : (r.gold + '|' + r.gems), isDust ? '' : dgnFloorMax(kind)].join('|');
+    if (!force && sig === dgEntrySig) return;
+    dgEntrySig = sig;
+    if (elDgEntry) { elDgEntry.dataset.kind = kind; elDgEntry.dataset.floor = String(fl); }
+    if (elDgEntryBg) { const want = ck.bg; if (elDgEntryBg.getAttribute('src') !== want) elDgEntryBg.setAttribute('src', want); }
+    if (elDgEntryTitle) elDgEntryTitle.textContent = ck.name;
+    if (elDgRaidBadge) elDgRaidBadge.hidden = !isDust;
+    if (elDgEntryKeys) elDgEntryKeys.textContent = '열쇠 ' + keys + '/2';
+    if (elDgFloorBox) elDgFloorBox.hidden = isDust;
+    if (elDgRaidBox) elDgRaidBox.hidden = !isDust;
+    if (elDgGo) {
+      elDgGo.textContent = isDust ? '레이드 도전' : '입장';
+      elDgGo.classList.toggle('off', keys <= 0);
+      elDgGo.setAttribute('aria-disabled', keys <= 0 ? 'true' : 'false');
+      elDgGo.setAttribute('aria-label', isDust ? ('별빛 가루 성소 레이드 도전 · 열쇠 ' + keys + '개 남음') : (ck.name + ' ' + fl + '층 입장 · 열쇠 ' + keys + '개 남음'));
+    }
+    if (isDust) {
+      const bd = dgnBig(dg.bestDmg.dust);
+      if (elDgRaidBest) { elDgRaidBest.textContent = bd > 0 ? fmtNum(bd) : '기록 없음'; elDgRaidBest.classList.toggle('none', bd <= 0); }
+    } else {
+      const mx = dgnFloorMax(kind);
+      if (elDgFloorNum) elDgFloorNum.textContent = fl + '층';
+      if (elDgFloorPrev) { const off = fl <= 1; elDgFloorPrev.classList.toggle('off', off); elDgFloorPrev.setAttribute('aria-disabled', off ? 'true' : 'false'); elDgFloorPrev.setAttribute('aria-label', off ? '이전 층 · 1층이 최저 층' : ('이전 층 · ' + (fl - 1) + '층')); }
+      if (elDgFloorNext) { const off = fl >= mx; elDgFloorNext.classList.toggle('off', off); elDgFloorNext.setAttribute('aria-disabled', off ? 'true' : 'false'); elDgFloorNext.setAttribute('aria-label', off ? ('다음 층 · ' + mx + '층이 최고 층') : ('다음 층 · ' + (fl + 1) + '층')); }
+      if (elDgReward) elDgReward.textContent = kind === 'gold' ? ('보상 · 골드 +' + fmtNum(r.gold)) : ('보상 · 다이아 +' + fmtNum(r.gems));
+    }
+    if (elDgSweep) {
+      const ok = dgnSweepReady(kind);
+      elDgSweep.classList.toggle('off', !ok);
+      elDgSweep.setAttribute('aria-disabled', ok ? 'false' : 'true');
+      elDgSweep.setAttribute('aria-label', ck.name + ' 소탕 · 열쇠 1개로 ' + (isDust ? '최고 피해량 기록 보상' : '최고 클리어 층 보상') + ' 즉시 획득' + (ok ? '' : ' · 기록 또는 열쇠 없음'));
+    }
+  }
+  function dgnStepFloor(d) {
+    if (dgnScreen !== 'entry' || !dgnEntryKind || dgnEntryKind === 'dust') return 0;
+    const kind = dgnEntryKind, fk = DGN_FLOOR_KEY[kind];
+    const cur = dgnSelFloor(kind), mx = dgnFloorMax(kind);
+    const nx = Math.max(1, Math.min(mx, cur + d));
+    if (nx === cur) { try { Sound.deny(); } catch (e) { /* noop */ } return cur; }
+    dg.selFloor[fk] = nx;
+    dg.date = kstTodayStr();
+    saveDungeon();
+    dgEntrySig = '';
+    refreshEntry(true);
+    try { Sound.ui(); } catch (e) { /* noop */ }
+    return nx;
   }
   function dgnBestLabel(kind, n) {
     if (kind === 'gold') return '최고 ' + fmtNum(n) + '마리';
@@ -7041,111 +7188,25 @@
     if (kind === 'dust') return '최고 구간 ×' + n;
     return '최고 보스 Lv.' + n;
   }
-  function refreshDungeonList() {
-    let sum = 0;
-    DGN_ORDER.forEach(function (k) {
-      const c = dgCardEls[k]; if (!c) return;
-      const ck = DGN_UI[k];
-      const n = dg.keys[k] | 0, best = dg.best[k] | 0;
-      sum += n;
-      const D = combat.DUNGEON;
-      let desc = '', reward = { gold: 0, gems: 0, exp: 0, dust: 0 };
-      if (k === 'gold') {
-        desc = '처치 수만큼 골드! · 처치당 +' + fmtNum(Math.round(combat.goldGain ? combat.goldGain(S.stage, false) * D.gold.goldMul * combat.adScroll.mul('gold') : 0));
-        if (best > 0) reward = combat.dungeonReward('gold', { kills: best });
-      } else if (k === 'gem') {
-        desc = '1단계 30💎 · 단계마다 +10💎 · 최대 10단계';
-        if (best > 0) reward = combat.dungeonReward('gem', { stages: best });
-      } else if (k === 'dust') {
-        desc = '죽지 않는 보스! 구간 돌파 + 누적 딜 비례 ✨ · 포기 소모 0';
-        if (best > 0) reward = combat.dungeonReward('dust', { phase: best });
-      } else {
-        desc = '보스 1체당 골드+💎+EXP · 최고 Lv 갱신';
-        if (best > 0) reward = combat.dungeonReward('boss', { lv: best });
-      }
-      c.desc.textContent = desc;
-      if (best > 0) {
-        let tag = '';
-        if (k === 'gold') tag = '⚡+' + fmtHud(reward.gold) + '골드';
-        else if (k === 'gem') tag = '⚡+' + reward.gems + '💎';
-        else if (k === 'dust') tag = '⚡+' + fmtHud(reward.dust) + '✨';
-        else tag = '⚡+' + reward.gems + '💎';
-        c.best.textContent = dgnBestLabel(k, best) + ' · ' + tag;
-        c.best.classList.remove('none');
-      } else {
-        c.best.textContent = '최고 기록 · 아직 없음';
-        c.best.classList.add('none');
-      }
-      c.best.setAttribute('aria-label', ck.name + ' 최고 기록 ' + (best > 0 ? dgnBestLabel(k, best) : '없음') + ' · 소탕 보상 ' + fmtNum(reward.gold) + ' 골드 ' + reward.gems + ' 다이아 ' + fmtNum(reward.exp) + ' 경험치' + (k === 'dust' ? (' ' + fmtNum(reward.dust || 0) + ' 별빛 가루') : ''));
-      c.keys.textContent = '🗝 ' + n + '/2';
-      c.keys.classList.toggle('zero', n <= 0);
-      c.keys.setAttribute('aria-label', ck.name + ' 남은 열쇠 ' + n + '개 (하루 2개)');
-      c.card.classList.toggle('empty', n <= 0);
-      c.enter.classList.toggle('off', n <= 0);
-      c.enter.setAttribute('aria-disabled', n <= 0 ? 'true' : 'false');
-      c.enter.setAttribute('aria-label', ck.name + ' 입장 · 열쇠 ' + n + '개 남음');
-      c.sweep.classList.toggle('off', n <= 0 || best <= 0);
-      c.sweep.setAttribute('aria-disabled', (n <= 0 || best <= 0) ? 'true' : 'false');
-      c.sweep.setAttribute('aria-label', ck.name + ' 소탕 · 열쇠 1개로 ' + (best > 0 ? dgnBestLabel(k, best) + ' 보상 즉시 획득' : '클리어 기록 없음'));
-      c.ad.setAttribute('aria-disabled', 'true');
-    });
-    if (elDgnKeysSum) elDgnKeysSum.innerHTML = '🗝 오늘의 열쇠 <b>' + sum + '/' + (DGN_ORDER.length * 2) + '</b>';
-  }
   function dgnStageText(D) {
     if (D.kind === 'gold') return '처치 ' + fmtNum(D.kills) + '마리';
     if (D.kind === 'gem') return D.stage + '단계 도전 · 격파 ' + D.bosses;
     if (D.kind === 'dust') return '구간 ×' + D.phase + ' · 누적 딜 ' + fmtNum(Math.round(D.dmg));
     return '보스 Lv.' + D.stage + ' 도전 · 격파 ' + D.bosses;
   }
-  function dgnRowHtml(kind, label, val) {
-    const ico = kind === 'gold' ? '<i class="coin" aria-hidden="true"></i>'
-      : (kind === 'gem' ? '<svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg>'
-        : (kind === 'dust' ? '<span class="dgn-dust-tag" aria-hidden="true">' + dustImg('xs') + '</span>'
-          : '<span class="dgn-exp-tag" aria-hidden="true">EXP</span>'));
-    return '<span class="dgn-f-row ' + kind + '">' + ico + '<span class="dgn-f-label">' + label + '</span><b>' + val + '</b></span>';
-  }
-  function refreshDungeonFight(force) {
-    const D = S.dungeon;
-    if (!D || !D.on) return;
-    const dustOn = D.kind === 'dust';
-    const bd = dustOn ? combat.dustBreakdown(D.phase, D.dmg, D.avgHit) : null;
-    const sig = [D.kind, D.kills, D.bosses, D.stage, D.earn.gold, D.earn.gems, D.earn.exp, dg.keys[D.kind] | 0,
-      dustOn ? (D.phase + '|' + Math.round(D.dmg) + '|' + bd.total) : ''].join('|');
-    if (!force && dgFightSig === sig) return;
-    dgFightSig = sig;
-    const ck = DGN_UI[D.kind];
-    if (elDgnFight) elDgnFight.dataset.kind = D.kind;
-    if (elDgnFIco) { if (ck.icoImg) { elDgnFIco.innerHTML = dustImg(); setDustIcons(elDgnFIco); } else elDgnFIco.textContent = ck.ico; }
-    if (elDgnFTitle) elDgnFTitle.textContent = ck.name + ' 진행 중';
-    if (elDgnFSub) elDgnFSub.textContent = dgnStageText(D);
-    if (elDgnFKeys) elDgnFKeys.textContent = '🗝 ' + (dg.keys[D.kind] | 0) + '/2';
-    let html = '';
-    if (D.kind === 'gold') {
-      html += dgnRowHtml('gold', '예상 골드', '+' + fmtNum(D.earn.gold)) + dgnRowHtml('gold', '처치당', '+' + fmtNum(D.perGold));
-    } else if (D.kind === 'gem') {
-      html += dgnRowHtml('gem', '별빛 다이아', '+' + fmtNum(D.earn.gems)) + dgnRowHtml('gold', '골드', '+' + fmtNum(D.earn.gold));
-    } else if (D.kind === 'dust') {
-      html += dgnRowHtml('dust', '획득 별빛 가루', '+' + fmtNum(bd.total));
-      html += dgnRowHtml('dust', '구간 ×' + (D.phase - 1) + ' 돌파', '+' + fmtNum(bd.phase));
-      html += dgnRowHtml('dust', '누적 딜', fmtNum(Math.round(D.dmg)) + ' (+' + fmtNum(bd.dmgBonus) + ')');
-    } else {
-      html += dgnRowHtml('gold', '골드', '+' + fmtNum(D.earn.gold)) + dgnRowHtml('gem', '다이아', '+' + fmtNum(D.earn.gems)) + dgnRowHtml('exp', 'EXP', '+' + fmtNum(D.earn.exp));
-    }
-    if (elDgnFEarn) { elDgnFEarn.innerHTML = html; if (D.kind === 'dust') setDustIcons(elDgnFEarn); }
-  }
+  function refreshDungeonFight() { /* v3.6 — 전투 중에는 입장 화면이 닫히므로 별도 진행 패널 없음 (#dungeonHud 가 담당) */ }
   function refreshDungeonView() {
     const on = !!(S.dungeon && S.dungeon.on);
-    if (elDgnList) elDgnList.hidden = on;
-    if (elDgnFight) elDgnFight.hidden = !on;
     if (elDgh) elDgh.setAttribute('aria-hidden', on ? 'false' : 'true');
     if (!on && elDghSub) elDghSub.hidden = true;
     if (!on && elDghHp) elDghHp.hidden = true;
     if (!on && elDghElem) { elDghElem.hidden = true; delete elDghElem.dataset.elem; }
-    if (on) { dgFightSig = ''; refreshDungeonFight(true); }
-    else refreshDungeonList();
-    if (typeof placeShop === 'function') placeShop();   // 던전 목록(4카드) ↔ 전투 전환 시 패널 높이 재배치
+    if (dgnModalOpen) {
+      if (dgnScreen === 'entry') refreshEntry(true); else refreshHub();
+    }
+    if (typeof placeShop === 'function') placeShop();
   }
-  // 매 프레임(refreshHud) — 던전 중일 때만 상단 바(제목 · 남은 시간 게이지)와 진행 본문을 갱신 (변경 시에만 DOM)
+  // 매 프레임(refreshHud) — 던전 중일 때만 상단 바(제목 · 남은 시간 게이지)를 갱신 (변경 시에만 DOM)
   function refreshDungeonHud() {
     const D = S.dungeon;
     if (!D || !D.on) return;
@@ -7153,13 +7214,12 @@
     const left = Math.max(0, D.dur - D.t);
     const dustOn = D.kind === 'dust';
     const bd = dustOn ? combat.dustBreakdown(D.phase, D.dmg, D.avgHit) : null;
-    // ☀️🌙⭐ 성소 골렘 현재 속성 (15초마다 태양 → 달 → 별) — HUD 속성 아이콘 즉시 교체
+    // ☀️🌙⭐ 성소 골렘 현재 속성 (20초마다 태양 → 달 → 별) — HUD 속성 아이콘 즉시 교체
     const dustElem = dustOn ? ((S.monsters[0] && S.monsters[0].elem) || (combat.DUNGEON.dust.golems[Math.max(0, Math.min(2, D.morph | 0))] || {}).elem || null) : null;
-    // ✨ 2026-12-29 성소 통합 슬림 HUD — 골렘 이름 · HP%(HP 바) · 누적 딜 · 예상 +가루를 한 카드에서 갱신
     const dustMon = dustOn ? (S.monsters[0] || null) : null;
-    const dustName = dustMon ? dustMon.name : null;
     const dustHpPct = (dustMon && dustMon.maxHp > 0) ? Math.max(0, Math.min(100, Math.round((dustMon.hp / dustMon.maxHp) * 1000) / 10)) : null;
-    const sig = D.kind + '|' + left.toFixed(1) + '|' + D.kills + '|' + D.bosses + '|' + D.stage + (dustOn ? ('|' + D.phase + '|' + bd.total + '|' + Math.round(D.dmg) + '|' + (D.morph | 0) + '|' + dustElem + '|' + (dustName || '') + '|' + (dustHpPct == null ? '' : dustHpPct)) : '');
+    const floorN = D.floor | 0 || 1;
+    const sig = D.kind + '|' + left.toFixed(1) + '|' + D.kills + '|' + D.bosses + '|' + D.stage + '|' + floorN + (dustOn ? ('|' + D.phase + '|' + bd.total + '|' + Math.round(D.dmg) + '|' + (D.morph | 0) + '|' + dustElem + '|' + (dustMon ? dustMon.name : '') + '|' + (dustHpPct == null ? '' : dustHpPct)) : '');
     if (dgHudSig !== sig) {
       dgHudSig = sig;
       if (elDgh) { elDgh.dataset.kind = D.kind; elDgh.classList.toggle('urgent', left <= 5); }
@@ -7169,9 +7229,14 @@
         if (esrc) { if (elDghElem.getAttribute('src') !== esrc) elDghElem.src = esrc; elDghElem.hidden = false; elDghElem.dataset.elem = dustElem; elDghElem.alt = (ELEM.NAME[dustElem] || '') + ' 속성'; }
         else { elDghElem.hidden = true; elDghElem.removeAttribute('src'); delete elDghElem.dataset.elem; elDghElem.alt = ''; }
       }
-      // ✨ 성소 통합 슬림 HUD — 제목 자리에 골렘 이름(☀️ 태양 골렘 ×1) · 둘째 줄에 누적 딜/예상 가루/HP% · 골렘 HP 바
-      if (elDghTitle) elDghTitle.textContent = (dustOn && dustName) ? dustName : ck.name;
-      if (elDghStage) elDghStage.textContent = dustOn ? ('구간 ×' + D.phase) : dgnStageText(D);
+      // 🏰 v3.6 — HUD 제목: 층수 던전은 '황금 금고 3층' · 성소는 '성소 레이드' (골렘 이름은 둘째 줄에)
+      if (elDghTitle) elDghTitle.textContent = dustOn ? '성소 레이드' : (ck.name + ' ' + floorN + '층');
+      if (elDghStage) {
+        if (dustOn) {
+          const gl = (combat.DUNGEON.dust.golems[Math.max(0, Math.min(combat.DUNGEON.dust.golems.length - 1, D.morph | 0))] || {});
+          elDghStage.textContent = (gl.name || '수호 골렘') + ' · 구간 ×' + D.phase;
+        } else elDghStage.textContent = dgnStageText(D);
+      }
       if (elDghHp) elDghHp.hidden = !dustOn;
       if (elDghHpFill) elDghHpFill.style.width = (dustOn && dustHpPct != null) ? dustHpPct + '%' : '100%';
       if (elDghHp && dustOn) elDghHp.setAttribute('aria-label', '골렘 체력 ' + Math.round(dustHpPct || 0) + '%');
@@ -7186,10 +7251,9 @@
       if (elDghTime) elDghTime.textContent = left.toFixed(1) + '초';
       if (elDghFill) elDghFill.style.width = Math.max(0, Math.min(100, (left / D.dur) * 100)).toFixed(1) + '%';
     }
-    refreshDungeonFight();
   }
 
-  // 입장 — 열쇠 1개 소모(입장 시점) · 메인 스테이지 진행도/몬스터는 combat 스냅샷으로 100% 복원
+  // 입장 — 열쇠 1개 소모(입장 시점 · 성소는 시간 종료 시) · 메인 스테이지 진행도/몬스터는 combat 스냅샷으로 100% 복원
   function enterDungeonFromUi(kind, opts) {
     const ck = DGN_UI[kind];
     if (!ck) return { ok: false, reason: 'kind' };
@@ -7201,8 +7265,9 @@
     if (dgResultOpen) return { ok: false, reason: 'result' };
     if ((dg.keys[kind] | 0) <= 0) {
       Sound.deny();
-      if (dgCardEls[kind]) denyEl(dgCardEls[kind].enter);
+      if (elDgGo) denyEl(elDgGo);
       showShopToast('오늘 열쇠를 다 썼어요 · 매일 자정(KST)에 2개로 리셋!');
+      dgEntrySig = ''; refreshEntry(true);
       return { ok: false, reason: 'key', keys: 0 };
     }
     // 메인 스테이지 클리어 리본 연출 중이면 먼저 정산(다음 스테이지로) 후 입장 — 메인 진행 손실 0
@@ -7211,12 +7276,25 @@
       const evs = combat.update(0);
       for (let i = 0; i < evs.length; i++) handleCombatEvent(evs[i]);
     }
-    const consumeAtEnter = kind !== 'dust';   // ✨ 별빛 가루 성소는 '시간 종료' 시에만 차감 — 입장 시에는 그대로
+    const isDust = kind === 'dust';
+    const eopts = {};
+    if (opts) for (const k in opts) eopts[k] = opts[k];
+    let fl = 1;
+    if (!isDust) {
+      const fk = DGN_FLOOR_KEY[kind];
+      const mx = dgnFloorMax(kind);
+      fl = (opts && opts.floor != null) ? (opts.floor | 0) : dgnSelFloor(kind);
+      if (!(fl >= 1)) fl = 1;
+      if (fl > mx) fl = mx;
+      dg.selFloor[fk] = fl;
+      eopts.floor = fl;
+    }
+    const consumeAtEnter = !isDust;   // ✨ 별빛 가루 성소는 '시간 종료' 시에만 차감 — 입장 시에는 그대로
     if (consumeAtEnter) { dg.keys[kind] -= 1; dg.date = kstTodayStr(); saveDungeon(); }
-    const r = combat.enterDungeon(kind, opts);
+    const r = combat.enterDungeon(kind, eopts);
     if (!r.ok) { if (consumeAtEnter) { dg.keys[kind] += 1; saveDungeon(); } return r; }
     // ✨ 별빛 가루 성소 — 등장 연출 WARNING! 경고 띠 (보스 글리프·이름 병기) · 연출 종료(golemArrive) 때 숨김
-    if (kind === 'dust') {
+    if (isDust) {
       const dc = (combat.DUNGEON && combat.DUNGEON.dust && combat.DUNGEON.dust.cine) || {};
       const G0 = (combat.DUNGEON && combat.DUNGEON.dust && combat.DUNGEON.dust.golems) || [];
       const gl0 = (opts && opts.morph != null) ? G0[Math.max(0, Math.min(G0.length - 1, opts.morph | 0))] : null;
@@ -7233,11 +7311,11 @@
     if (elThemeBanner) { elThemeBanner.classList.remove('show'); elThemeBanner.setAttribute('aria-hidden', 'true'); }
     renderer.clearFx();
     hudCache.bossOn = undefined; hudCache.bossId = undefined; hudCache.bossPct = undefined;
-    dgHudSig = ''; dgFightSig = '';
+    dgHudSig = '';
     refreshDungeonView();
-    if (dgnModalOpen) closeDungeonModal(true);   // 🏰 v3.5 — 입장 성공 = 전용 모달을 닫고 전투 화면으로 (열린 채면 일시정지라 진행 0)
+    if (dgnModalOpen) closeDungeonModal(true);   // 입장 성공 = 입장 화면(모달)을 닫고 전투 화면으로 (열린 채면 일시정지라 진행 0)
     refreshHud();
-    return { ok: true, keys: dg.keys[kind], dungeon: combat.dungeonState() };
+    return { ok: true, keys: dg.keys[kind], floor: fl, dungeon: combat.dungeonState() };
   }
   // [나가기] — 즉시 종료. 그때까지 쌓인 보상은 1회만 정산하고 메인 전장으로 복귀
   function quitDungeon() {
@@ -7248,21 +7326,33 @@
     finishDungeonUi(res);
     return res;
   }
-  // 던전 종료(시간 종료 · 전 단계 클리어 · 중도 종료 · 💀 HP 0 쓰러짐) — combat 이 이미 메인 상태 복원 + 보상 1회 지급 완료
+  // 던전 종료(시간 종료 · 클리어 · 중도 종료 · 💀 HP 0 쓰러짐) — combat 이 이미 메인 상태 복원 + 보상 1회 지급 완료
   function finishDungeonUi(res) {
     hideGolemWarn();
-    if (elDeathVeil) elDeathVeil.classList.remove('on');   // ⚔️🛡️ 던전에서 쓰러진 뒤 결과 창 — 사망 비네트 해제
+    if (elDeathVeil) elDeathVeil.classList.remove('on');   // 던전에서 쓰러진 뒤 결과 창 — 사망 비네트 해제
     const isDust = res.kind === 'dust';
     const quit = res.reason === 'quit';
-    const perfN = res.kind === 'gold' ? res.kills : (res.kind === 'gem' ? res.stages : (res.kind === 'dust' ? res.phases : res.bossLv));
+    const perfN = res.kind === 'gold' ? res.kills : (res.kind === 'gem' ? res.stages : (isDust ? res.phases : res.bossLv));
     let newBest = false;
     if (isDust) {
       if (!quit) {
         // ✨ 시간 종료일 때만 열쇠 1 차감 + 정산 · 포기(quit)는 열쇠·재화 소모 0 · 기록도 그대로
         dg.keys.dust = Math.max(0, (dg.keys.dust | 0) - 1);
         if (perfN > (dg.best.dust | 0)) { dg.best.dust = perfN; newBest = true; }
+        if (dgnBig(res.dmg) > dgnBig(dg.bestDmg.dust)) dg.bestDmg.dust = dgnBig(res.dmg);   // 🆕 최고 피해량 기록 (큰 수 비트연산 금지)
       }
     } else if (perfN > (dg.best[res.kind] | 0)) { dg.best[res.kind] = perfN; newBest = true; }
+    // 🆕 v3.6 — 층 클리어 갱신 + 다음 층 해금 (포기·실패·쓰러짐은 해금 없음)
+    let newFloor = false, bestFloor = 0, unlockFloor = 0;
+    if (!isDust) {
+      const fk = DGN_FLOOR_KEY[res.kind];
+      bestFloor = dg.bestFloor[fk] | 0;
+      const fl = res.floor | 0 || 1;
+      if (!quit && res.reason === 'clear' && fl > bestFloor) { bestFloor = fl; dg.bestFloor[fk] = bestFloor; newFloor = true; }
+      if (dg.selFloor[fk] > bestFloor + 1) dg.selFloor[fk] = bestFloor + 1;
+      if (newFloor) dg.selFloor[fk] = Math.min(9999, bestFloor + 1);   // 해금된 다음 층을 다음 입장 화면에 미리 선택
+      unlockFloor = bestFloor + 1;
+    }
     dg.date = kstTodayStr();
     saveDungeon();
     // 메인 전장 복귀 — 테마·배경·보스 HUD 갱신
@@ -7274,36 +7364,40 @@
     Sound.setTheme(th.key);
     renderer.clearFx();
     hudCache.bossOn = undefined; hudCache.bossId = undefined; hudCache.bossPct = undefined;
-    dgHudSig = ''; dgFightSig = '';
+    dgHudSig = '';
     refreshDungeonView();
     saveProgress();
     refreshHud();
-    showDungeonResult(res, newBest);
-    return { newBest: newBest, best: dg.best[res.kind] | 0 };
+    showDungeonResult(res, newBest, { newFloor: newFloor, bestFloor: bestFloor, unlockFloor: unlockFloor });
+    return { newBest: newBest, best: dg.best[res.kind] | 0, newFloor: newFloor, bestFloor: bestFloor, unlockFloor: unlockFloor };
   }
   function onDungeonEnd(res) {
     if (!res) return;
-    // 시간 종료 = 실패음(deny) · 전 단계 클리어 = 상승 팡파레(levelUp) → 결과 팝업의 claim 음은 showDungeonResult 가 낸다
+    // 시간 종료 = 실패음(deny) · 클리어 = 상승 팡파레(levelUp) → 결과 팝업의 claim 음은 showDungeonResult 가 낸다
     if (res.reason === 'clear') Sound.levelUp(); else Sound.deny();
     finishDungeonUi(res);
   }
-  function showDungeonResult(res, newBest) {
+  function showDungeonResult(res, newBest, floorInfo) {
     if (!elDgRes) return;
     const ck = DGN_UI[res.kind];
     const isDust = res.kind === 'dust';
     const quit = res.reason === 'quit';
+    const fi = floorInfo || {};
     dgLastRes = res;
     elDgResCard.className = 'dgr-card ' + res.kind;
-    const death = res.reason === 'death';   // ⚔️🛡️ 2026-12-28 생존 난이도 — HP 0 쓰러져 던전 실패
+    const death = res.reason === 'death';   // HP 0 쓰러져 던전 실패
     elDgResBadge.textContent = res.reason === 'clear' ? 'ALL CLEAR!' : (res.reason === 'quit' ? 'RETIRED' : (death ? '💀 쓰러짐' : 'TIME UP'));
     if (isDust) { elDgResIco.innerHTML = dustImg(); setDustIcons(elDgResIco); } else elDgResIco.textContent = ck.ico;
-    elDgResTitle.textContent = ck.name;
+    elDgResTitle.textContent = ck.name + (isDust ? '' : (' ' + (res.floor | 0 || 1) + '층'));
     const perfTxt = res.kind === 'gold' ? ('처치 ' + fmtNum(res.kills) + '마리')
       : (res.kind === 'gem' ? (res.stages + '단계 격파') : (isDust ? ('최종 구간 ×' + res.phases + ' · 누적 딜 ' + fmtNum(res.dmg)) : ('보스 ' + res.bossLv + '체 격파')));
-    const reasonTxt = res.reason === 'clear' ? '전 단계 클리어!' : (res.reason === 'quit' ? '중도 종료' : (death ? 'HP 0 · 쓰러짐(실패)' : '제한시간 종료'));
+    const reasonTxt = res.reason === 'clear' ? (isDust ? '전 단계 클리어!' : ((res.floor | 0 || 1) + '층 클리어!')) : (res.reason === 'quit' ? '중도 종료' : (death ? 'HP 0 · 쓰러짐(실패)' : '제한시간 종료'));
     elDgResSub.textContent = isDust ? (quit ? '중도 종료 · 열쇠·별빛 가루 소모 0' : perfTxt) : (reasonTxt + ' · ' + perfTxt);
     const best = dg.best[res.kind] | 0;
-    if (best > 0) {
+    if (!isDust && (fi.bestFloor | 0) > 0) {
+      elDgResRecord.hidden = false;
+      elDgResRecord.textContent = fi.newFloor ? ('🏆 신기록! ' + fi.bestFloor + '층 클리어 · ' + fi.unlockFloor + '층 해금!') : ('최고 기록 · ' + fi.bestFloor + '층 클리어');
+    } else if (best > 0) {
       elDgResRecord.hidden = false;
       elDgResRecord.textContent = (newBest ? '🏆 신기록! ' : '최고 기록 · ') + dgnBestLabel(res.kind, best);
     } else {
@@ -7338,32 +7432,34 @@
     if (!quiet) Sound.ui();
     return true;
   }
-  // [소탕] — 열쇠 1개 → 최고 기록 보상 즉시 지급 (진행 없이 바로)
+  // [소탕] — 열쇠 1개 → 최고 클리어 층(성소는 최고 피해량 기록) 보상 즉시 1회 지급
   function sweepDungeon(kind) {
     const ck = DGN_UI[kind];
     if (!ck) return { ok: false, reason: 'kind' };
     ensureDungeonDay();
     if (S.dungeon && S.dungeon.on) { Sound.deny(); showShopToast('던전 진행 중에는 소탕할 수 없어요'); return { ok: false, reason: 'active' }; }
     if ((dg.keys[kind] | 0) <= 0) {
-      Sound.deny(); if (dgCardEls[kind]) denyEl(dgCardEls[kind].sweep);
+      Sound.deny(); if (elDgSweep) denyEl(elDgSweep);
       showShopToast('오늘 열쇠를 다 썼어요 · 매일 자정(KST)에 2개로 리셋!');
       return { ok: false, reason: 'key' };
     }
-    const best = dg.best[kind] | 0;
-    if (best <= 0) {
-      Sound.deny(); if (dgCardEls[kind]) denyEl(dgCardEls[kind].sweep);
-      showShopToast('아직 클리어 기록이 없어요 · 먼저 한 번 도전해 보세요!');
+    const isDust = kind === 'dust';
+    const bestFloor = isDust ? 0 : (dg.bestFloor[DGN_FLOOR_KEY[kind]] | 0);
+    if (isDust ? ((dgnBig(dg.bestDmg.dust)) <= 0) : (bestFloor <= 0)) {
+      Sound.deny(); if (elDgSweep) denyEl(elDgSweep);
+      showShopToast(isDust ? '아직 레이드 기록이 없어요 · 먼저 레이드에 도전해 보세요!' : '아직 클리어 기록이 없어요 · 먼저 1층에 도전해 보세요!');
       return { ok: false, reason: 'nobest' };
     }
-    const perf = kind === 'gold' ? { kills: best } : (kind === 'gem' ? { stages: best } : (kind === 'dust' ? { phase: best } : { lv: best }));
-    const r = combat.dungeonReward(kind, perf);
+    const r = isDust ? combat.dungeonReward('dust', { phase: dg.best.dust | 0 }) : dgnFloorReward(kind, bestFloor);
     dg.keys[kind] -= 1;
     dg.date = kstTodayStr();
     saveDungeon();
     S.gold += r.gold; S.gems += r.gems; S.exp += r.exp; S.dust += r.dust || 0;
-    saveProgress(); refreshHud(); refreshDungeonList();
+    saveProgress(); refreshHud();
+    dgEntrySig = '';
+    refreshDungeonView();
     Sound.claim();
-    if (dgCardEls[kind]) popEl(dgCardEls[kind].sweep);
+    if (elDgSweep) popEl(elDgSweep);
     const parts = [];
     if (r.gold > 0) parts.push('+' + fmtNum(r.gold) + ' 골드');
     if (r.gems > 0) parts.push('+' + fmtNum(r.gems) + ' 💎');
@@ -7371,28 +7467,44 @@
     if (r.dust > 0) parts.push('+' + fmtNum(r.dust) + ' ✨ 별빛 가루');
     showShopToast('⚡ 소탕 완료! ' + parts.join(' · ') + ' (열쇠 -1)');
     if (r.gems > 0) showGemGain(r.gems, false);
-    return { ok: true, reward: r, keys: dg.keys[kind], best: best };
+    return { ok: true, reward: r, keys: dg.keys[kind], best: isDust ? (dg.best.dust | 0) : bestFloor, floor: bestFloor };
   }
   function adDungeon(kind) {
     Sound.ui();
-    if (dgCardEls[kind]) denyEl(dgCardEls[kind].ad);
     showShopToast('광고 연동 예정 · 실제 광고가 아직 연결되지 않았어요 (열쇠는 지급되지 않습니다)');
     return { ok: false, reason: 'ad_not_ready', keys: dg.keys[kind] | 0, ready: !!window.V2AD.ready };
   }
-  // 🏰✨ v3.5 — 우측 [던전] 버튼 → 전용 모달 · ✕ · 바깥(딤 배경) 클릭 닫기
+  // ── 이벤트 연결: 허브 4사분면 · [스토리] · [✕] · ← 뒤로 · ◀▶ 층 · [소탕] · [입장/레이드 도전] ──
+  for (let i = 0; i < dgHubQs.length; i++) {
+    (function (b) { b.addEventListener('click', function () { openDungeonEntry(b.dataset.kind); }); })(dgHubQs[i]);
+  }
   if (elDgnBtn) elDgnBtn.addEventListener('click', function (e) { e.stopPropagation(); try { Sound.unlock(); } catch (e2) { /* noop */ } openDungeonModal(); });
   if (elDgnmClose) elDgnmClose.addEventListener('click', function () { closeDungeonModal(); });
-  if (elDgnModal) elDgnModal.addEventListener('click', function (e) { if (e.target === elDgnModal || (e.target && e.target.classList && e.target.classList.contains('dgnm-pos'))) closeDungeonModal(); });
+  if (elDgBack) elDgBack.addEventListener('click', function () { try { Sound.ui(); } catch (e) { /* noop */ } showHub(); });
+  if (elDgStoryBtn) elDgStoryBtn.addEventListener('click', function () { openStory(); });
+  if (elDgStoryClose) elDgStoryClose.addEventListener('click', function () { closeStory(); });
+  if (elDgStory) elDgStory.addEventListener('click', function (e) { if (e.target === elDgStory) closeStory(); });
+  if (elDgFloorPrev) elDgFloorPrev.addEventListener('click', function () { dgnStepFloor(-1); });
+  if (elDgFloorNext) elDgFloorNext.addEventListener('click', function () { dgnStepFloor(1); });
+  if (elDgSweep) elDgSweep.addEventListener('click', function () { if (dgnEntryKind) sweepDungeon(dgnEntryKind); });
+  if (elDgGo) elDgGo.addEventListener('click', function () { if (dgnEntryKind) enterDungeonFromUi(dgnEntryKind); });
+  // 스토리 팝업 문구 (짧고 위트 있는 4던전 세계관)
+  (function buildStory() {
+    const list = document.getElementById('dgStoryList');
+    if (!list) return;
+    list.innerHTML = DGN_STORY.map(function (s) { return '<li class="' + s.cls + '"><b>' + s.name + '</b><span>' + s.txt + '</span></li>'; }).join('');
+  })();
   if (elDghQuit) elDghQuit.addEventListener('click', function () { if (S.promo && S.promo.on) quitPromotion(); else quitDungeon(); });
   if (elDgResOk) elDgResOk.addEventListener('click', function () {
     Sound.claim(); popEl(elDgResOk);
     closeDungeonResult(true);
     if (dgLastRes && dgLastRes.reward.gems > 0) showGemGain(dgLastRes.reward.gems, false);
     refreshHud();
-  });  if (elDgRes) elDgRes.addEventListener('click', function (e) { if (e.target === elDgRes) closeDungeonResult(); });
-  buildDungeonCards();
+  });
+  if (elDgRes) elDgRes.addEventListener('click', function (e) { if (e.target === elDgRes) closeDungeonResult(); });
   ensureDungeonDay();
-  refreshDungeonList();
+  refreshHub();
+  setDustIcons();   // ✨ 별빛 가루 유리병 픽셀 아이콘(ZIP11) — 정적 DOM 에 data URL 주입
   setDustIcons();   // ✨ 별빛 가루 유리병 픽셀 아이콘(ZIP11) — 정적 DOM(장비 칩 · 팝업 비용 줄/버튼 · 오프라인 보상 줄)에 data URL 주입
 
 
@@ -8632,7 +8744,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.5.1';   // v3.5.1 패치 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.6';   // v3.6 패치 릴리즈에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -8788,19 +8900,20 @@
   //   · 새 패치로 재사용: PATCH_NOTE.id · title · sub · items 만 바꾸면 seenPatchId 불일치 → 다시 1회 노출
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
-    id: 'v351-patch',
-    version: 'v3.5.1',
-    title: '🧹 v3.5.1 성장 탭 초깔끔 · 스킬 아이콘 확대',
-    sub: '성장 탭 다음 성장 카드 제거 + 승급 카드 1줄 · 스킬 탭 큰 정사각 아이콘 + 게이지 바 + [1][2][3] 숫자 프리셋',
+    id: 'v36-patch',
+    version: 'v3.6',
+    title: '🏰 v3.6 던전 허브 · 4테마 · 무제한 층수',
+    sub: '차원문 던전 허브 + 던전별 4테마 입장 화면 · ◀ N층 ▶ 무제한 층수 · 별빛 가루 성소 레이드 · 던전 전투 전용 배경',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
-      { icon: '🧹', title: '성장 탭이 한눈에 시원하게', desc: "성장 탭 맨 위의 '🚀 다음 성장' 추천 카드를 없앴어요 · 이제 탭을 열자마자 최대 HP · STAT POINT 와 근력 · 치명 · 행운 스탯 행이 바로 보여요 · 일괄 장착 · 일괄 합성은 장비 탭, 보상 수령은 미션 · 업적에서 그대로 할 수 있어요" },
-      { icon: '👑', title: '승급 카드 1줄 초깔끔', desc: '유성 ×10 → 월광 ×18 · +400💎 · [승급 도전] 만 남긴 한 줄로 줄였어요 · 카드 안에 3줄로 길게 있던 전후 비교 박스는 없앴어요 · 승급 도전 · 경고 · 전직 탭의 10티어 목록은 똑같이 동작해요' },
-      { icon: '🖼️', title: '스킬 아이콘을 큼직하게', desc: '스킬 탭의 스킬 카드를 슬레이어 키우기처럼 큰 정사각 아이콘 중심으로 정리했어요 · 등급 컬러 테두리 · 장착 배지 · 아이콘 아래 얇은 진행 게이지 바(Lv · 강화 · 합성) · 스킬 이름 한 줄만 담았어요 · 장착 슬롯 6칸도 정사각으로 커졌어요' },
-      { icon: '🔢', title: '프리셋 [1] [2] [3] 숫자 버튼', desc: '길게 적혀 있던 프리셋 이름을 없애고 작은 숫자 버튼 3개로 줄였어요 · 선택한 번호는 주황색으로 채워지고, 프리셋 교체 로직과 버프 리필 방지는 그대로예요' },
-      { icon: '🏷️', title: '표시 버전 v3.5.1 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.5.1 로 맞췄어요' },
+      { icon: '🏰', title: '차원문 던전 허브', desc: "[던전] 버튼을 누르면 황금 금고 · 별빛 광산 · 보스 러시 · 별빛 가루 성소 로 향하는 차원문 4개가 있는 '별빛 던전' 허브가 열려요 · 포탈과 앞마당을 누르면 바로 입장 화면으로 넘어가고, 상단 [스토리]에서 4던전 세계관을 짧게 읽을 수 있어요" },
+      { icon: '🗺️', title: '던전별 4테마 입장 화면', desc: '던전마다 전용 배경과 테마 컬러로 꾸민 풀스크린 입장 화면이 열려요 · 위쪽엔 큰 던전 이름만, 아래엔 보상 한 줄 · 층수 선택기 · [소탕] · [입장] 버튼만 깔끔하게 담았어요' },
+      { icon: '🔢', title: '무제한 층수 ◀ N층 ▶', desc: '황금 금고 · 별빛 광산 · 보스 러시는 최고 클리어 층 + 1층까지 계속 올라갈 수 있어요 · 층이 오를수록 보상과 적 체력이 함께 오르고, 클리어하면 다음 층이 열려요 · 1층 보상은 기존과 같아 손해가 없어요' },
+      { icon: '✨', title: '별빛 가루 성소 레이드', desc: '성소는 층수 없이 60초 레이드예요 · 최고 피해량 기록을 남기고, [소탕]으로 최고 기록만큼 별빛 가루를 바로 받을 수 있어요' },
+      { icon: '🖼️', title: '던전 전투도 전용 배경으로', desc: '황금 금고 · 별빛 광산 · 보스 러시 · 별빛 가루 성소 안에서 싸우는 동안에도 각 던전의 테마 배경이 그대로 깔려요 · 던전을 나가면 원래 스테이지 배경으로 바로 돌아와요' },
+      { icon: '🏷️', title: '표시 버전 v3.6 통일', desc: '타이틀 · 설정 · 게임 정보 · 진단 정보 · 패치노트 · 공지 표기를 v3.6 으로 맞췄어요' },
     ],
   };
 
@@ -9993,7 +10106,7 @@
     else if (k === 'summon') { tab = 'shop'; hi = ['#sumCards .sum-card:not([hidden]) .sum-free']; }
     else if (k === 'equip') { tab = guideEquipTab(); hi = [tab === 'skill' ? '#skAuto' : '#eqAuto']; }
     else if (k === 'up') { tab = 'upgrade'; hi = ['.up-list .up-row[data-key="hp"]', '.up-list .up-row[data-key="crit"]']; }
-    else if (k === 'boss') { tab = 'dungeon'; hi = ['#dgnCards .dgn-act.enter']; }
+    else if (k === 'boss') { tab = 'dungeon'; hi = ['#dgHub .hub-q[data-kind="gold"]']; }
     if (tab === 'dungeon') { openDungeonModal({ silent: true }); }   // 🏰 v3.5 — 던전은 하단 탭이 아닌 전용 모달로 안내
     else if (document.body.dataset.tab !== tab) setTab(tab);
     if (k === 'summon' && shopSub !== 'summon') setShopSub('summon');
@@ -12209,7 +12322,7 @@
           docOverflowX: document.documentElement.scrollWidth - window.innerWidth };
       },
     },
-    // ── 🏰 일일 던전 4종 검증/캡처 훅 (PREVIEW 2026-12-25) ──
+    // ── 🏰 일일 던전 4종 검증/캡처 훅 (v3.6 — 허브 · 테마 입장 화면 · 무제한 층수 · 성소 레이드) ──
     dungeons: {
       config: function () { return JSON.parse(JSON.stringify(combat.DUNGEON)); },
       today: function () { return kstTodayStr(); },
@@ -12217,35 +12330,19 @@
         const D = S.dungeon;
         return {
           tab: document.body.dataset.tab, inDungeon: !!(D && D.on), kind: D ? D.kind : null, running: D ? combat.dungeonState() : null,
-          date: dg.date, today: kstTodayStr(), keys: Object.assign({}, dg.keys), best: Object.assign({}, dg.best), stored: lsGet(K.dungeon),
+          date: dg.date, today: kstTodayStr(), keys: Object.assign({}, dg.keys), best: Object.assign({}, dg.best),
+          bestFloor: Object.assign({}, dg.bestFloor), selFloor: Object.assign({}, dg.selFloor), bestDmg: Object.assign({}, dg.bestDmg), stored: lsGet(K.dungeon),
           resultOpen: dgResultOpen, uiPause: uiPause, bodyClass: document.body.className, bodyDungeon: document.body.dataset.dungeon || null,
-          modalOpen: dgnModalOpenNow(), modal: this.modalState(), btn: this.btnState(),   // 🏰 v3.5 — 전용 모달 · 우측 [던전] 버튼
+          modalOpen: dgnModalOpenNow(), screen: dgnScreen, entryKind: dgnEntryKind, storyOpen: dgStoryOn, modal: this.modalState(), btn: this.btnState(),
           themeOverride: S.themeOverride == null ? null : S.themeOverride, bodyTheme: document.body.dataset.theme || null,
           hudVisible: !!(elDgh && getComputedStyle(elDgh).display !== 'none'), hudText: elDgh ? elDgh.innerText.replace(/\s+/g, ' ').trim() : '',
+          hudTitle: elDghTitle ? elDghTitle.textContent : '', hudStage: elDghStage ? elDghStage.textContent : '',
           hudAria: elDgh ? elDgh.getAttribute('aria-hidden') : null, hudRect: rcOf(elDgh), fill: elDghFill ? elDghFill.style.width : '',
-          fightShown: !!(elDgnFight && !elDgnFight.hidden), listShown: !!(elDgnList && !elDgnList.hidden),
-          fightText: elDgnFight ? elDgnFight.innerText.replace(/\s+/g, ' ').trim() : '',
           hudSubHidden: elDghSub ? elDghSub.hidden : null, hudSub: elDghSub ? elDghSub.textContent : '',
-          dustIcons: (function () { const q = function (sel) { const el = document.querySelector(sel); const im = el ? el.querySelector('img.dust-bottle') : null; return im ? { loaded: !!(im.getAttribute('src') && im.complete && im.naturalWidth > 0), nat: [im.naturalWidth, im.naturalHeight], w: Math.round(im.getBoundingClientRect().width), h: Math.round(im.getBoundingClientRect().height) } : null; };
-            const fr = document.querySelectorAll('#dgnFEarn img.dust-bottle');
-            return { card: q('#dgnCards .dgn-card.dust .dgn-ico'), fight: q('#dgnFIco'), hud: q('#dghIco'), hudSub: q('#dghSub'), result: q('#dgResIco'), resultRow: q('#dgResRewards .dgr-ri'), fightRows: fr.length, fightRowsLoaded: Array.prototype.every.call(fr, function (im) { return !!(im.getAttribute('src') && im.complete && im.naturalWidth > 0); }) }; })(),
-          dust: bigN(S.dust), dustStored: lsGet(K.dust),
+          dustIcons: (function () { const im = document.querySelector('#dgRaidBox img.dust-bottle, #dghIco img.dust-bottle, #dgResIco img.dust-bottle'); return im ? { loaded: !!(im.getAttribute('src') && im.complete && im.naturalWidth > 0) } : null; })(),
+          dust: bigN(S.dust), dustStored: lsGet(K.dust), gems: +S.gems, gold: String(S.gold),
           adReady: !!window.V2AD.ready, toast: elShopToast ? elShopToast.textContent : '', toastOn: elShopToast ? elShopToast.classList.contains('on') : false,
-          banner: elBanner ? elBanner.textContent : '', bannerOn: elBanner ? elBanner.classList.contains('show') : false,
-          bossHudElem: (function () { const e = elBossElem; if (!e) return null; return { hidden: !!e.hidden, elem: e.dataset.elem || null, loaded: !!(e.getAttribute('src') && e.complete && e.naturalWidth > 0), nat: [e.naturalWidth, e.naturalHeight], w: Math.round(e.getBoundingClientRect().width), alt: e.alt }; })(),
-          golem: (renderer.golemInfo ? renderer.golemInfo() : null),
-          warn: elGolemWarn ? { on: elGolemWarn.classList.contains('show'), text: elGolemWarn.innerText.replace(/\s+/g, ' ').trim(), aria: elGolemWarn.getAttribute('aria-hidden'), rect: rcOf(elGolemWarn), anim: getComputedStyle(elGolemWarn).animationName } : null,
           timeText: elDghTime ? elDghTime.textContent : '',
-          hudElem: (function () { const e = elDghElem; if (!e) return null; return { hidden: !!e.hidden, elem: e.dataset.elem || null, loaded: !!(e.getAttribute('src') && e.complete && e.naturalWidth > 0), nat: [e.naturalWidth, e.naturalHeight], w: Math.round(e.getBoundingClientRect().width), alt: e.alt }; })(),
-          list: (function () {
-            return DGN_ORDER.map(function (k) {
-              const c = dgCardEls[k]; const g = c ? c.card.getBoundingClientRect() : null;
-              return { kind: k, name: DGN_UI[k].name, keys: dg.keys[k] | 0, best: dg.best[k] | 0, cardCls: c ? c.card.className : '',
-                keysText: c ? c.keys.textContent : '', bestText: c ? c.best.textContent : '', descText: c ? c.desc.textContent : '',
-                enterCls: c ? c.enter.className : '', sweepCls: c ? c.sweep.className : '', adCls: c ? c.ad.className : '',
-                rect: g ? { l: Math.round(g.left), r: Math.round(g.right), t: Math.round(g.top), b: Math.round(g.bottom), w: Math.round(g.width), h: Math.round(g.height) } : null };
-            });
-          })(),
           result: dgLastRes,
           resultDom: {
             open: dgResultOpen, title: elDgResTitle ? elDgResTitle.textContent : '', sub: elDgResSub ? elDgResSub.textContent : '',
@@ -12258,19 +12355,47 @@
           },
         };
       },
-      list: function () { return JSON.parse(JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best })); },
-      // 🏰 v3.5 — 전용 모달 · 우측 [던전] 버튼 (검증/캡처 훅)
+      list: function () { return JSON.parse(JSON.stringify({ date: dg.date, keys: dg.keys, best: dg.best, bestFloor: dg.bestFloor, selFloor: dg.selFloor, bestDmg: dg.bestDmg })); },
       openModal: function (opts) { return openDungeonModal(opts); },
       closeModal: function () { return closeDungeonModal(true); },
+      openEntry: function (kind) { return openDungeonEntry(kind); },
+      back: function () { return showHub(); },
+      story: function (open) { if (open === true) openStory(); else if (open === false) closeStory(true); return { open: dgStoryOn, text: elDgStory ? elDgStory.innerText.replace(/\s+/g, ' ').trim() : '', hidden: elDgStory ? !!elDgStory.hidden : null, rect: rcOf(elDgStory ? elDgStory.querySelector('.dg-story-card') : null), items: Array.prototype.slice.call(document.querySelectorAll('#dgStoryList li')).map(function (li) { return li.innerText.replace(/\s+/g, ' ').trim(); }) }; },
+      stepFloor: function (d) { return dgnStepFloor(d); },
+      setFloor: function (kind, f) { const fk = DGN_FLOOR_KEY[kind]; if (!fk) return 0; const mx = dgnFloorMax(kind); let v = f | 0; if (v < 1) v = 1; if (v > mx) v = mx; dg.selFloor[fk] = v; dgEntrySig = ''; refreshEntry(true); dg.date = kstTodayStr(); saveDungeon(); return v; },
+      floors: function () { return JSON.parse(JSON.stringify({ bestFloor: dg.bestFloor, selFloor: dg.selFloor, bestDmg: dg.bestDmg, maxFloor: { gold: dgnFloorMax('gold'), mine: dgnFloorMax('gem'), boss: dgnFloorMax('boss') } })); },
+      hubState: function () {
+        const stage = document.getElementById('dgHubStage');
+        return { open: dgnModalOpenNow() && dgnScreen === 'hub', hidden: elDgHub ? !!elDgHub.hidden : null, title: elDgnTitle ? elDgnTitle.textContent : '', hint: document.getElementById('dgHubHint') ? document.getElementById('dgHubHint').textContent : '',
+          stageRect: rcOf(stage), img: (function () { const im = document.querySelector('.dg-hub-bg'); return im ? { loaded: !!(im.complete && im.naturalWidth > 0), nat: [im.naturalWidth, im.naturalHeight], rect: rcOf(im), src: im.getAttribute('src') } : null; })(),
+          plaza: (function () { const p = document.querySelector('.hub-plaza'); return p ? { text: p.textContent, rect: rcOf(p) } : null; })(),
+          quadrants: dgHubQs.map(function (b) { const lb = b.querySelector('.hub-lb'); return { kind: b.dataset.kind, rect: rcOf(b), cls: b.className, aria: b.getAttribute('aria-label'), name: b.querySelector('.hub-name') ? b.querySelector('.hub-name').textContent : '', sub: b.querySelector('.hub-sub') ? b.querySelector('.hub-sub').textContent : '', lbRect: rcOf(lb), nameRect: rcOf(b.querySelector('.hub-name')), subRect: rcOf(b.querySelector('.hub-sub')) }; }),
+          storyBtn: rcOf(elDgStoryBtn), closeBtn: rcOf(elDgnmClose), titleRect: rcOf(elDgnTitle),
+          docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: innerWidth, vh: innerHeight };
+      },
+      entryState: function () {
+        const isDust = dgnEntryKind === 'dust';
+        return { shown: dgnModalOpenNow() && dgnScreen === 'entry' && elDgEntry && !elDgEntry.hidden, kind: dgnEntryKind, dataKind: elDgEntry ? elDgEntry.dataset.kind : null, dataFloor: elDgEntry ? (elDgEntry.dataset.floor || null) : null,
+          rect: rcOf(elDgEntry), bg: (function () { const im = elDgEntryBg; return im ? { loaded: !!(im.complete && im.naturalWidth > 0), nat: [im.naturalWidth, im.naturalHeight], rect: rcOf(im), src: im.getAttribute('src') } : null; })(),
+          back: { text: elDgBack ? elDgBack.innerText.replace(/\s+/g, ' ').trim() : '', rect: rcOf(elDgBack) }, keys: elDgEntryKeys ? elDgEntryKeys.textContent : '', keysRect: rcOf(elDgEntryKeys), keysBorder: elDgEntryKeys ? getComputedStyle(elDgEntryKeys).borderTopColor : '',
+          title: elDgEntryTitle ? elDgEntryTitle.textContent : '', titleRect: rcOf(elDgEntryTitle), titleColor: elDgEntryTitle ? getComputedStyle(elDgEntryTitle).color : '', titleFont: elDgEntryTitle ? getComputedStyle(elDgEntryTitle).fontFamily : '',
+          titleCount: document.querySelectorAll('#dgEntry .dg-entry-title').length, topFloorText: (function () { const h = document.querySelector('#dgEntry .dg-entry-head'); return h ? h.innerText.replace(/\s+/g, ' ').trim() : ''; })(),
+          badgeShown: !!(elDgRaidBadge && !elDgRaidBadge.hidden), badgeText: elDgRaidBadge ? elDgRaidBadge.textContent : '', badgeRect: rcOf(elDgRaidBadge),
+          floorShown: !!(elDgFloorBox && !elDgFloorBox.hidden), reward: elDgReward ? elDgReward.textContent : '', rewardRect: rcOf(elDgReward),
+          floorNum: elDgFloorNum ? elDgFloorNum.textContent : '', floorRect: rcOf(elDgFloorNum), floorBoxRect: rcOf(document.querySelector('#dgEntry .dg-floor')),
+          prevOff: !!(elDgFloorPrev && elDgFloorPrev.classList.contains('off')), nextOff: !!(elDgFloorNext && elDgFloorNext.classList.contains('off')), prevRect: rcOf(elDgFloorPrev), nextRect: rcOf(elDgFloorNext),
+          raidShown: !!(elDgRaidBox && !elDgRaidBox.hidden), raidBest: elDgRaidBest ? elDgRaidBest.textContent : '', raidRows: Array.prototype.slice.call(document.querySelectorAll('#dgRaidBox .dg-raid-row')).map(function (r) { return r.innerText.replace(/\s+/g, ' ').trim(); }), raidRect: rcOf(elDgRaidBox),
+          sweepText: elDgSweep ? elDgSweep.textContent : '', sweepOff: !!(elDgSweep && elDgSweep.classList.contains('off')), sweepRect: rcOf(elDgSweep),
+          goText: elDgGo ? elDgGo.textContent : '', goOff: !!(elDgGo && elDgGo.classList.contains('off')), goRect: rcOf(elDgGo), goBg: elDgGo ? getComputedStyle(elDgGo).backgroundColor : '',
+          entryText: elDgEntry ? elDgEntry.innerText.replace(/\s+/g, ' ').trim() : '',
+          floorVisible: (function () { return Array.prototype.slice.call(document.querySelectorAll('#dgEntry *')).filter(function (e) { return e.offsetParent !== null && /\/\s*\d+\s*층|권장|예상 보상/.test(e.textContent || ''); }).map(function (e) { return e.textContent.trim(); }).slice(0, 5); })(),
+          docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: innerWidth, vh: innerHeight };
+      },
       modalState: function () {
-        const pos = elDgnModal ? elDgnModal.querySelector('.dgnm-pos') : null;
-        return { open: dgnModalOpenNow(), cls: elDgnModal ? elDgnModal.className : null, aria: elDgnModal ? elDgnModal.getAttribute('aria-hidden') : null,
+        return { open: dgnModalOpenNow(), screen: dgnScreen, entryKind: dgnEntryKind, story: dgStoryOn, cls: elDgnModal ? elDgnModal.className : null, aria: elDgnModal ? elDgnModal.getAttribute('aria-hidden') : null,
           display: elDgnModal ? getComputedStyle(elDgnModal).display : null, bodyCls: document.body.className,
-          card: rcOf(elDgnCard), pos: rcOf(pos), sub: elDgnmSub ? elDgnmSub.textContent : '', title: elDgnTitle ? elDgnTitle.textContent : '',
-          titleTag: elDgnTitle ? elDgnTitle.tagName : null, closeRect: rcOf(elDgnmClose),
-          listRect: rcOf(elDgnList), cardsRect: rcOf(elDgnCards), footRect: rcOf(elDgnKeysSum ? elDgnKeysSum.parentNode : null),
-          footText: elDgnKeysSum ? elDgnKeysSum.parentNode.textContent.replace(/\s+/g, ' ').trim() : '',
-          listScroll: elDgnList ? { sh: elDgnList.scrollHeight, ch: elDgnList.clientHeight, sw: elDgnList.scrollWidth, cw: elDgnList.clientWidth } : null,
+          rect: rcOf(elDgnModal), hubRect: rcOf(elDgHub), entryRect: rcOf(elDgEntry),
+          title: elDgnTitle ? elDgnTitle.textContent : '', titleTag: elDgnTitle ? elDgnTitle.tagName : null, closeRect: rcOf(elDgnmClose),
           docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth, vw: innerWidth, vh: innerHeight };
       },
       btnState: function () {
@@ -12287,16 +12412,33 @@
       ad: function (kind) { return adDungeon(kind); },
       closeResult: function () { return closeDungeonResult(true); },
       reward: function (kind, perf) { return combat.dungeonReward(kind, perf); },
+      // 층수 밸런스 표 — [1,3,5,10,20] 층의 1회 클리어 보상 · 적 체력 배수
+      balance: function (floors) {
+        const list = floors || [1, 3, 5, 10, 20];
+        const F = combat.DUNGEON.floor;
+        return list.map(function (f) {
+          const g = combat.dungeonReward('gold', { kills: F.quota, floor: f });
+          const m = combat.dungeonReward('gem', { stages: F.gemClear, floor: f });
+          const b = combat.dungeonReward('boss', { lv: F.bossClear, floor: f });
+          const g1 = combat.dungeonReward('gold', { kills: 1, floor: f });
+          return { floor: f, goldReward: g.gold, goldHp: Math.pow(F.goldHp, f - 1), goldPerKill: g1.gold, mineGems: m.gems, mineHp: Math.pow(F.gemHp, f - 1), bossGems: b.gems, bossHp: Math.pow(F.gemHp, f - 1) };
+        });
+      },
+      // 검증용 — 렌더 없이 simAdvance 고정 1/60 틱을 빠르게 소화 (실제 전투 로직·이벤트·정산 100% 동일 · 결과 팝업이 뜨면 중단)
+      fast: function (seconds) {
+        const n = Math.max(1, Math.round(seconds / (1 / 60)));
+        let ran = 0;
+        for (let i = 0; i < n; i++) { simAdvance(1 / 60); ran++; if (dgResultOpen) break; }
+        refreshHud();
+        return { ticks: ran, resultOpen: dgResultOpen };
+      },
       // 검증용 — KST 날짜를 바꿔 자정 리셋을 실측 (null 로 되돌리기 · 다음 보장에서 ensureDungeonDay 실행)
       setDate: function (s) { dgDateOverride = s || null; return ensureDungeonDay(); },
       checkDay: function () { return ensureDungeonDay(); },
       layout: function () {
         const tabs = Array.prototype.slice.call(document.querySelectorAll('.shop-tab')).map(function (b) { const r = b.getBoundingClientRect(); return { id: b.id, text: b.textContent.replace(/\s+/g, ' ').trim(), l: Math.round(r.left), r: Math.round(r.right), w: Math.round(r.width * 10) / 10, on: b.classList.contains('on') }; });
-        const listEl = elDgnList;
-        return { w: innerWidth, h: innerHeight, tabs: tabs, tabsRect: rcOf(document.querySelector('.shop-tabs')), upBulk: rcOf(document.getElementById('upBulk')), shop: rcOf(elShop), head: rcOf(document.querySelector('.shop-head')),
-          body: rcOf(elDgnBody), list: rcOf(listEl), cards: rcOf(elDgnCards), fight: rcOf(elDgnFight), hud: rcOf(elDgh), bossHud: rcOf(elBoss), story: rcOf(elStoryBtn), hudTop: rcOf(document.getElementById('hud')),
-          skillBar: rcOf(elSkillBar), listScroll: listEl ? { sh: listEl.scrollHeight, ch: listEl.clientHeight } : null,
-          dgnBtn: rcOf(elDgnBtn), dgnCard: rcOf(elDgnCard), modalOpen: dgnModalOpenNow(), tabsCount: tabs.length,
+        return { w: innerWidth, h: innerHeight, tabs: tabs, tabsRect: rcOf(document.querySelector('.shop-tabs')), hud: rcOf(elDgh), bossHud: rcOf(elBoss), story: rcOf(elStoryBtn), hudTop: rcOf(document.getElementById('hud')),
+          skillBar: rcOf(elSkillBar), dgnBtn: rcOf(elDgnBtn), modalOpen: dgnModalOpenNow(), tabsCount: tabs.length, hub: rcOf(elDgHub), entry: rcOf(elDgEntry),
           docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
       },
     },
