@@ -639,12 +639,13 @@
 
   // ── 통합 스킬 10종 × 6등급 상태 — 새 키 4개만 사용: v2.s10Owned · v2.s10Lv · v2.s10Presets · v2.s10ActivePreset ──
   //  · owned: { 'meteor_1': 3, ... } (중복 수) · lv: { id: 1..10 } (중복 획득 = Lv +1, 최대 10)
-  //  · presets: [ [id|null × 6] × 3 ] · activePreset: 0..2 · slots: 지금 장착 중인 6칸(프리셋과 동기화)
+  //  · presets: [ [id|null × 8] × 3 ] · activePreset: 0..2 · slots: 지금 장착 중인 8칸(프리셋과 동기화) — 🆕 v3.7.2 6→8칸
   //  · 기존 세이브(v2.skillsOwned/skillsEquip/skillsLv)는 읽기만 해서 이관하고 원본 키는 그대로 보존한다.
   function initS10(saved) {
     const D = window.V2Skills10;
     const owned = {}, lv = {};
-    if (!D) return { owned: owned, lv: lv, presets: [[null, null, null, null, null, null], [null, null, null, null, null, null], [null, null, null, null, null, null]], activePreset: 0, slots: [null, null, null, null, null, null] };
+    const SLOT_N = (D && D.SLOT_MAX) || 8;   // 🆕 v3.7.2 — 장착 퀵슬롯 8칸
+    if (!D) return { owned: owned, lv: lv, presets: [0, 1, 2].map(function () { return [null, null, null, null, null, null, null, null]; }), activePreset: 0, slots: [null, null, null, null, null, null, null, null] };
     const so = saved && saved.s10Owned;
     if (so && typeof so === 'object') {
       for (const id in so) { const n = parseInt(so[id], 10); if (D.byId(id) && n > 0) owned[id] = Math.min(9999, n); }
@@ -653,33 +654,47 @@
     if (legacy) {
       for (const id in legacy) { const n = parseInt(legacy[id], 10); if (D.byId(id) && n > 0 && !((owned[id] | 0) > 0)) owned[id] = Math.min(9999, n); }
     }
-    // 비어 있는 계열은 1 일반 지급 — 기존 10계열만 (신규 7종은 미보유로 시작 · 소환으로 획득 · 기존 세이브 100% 보존)
-    D.FAMILIES.forEach(function (f) { if (f.fixedGrade) return; if (!D.bestOwned(owned, f.id)) owned[f.id + '_1'] = Math.max(1, owned[f.id + '_1'] | 0); });
+    const raw = saved && saved.s10Presets;
+    const anyPreset = Array.isArray(raw) && raw.some(function (a) { return Array.isArray(a) && a.some(function (x) { return typeof x === 'string' && D.byId(x); }); });
+    const anyEquip = !!(saved && saved.skillsEquip && typeof saved.skillsEquip === 'object' && Object.keys(saved.skillsEquip).length > 0);
+    // 🆕 v3.7.2 — 신규 유저(스킬 저장 이력이 전혀 없는 빈 세이브)는 기본 스킬 지급 0 · 빈 도크 6칸으로 시작
+    //   → 초보자 가이드 [스킬 소환 1회] 단계에서 첫 스킬을 뽑으며 해금한다 (평타만으로 1~3스테이지 사냥)
+    //   · 기존 세이브(스킬 이력·장착·프리셋이 하나라도 있으면)는 아래 기존 지급 규칙 그대로 → 소급 잠금 0 · 보유/장착 100% 보존
+    const newbie = !legacy && !anyPreset && !anyEquip && Object.keys(owned).length === 0;
+    if (!newbie) {
+      // 비어 있는 계열은 1 일반 지급 — 기존 10계열만 (신규 7종은 미보유로 시작 · 소환으로 획득 · 기존 세이브 100% 보존)
+      D.FAMILIES.forEach(function (f) { if (f.fixedGrade) return; if (!D.bestOwned(owned, f.id)) owned[f.id + '_1'] = Math.max(1, owned[f.id + '_1'] | 0); });
+    }
     const sl = (saved && saved.s10Lv && typeof saved.s10Lv === 'object') ? saved.s10Lv : null;
     const legacyLv = (!sl && saved && saved.skillsLv && typeof saved.skillsLv === 'object') ? saved.skillsLv : null;
     const lvSrc = sl || legacyLv;
     for (const id in owned) { const v = lvSrc ? parseInt(lvSrc[id], 10) : 1; lv[id] = Math.max(1, Math.min(D.LV_MAX, isNaN(v) ? 1 : v)); }
-    const raw = saved && saved.s10Presets;
     let presets;
     if (Array.isArray(raw)) {
       presets = [0, 1, 2].map(function (pi) {
         const a = Array.isArray(raw[pi]) ? raw[pi] : [];
         const out = [];
-        for (let k = 0; k < 6; k++) { const id = a[k]; out.push((typeof id === 'string' && D.byId(id) && (owned[id] | 0) > 0) ? id : null); }
+        for (let k = 0; k < SLOT_N; k++) { const id = a[k]; out.push((typeof id === 'string' && D.byId(id) && (owned[id] | 0) > 0) ? id : null); }
         return out;
       });
+    } else if (newbie) {
+      presets = [0, 1, 2].map(function () { return new Array(SLOT_N).fill(null); });   // 🆕 v3.7.2 신규 유저 = 빈 도크 (자동 장착 0)
     } else {
       const se = (saved && saved.skillsEquip && typeof saved.skillsEquip === 'object') ? saved.skillsEquip : null;
       presets = D.DEFAULT_PRESETS.map(function (arr, pi) {
-        return arr.map(function (fam) {
+        const out = arr.slice(0, SLOT_N).map(function (fam) {
+          if (!fam) return null;
           if (pi === 0 && se && typeof se[fam] === 'string' && D.byId(se[fam]) && (owned[se[fam]] | 0) > 0) return se[fam];
           return D.bestOwned(owned, fam);
         });
+        while (out.length < SLOT_N) out.push(null);   // 🆕 v3.7.2 — 기존 6칸 프리셋에 빈 7·8번 슬롯 추가
+        return out;
       });
     }
     let ap = parseInt(saved && saved.s10ActivePreset, 10);
     if (!(ap >= 0 && ap <= 2)) ap = 0;
-    const slots = presets[ap].slice(0, 6); while (slots.length < 6) slots.push(null);
+    if (!Array.isArray(presets[ap])) presets[ap] = new Array(SLOT_N).fill(null);
+    const slots = presets[ap].slice(0, SLOT_N); while (slots.length < SLOT_N) slots.push(null);   // 기존 6칸 세이브 → 8칸으로 안전 확장
     return { owned: owned, lv: lv, presets: presets, activePreset: ap, slots: slots };
   }
 
@@ -1391,7 +1406,7 @@
         lungeX: 0, lean: 0, sx: 1, sy: 1,  // 묵직한 대검: 몸의 무게 이동(런지 px) · 기울기(도) · 스쿼시/스트레치 (렌더러가 발바닥 피벗으로 적용)
       },
       // ── 통합 스킬 10종×6등급 상태 (자유 6슬롯 + 프리셋 3개) ──
-      skills: initS10(saved),                        // { owned, lv, presets[3][6], activePreset, slots[6] } — v2.s10* 4키
+      skills: initS10(saved),                        // { owned, lv, presets[3][8], activePreset, slots[8] } — v2.s10* 4키 (v3.7.2 8칸)
       pb: {},                                        // 버프 런타임 (batk 전장의 기세 · bspd 별빛 가속) — 슬롯에 장착된 동안만 발동
       cd: null,                                      // 남은 쿨타임 (초) — 60종 id 별 (아래에서 채움)
       auto: false,                                   // AUTO 토글 — 장착 6슬롯 중 시전 가능한 스킬을 순서대로 자동 시전
@@ -4023,7 +4038,8 @@
     }
 
     // ── 통합 6슬롯 자유 장착 · 프리셋 3개 · 합성(중복 5장 → 다음 등급) · 💎 소환 (V2Skills10) ──
-    function syncPreset() { S.skills.presets[S.skills.activePreset] = S.skills.slots.slice(0, 6); }
+    const SLOT_MAX = (window.V2Skills10 && window.V2Skills10.SLOT_MAX) || 8;   // 🆕 v3.7.2 — 장착 퀵슬롯 8칸
+    function syncPreset() { S.skills.presets[S.skills.activePreset] = S.skills.slots.slice(0, SLOT_MAX); }
     function skillState() {
       const D = window.V2Skills10;
       const rt = {};
@@ -4036,8 +4052,8 @@
       const st = applyS10Stats(curStats());
       return {
         owned: Object.assign({}, S.skills.owned), lv: Object.assign({}, S.skills.lv),
-        presets: S.skills.presets.map(function (a) { return a.slice(0, 6); }), activePreset: S.skills.activePreset,
-        slots: S.skills.slots.slice(0, 6), equipList: S.skills.slots.slice(0, 6),
+        presets: S.skills.presets.map(function (a) { return a.slice(0, SLOT_MAX); }), activePreset: S.skills.activePreset,
+        slots: S.skills.slots.slice(0, SLOT_MAX), equipList: S.skills.slots.slice(0, SLOT_MAX),
         rt: rt, atkMul: buffAtkMul(), spdMul: buffSpdMul(), spd: st.spd, spdCap: D ? D.SPD_CAP : 2.5,
         critDmgPct: st.critDmgPct, harvestPct: st.harvestPct, goldPct: st.goldPct, expPct: st.expPct,
         critMult: st.critMult, atk: st.atk, buffAtk: st.buffAtk, buffSpd: st.buffSpd,
@@ -4061,20 +4077,20 @@
       if (at >= 0) {
         if (S.skill && S.skill.id === id) return { ok: false, reason: 'casting', id: id };
         slots[at] = null; syncPreset(); initPbRuntime(true);
-        return { ok: true, action: 'unequip', id: id, family: it.family, slot: at, slots: slots.slice(0, 6) };
+        return { ok: true, action: 'unequip', id: id, family: it.family, slot: at, slots: slots.slice(0, SLOT_MAX) };
       }
       for (let i = 0; i < slots.length; i++) {
         const sid = slots[i];
         if (sid && D.byId(sid) && D.byId(sid).family === it.family) {
           slots[i] = id; syncPreset(); initPbRuntime(true);
-          return { ok: true, action: 'replace', id: id, family: it.family, slot: i, slots: slots.slice(0, 6) };
+          return { ok: true, action: 'replace', id: id, family: it.family, slot: i, slots: slots.slice(0, SLOT_MAX) };
         }
       }
       let empty = -1;
       for (let i = 0; i < slots.length; i++) if (!slots[i]) { empty = i; break; }
       if (empty < 0) return { ok: false, reason: 'full', id: id };
       slots[empty] = id; syncPreset(); initPbRuntime(true);
-      return { ok: true, action: 'equip', id: id, family: it.family, slot: empty, slots: slots.slice(0, 6) };
+      return { ok: true, action: 'equip', id: id, family: it.family, slot: empty, slots: slots.slice(0, SLOT_MAX) };
     }
     // 🔄 교체 선택 모드 (PREVIEW 2026-12-25) — 6슬롯 가득 찬 상태에서 사용자가 고른 슬롯 '하나만' 정확히 새 스킬로 교체
     //  · 같은 계열이 다른 슬롯에 이미 있으면 중복 장착이 되므로 막는다(duplicate) · 시전 중인 슬롯은 교체 불가(casting)
@@ -4083,7 +4099,7 @@
       const D = window.V2Skills10, it = D && D.byId(id);
       slot = slot | 0;
       if (!it) return { ok: false, reason: 'unknown' };
-      if (!(slot >= 0 && slot < 6)) return { ok: false, reason: 'range', slot: slot };
+      if (!(slot >= 0 && slot < SLOT_MAX)) return { ok: false, reason: 'range', slot: slot };
       if (!((S.skills.owned[id] | 0) > 0)) return { ok: false, reason: 'locked', id: id };
       const slots = S.skills.slots;
       const prev = slots[slot] || null;
@@ -4094,7 +4110,7 @@
       }
       if (prev && S.skill && S.skill.id === prev) return { ok: false, reason: 'casting', slot: slot, id: id };
       slots[slot] = id; syncPreset(); initPbRuntime(true);
-      return { ok: true, action: 'swap', id: id, from: prev, family: it.family, slot: slot, slots: slots.slice(0, 6) };
+      return { ok: true, action: 'swap', id: id, from: prev, family: it.family, slot: slot, slots: slots.slice(0, SLOT_MAX) };
     }
     // 최강 자동 장착 — 계열별 보유 최고 등급 중 우선순위(액티브 → 특수 → 버프 → 패시브) 상위 6종
     function autoEquipSkills() {
@@ -4109,11 +4125,11 @@
         cand.push({ id: best, family: f.id, grade: it.grade, score: it.grade * 10000 + rank[it.role] + fi });
       });
       cand.sort(function (a, b) { return b.score - a.score; });
-      const best6 = cand.slice(0, 6);
+      const best6 = cand.slice(0, SLOT_MAX);   // v3.7.2 — 8칸 (보유 계열 상위 8종 · 신규 유저는 보유가 적어 그만큼만)
       const next = best6.map(function (c) { return c.id; });
-      while (next.length < 6) next.push(null);
+      while (next.length < SLOT_MAX) next.push(null);
       const changed = [];
-      for (let i = 0; i < 6; i++) if (S.skills.slots[i] !== next[i]) changed.push({ slot: i, from: S.skills.slots[i], id: next[i] });
+      for (let i = 0; i < SLOT_MAX; i++) if (S.skills.slots[i] !== next[i]) changed.push({ slot: i, from: S.skills.slots[i], id: next[i] });
       S.skills.slots = next; syncPreset(); initPbRuntime(true);
       return { ok: true, changed: changed, slots: next.slice(), equip: next.slice() };
     }
@@ -4336,7 +4352,7 @@
       const D = window.V2Skills10;
       if (!D || !Array.isArray(arr)) return false;
       const next = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < SLOT_MAX; i++) {
         const id = arr[i];
         next.push((typeof id === 'string' && D.byId(id) && (S.skills.owned[id] | 0) > 0) ? id : null);
       }
@@ -4349,7 +4365,7 @@
       if (Array.isArray(map.slots)) return setSlots(map.slots);
       const D = window.V2Skills10;
       if (!D) return false;
-      const next = S.skills.slots.slice(0, 6);
+      const next = S.skills.slots.slice(0, SLOT_MAX); while (next.length < SLOT_MAX) next.push(null);
       for (const fam in map) {
         const id = map[fam];
         let at = -1;
@@ -4366,18 +4382,19 @@
       i = i | 0;
       if (!(i >= 0 && i <= 2)) return { ok: false, reason: 'range', activePreset: S.skills.activePreset };
       S.skills.activePreset = i;
-      S.skills.slots = S.skills.presets[i].slice(0, 6);
-      while (S.skills.slots.length < 6) S.skills.slots.push(null);
+      S.skills.slots = S.skills.presets[i].slice(0, SLOT_MAX);
+      while (S.skills.slots.length < SLOT_MAX) S.skills.slots.push(null);
       // v3.3 P0 — 프리셋 교체로 버프 3종·보호막을 즉시 리셋·리필하지 않는다: 남은 주기·지속(acc·onT·active)과 보호막을 그대로 유지
       //   (기존 initPbRuntime(false) 는 버프 즉시 ON + 보호막 재지급 → 프리셋을 번갈아 누르면 업타임 100% + 무한 리필 구멍)
       initPbRuntime(true);
-      return { ok: true, activePreset: i, slots: S.skills.slots.slice(0, 6) };
+      return { ok: true, activePreset: i, slots: S.skills.slots.slice(0, SLOT_MAX) };
     }
     function resetPreset(i) {
       const D = window.V2Skills10;
       i = i | 0; if (!(i >= 0 && i <= 2) || !D) return { ok: false, reason: 'range' };
-      S.skills.presets[i] = D.DEFAULT_PRESETS[i].map(function (fam) { return D.bestOwned(S.skills.owned, fam); });
-      if (S.skills.activePreset === i) { S.skills.slots = S.skills.presets[i].slice(0, 6); initPbRuntime(true); }   // v3.3: 리셋으로도 버프·보호막 리필 0 (시간 유지)
+      S.skills.presets[i] = D.DEFAULT_PRESETS[i].slice(0, SLOT_MAX).map(function (fam) { return fam ? D.bestOwned(S.skills.owned, fam) : null; });
+      while (S.skills.presets[i].length < SLOT_MAX) S.skills.presets[i].push(null);   // 🆕 v3.7.2 — 8칸
+      if (S.skills.activePreset === i) { S.skills.slots = S.skills.presets[i].slice(0, SLOT_MAX); initPbRuntime(true); }   // v3.3: 리셋으로도 버프·보호막 리필 0 (시간 유지)
       return { ok: true, activePreset: S.skills.activePreset, presets: S.skills.presets.map(function (a) { return a.slice(); }) };
     }
     // 검증/프리뷰용 — 버프 즉시 발동 (fam: 'batk' | 'bspd' | 'both')

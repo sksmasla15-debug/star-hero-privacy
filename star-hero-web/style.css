@@ -8773,3 +8773,295 @@ body.dgnm-open #shopToast { z-index: 40; }   /* 소탕·열쇠 소진 토스트�
   #shop .sum-cards .sum-btn b{ font-size: 11px; }
   #shop .sum-cards .sum-title em{ display: none; }
 }
+
+/* ============================================================
+   ✨ v3.7.2 — 상단 HUD 풀폭 바 · 가이드 최소화 · 월드맵 버튼 · 소환 카드 무료 통합/심플 아이콘 · 스킬 탭 타이트 그리드 (2027-01-02)
+   · 독립 레이어: 지우면 v3.7.1 원상복구 · 파일 추가 0개(56파일 유지) · backdrop-filter 0 · shadowBlur 0 · DPR≤2
+   ============================================================ */
+
+/* ───────── 🟥 ① 상단 HUD — 화면 좌우 끝까지 꽉 찬 풀폭 무광 다크 바 (전투력 CP 칩 제거) ───────── */
+:root { --hud-bar-h: 54px; }
+#hud {
+  left: 0; right: 0; width: 100%; box-sizing: border-box;
+  height: calc(env(safe-area-inset-top) + var(--hud-bar-h));
+  padding: env(safe-area-inset-top) 10px 0;
+  gap: 4px; align-items: center;
+  background-color: #1b1a1c;
+  background-image: linear-gradient(180deg, #212026 0%, #1a191e 100%);
+  border: 0; border-bottom: 1px solid #3a3742; border-radius: 0;
+  box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+#hud > .mini-profile {
+  flex: none; height: 40px; min-height: 0; padding: 0 2px 0 0; gap: 6px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #fff;
+  box-shadow: none;
+}
+#hud > .mini-profile:active { transform: none; filter: none; }
+#hud .mp-frame { width: 34px; height: 34px; border-radius: 9px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+#hud .mp-tier-ico { width: 16px; height: 16px; right: -5px; bottom: -5px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.65)); }
+#hud .mp-nick, #hud .mp-tier { display: none; }
+#hud #mpLv { font-size: 14px; }
+#hud .gold-pill, #hud .gem-pill {
+  flex: none; height: 40px; min-height: 0; padding: 0 5px; gap: 5px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+#hud .gold-pill { padding-left: 2px; }
+#hud .coin-big { width: 13px; height: 13px; }
+#hud .gem-pill .gem-ico { width: 13px; height: 13px; filter: none; }
+#hud #goldNum, #hud #gemNum { font-size: 14.5px; line-height: 1; }
+#hud > .pill.hud-ico {
+  flex: none; width: 34px; height: 40px; min-height: 0; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: #c7c3d6;
+}
+#hud > .pill.hud-ico svg { width: 21px; height: 21px; }
+#hud > .pill.hud-ico:active { transform: none; filter: none; background: #2c2b33; color: #ffffff; }
+@media (max-width: 380px) {
+  #hud { padding-left: 8px; padding-right: 8px; }
+  #hud #goldNum, #hud #gemNum { font-size: 13.5px; }
+}
+
+/* ── 바 아래 오프셋: STAGE 바 · 스크롤 · 🎁 방치 배지 · 가이드 · 토스트 기준선 (바 하단 = 54px) ── */
+#stageWrap { top: calc(env(safe-area-inset-top) + 60px); }
+.ad-scroll-btn { top: calc(env(safe-area-inset-top) + 60px); height: 24px; min-height: 0; }
+.off-badge { top: calc(env(safe-area-inset-top) + 60px); height: 28px; min-height: 0; }
+#guideBar { top: calc(env(safe-area-inset-top) + 94px); }
+#gemGain { top: calc(env(safe-area-inset-top) + 92px); }
+body.guide-on #gemGain { top: calc(env(safe-area-inset-top) + 128px); }
+#toastTopProbe { top: calc(env(safe-area-inset-top) + 92px); }
+#storyBtn { top: calc(env(safe-area-inset-top) + 94px); }
+#themeBanner { top: calc(env(safe-area-inset-top) + 94px); }
+#bossHud { top: calc(env(safe-area-inset-top) + 94px); }
+#dungeonHud { top: calc(env(safe-area-inset-top) + 94px); }
+#golemWarn { top: calc(env(safe-area-inset-top) + 92px); }
+#buffChips { top: calc(env(safe-area-inset-top) + 160px); }
+#stageBanner { top: calc(env(safe-area-inset-top) + 160px); }
+.menu-drawer { top: calc(env(safe-area-inset-top) + 60px); }
+body.in-dungeon #bossHud { top: calc(env(safe-area-inset-top) + 146px); }
+body.in-dungeon #stageBanner { top: calc(env(safe-area-inset-top) + 222px); }
+body.in-dungeon #buffChips { top: calc(env(safe-area-inset-top) + 160px); }
+body.in-dungeon.dgn-boss #buffChips { top: calc(env(safe-area-inset-top) + 210px); }
+body.in-dungeon.dgn-boss #stageBanner { top: calc(env(safe-area-inset-top) + 284px); }
+body.in-dungeon #golemWarn { top: calc(env(safe-area-inset-top) + 148px); }
+
+/* ───────── 🟠 ② 초보자 가이드 — × 대신 최소화/펼치기 토글 (접힘 = 작은 '1/5 가이드 ▾' 미니 알약) ───────── */
+#guideBar {
+  height: 30px; gap: 0; padding: 0 2px 0 0; border-radius: 15px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid rgba(255, 211, 92, 0.66);
+  background: #1e1d3c;
+  background-image: linear-gradient(180deg, #24224e 0%, #16152f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+#guideBar .gb-main { height: 100%; min-height: 0; padding: 0 0 0 8px; gap: 5px; flex: 0 1 auto; }
+#guideBar .gb-main:active { transform: none; filter: none; }
+#guideBar .gb-ico { font-size: 12px; }
+#guideBar .gb-txt { font-size: 11px; }
+#guideBar .gb-go { margin-left: 1px; margin-right: 4px; font-size: 14px; line-height: 1; }
+#guideBar .gb-min {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; min-height: 0; margin: 0 3px 0 0; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #ffe9b8;
+  box-shadow: none; font-family: 'Galmuri11', 'Jua', monospace; line-height: 1; cursor: pointer;
+}
+#guideBar .gb-min span { display: block; font-size: 15px; line-height: 15px; margin-top: -3px; }
+#guideBar .gb-min:active { transform: translateY(1px); background: rgba(255, 255, 255, 0.24); filter: none; }
+#guideBar .gb-min[hidden] { display: none; }
+#guideBar .gb-pill { display: none; }
+#guideBar .gb-pill[hidden] { display: none !important; }
+#guideBar.min { height: 26px; padding: 0 8px 0 5px; border-radius: 13px; }
+#guideBar.min .gb-main, #guideBar.min .gb-min { display: none; }
+#guideBar.min .gb-pill {
+  display: inline-flex; align-items: center; gap: 4px; height: 100%; min-height: 0; padding: 0 1px;
+  border: 0; background: transparent; box-shadow: none; color: #fff3c4;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; white-space: nowrap;
+}
+#guideBar.min .gb-pill:active { transform: none; filter: none; }
+#guideBar .gb-pill .gb-step { flex: none; height: 16px; padding: 0 5px; border-radius: 8px; background: linear-gradient(180deg, #ffe488, #ffc53d); color: #2a1a00; font-size: 9.5px; font-weight: 700; line-height: 16px; letter-spacing: 0.2px; }
+#guideBar .gb-caret { font-style: normal; font-size: 10px; line-height: 1; color: #ffd35c; }
+
+/* ───────── 🟡 ③ 우측 월드맵 버튼 — 아이콘 없이 '월드맵' 텍스트만 (무광 다크 박스 · 빨간 열쇠 배지 유지) ───────── */
+#dgnBtn {
+  right: 8px; top: calc(env(safe-area-inset-top) + 162px);
+  flex-direction: row; align-items: center; justify-content: center; gap: 0;
+  width: 64px; height: 40px; min-height: 0; padding: 0;
+  border-radius: 10px; border: 1px solid #d59a22; background: #232227; box-shadow: none;
+  color: #ffd35c; font-family: 'Galmuri11', 'Jua', monospace; text-shadow: none;
+}
+#dgnBtn .dgnb-ico { display: none; }
+#dgnBtn .dgnb-lb { display: block; font-family: 'Galmuri11', 'Jua', monospace; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: 0.2px; color: #ffd35c; }
+#dgnBtn.empty { border-color: #3d3b47; background: #1c1b20; }
+#dgnBtn.empty .dgnb-lb { color: #a6a3b5; }
+#dgnBtn .dgnb-badge { top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 10.5px; box-shadow: 0 0 0 2px #17161a; }
+
+/* ───────── 🛒 ④ 소환 카드 — [▶ 무료 5/5] 삭제 · [1회] 버튼에 무료 통합 · 심플 SVG 아이콘 4종 ───────── */
+#shop .sum-cards .sum-ic { color: var(--sc, #ffd35c); }
+#shop .sum-cards .sum-ic .smi {
+  display: block; width: 26px; height: 26px;
+  fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+#shop .sum-cards .sum-ic .smi .smi-2 { stroke: #f4f2f8; }
+#shop .sum-cards .sum-ic .smi .smi-f { fill: currentColor; fill-opacity: 0.3; stroke: currentColor; }
+@media (max-width: 380px) { #shop .sum-cards .sum-ic .smi { width: 24px; height: 24px; } }
+
+/* 1회 버튼 — 무료 남음: 민트 [1회 ▶ 무료 5/5] (+작은 빨간 점) / 소진: 기존 [1회 💎 400] 앰버·회색 자동 전환 */
+#shop .sum-cards .sum-btn.one { position: relative; }
+#shop .sum-cards .sum-btn.one.free,
+#shop .sum-cards .sum-btn.one.free:not(.can) {
+  border-color: #2f8f7d; background: #1c3b34; color: #c8fff2; box-shadow: none; opacity: 1;
+}
+#shop .sum-cards .sum-btn.one.free .sb-t { color: #eafff9; font-size: 10.5px; }
+#shop .sum-cards .sum-btn.one.free .sb-c { gap: 3px; }
+#shop .sum-cards .sum-btn.one.free .sf-play { font-style: normal; font-size: 7px; color: #7fe8d4; line-height: 1; }
+#shop .sum-cards .sum-btn.one.free .sf-t { font-style: normal; font-size: 10px; font-weight: 700; color: #9ff0df; line-height: 1; }
+#shop .sum-cards .sum-btn.one.free .sf-n {
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 11.5px; font-weight: 700; color: #ffd35c; line-height: 1; text-shadow: none;
+}
+#shop .sum-cards .sum-btn.one.free .sum-free-dot {
+  position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
+  background: #ff4d5e; box-shadow: 0 0 0 1.5px #1c3b34; pointer-events: none;
+}
+@media (max-width: 380px) {
+  #shop .sum-cards .sum-btn.one.free .sf-t { font-size: 9.5px; }
+  #shop .sum-cards .sum-btn.one.free .sf-n { font-size: 11px; }
+}
+
+/* ───────── 🧹 ⑤ 스킬 탭 — 4열 다닥다닥(간격 5px) + 정사각 프레임 확대 + 스킬 도트 가득 채움 ───────── */
+#shop .s10-grid { gap: 6px 5px; padding: 8px 0 6px; }
+#shop .s10-card { --sk-ico: 100%; }
+#shop .s10-card > .s10-frm {
+  position: relative; display: block; flex: none; align-self: stretch;
+  width: 100%; aspect-ratio: 1 / 1; height: auto; box-sizing: border-box;
+  border: 1.5px solid #34323c; border-radius: 12px; background: #1d1c22; overflow: hidden;
+}
+#shop .s10-card.owned > .s10-frm { border-color: var(--tc, #c8cede); background: #232227; }
+#shop .s10-card.eq > .s10-frm { border-width: 2px; border-color: var(--tc, #f2a52b); background: #2a2932; }
+#shop .s10-card.locked > .s10-frm { background: #1a191e; }
+#shop .s10-card > .s10-frm img {
+  display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  object-fit: contain; image-rendering: pixelated; pointer-events: none; filter: none;
+  transform: translate(var(--tx, 0%), var(--ty, 0%)) scale(var(--zk, 1.5)); transform-origin: 50% 50%;
+}
+#shop .s10-card.locked > .s10-frm img { filter: grayscale(0.85) brightness(0.62); opacity: 0.55; }
+#shop .s10-card .s10-gauge { width: 100%; height: 14px; margin-top: 4px; }
+#shop .s10-gtxt { height: 14px; line-height: 14px; font-size: 8.5px; }
+#shop .s10-name { margin-top: 3px; font-size: 11.5px; }
+@media (max-width: 380px) {
+  #shop .s10-grid { gap: 5px 4px; padding: 7px 0 5px; }
+  #shop .s10-name { font-size: 11px; }
+}
+/* 장착 6슬롯 미니 아이콘도 같은 배율 보정 (프레임 = 버튼 자체 · overflow hidden) */
+#shop .s10-lcell img { transform: translate(var(--tx, 0%), var(--ty, 0%)) scale(var(--zk, 1.5)); transform-origin: 50% 50%; }
+
+/* ============================================================
+   ⚡ v3.7.2 #4 — 2× 배속 삭제(1.25× 상시 고정) · AUTO 좌측 이동 · 도크 6슬롯(이름 삭제·아이콘 가득) · 성장>스탯 승급 바 삭제
+   · 지우면 v3.7.1 원상복구 · 파일 추가 0개 · backdrop-filter 0 · shadowBlur 0
+   ============================================================ */
+
+/* ───────── 🧹 ④-1 성장 > 스탯 화면의 승급 바(#promoCard) 삭제 — 👑 전직 탭에 10티어 목록이 그대로 있다 ───────── */
+#spStatPane #promoCard { display: none !important; }
+
+/* ───────── 🎯 ④-2 스킬 도크 — 🆕 v3.7.2 8슬롯 확장(6→8) · 이름 줄 삭제 · 아이콘 꽉 차게 · 슬림 높이 ───────── */
+body #skillBar {
+  --sk-nh: 0px;
+  height: auto; padding: 4px 6px; gap: 0; justify-content: center; align-items: center;
+}
+body #skillBar .sk-slots {
+  flex: 1 1 auto; width: 100%; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: center;
+}
+body #skillBar .skill {
+  position: relative; width: 100%; height: auto; aspect-ratio: 1 / 1; flex: none; padding: 0; border: 0; border-radius: 10px;
+  display: block; overflow: hidden; background: transparent;
+}
+body #skillBar .skill:active { transform: none; }
+body #skillBar .sk-ico {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0 !important; border-radius: 10px; display: block;
+  transform: translate(var(--tx, 0%), var(--ty, 0%)) scale(var(--zk, 1.5)); transform-origin: 50% 50%;
+}
+body #skillBar .sk-sweep { inset: auto; top: 0; left: 0; width: 100%; height: 100%; border-radius: 10px; }
+body #skillBar .skill .sk-name { display: none !important; }   /* v3.7.2 사용자 지시: 아래 이름들은 없앰 (aria-label/title 에 유지) */
+body #skillBar .sk-sec { left: 50%; top: 50%; height: 13px; min-width: 20px; max-width: calc(100% - 4px); padding: 0 3px; font-size: 10px; border-radius: 7px; }
+body #skillBar .sk-rank { min-width: 12px; height: 12px; padding: 0 2px; font-size: 8px; }
+body #skillBar .sk-pass { left: 0; top: 0; bottom: auto; padding: 0 2px; font-size: 8px; }
+body #skillBar .skill .sk-elem { right: 0; bottom: 0; width: 12px; height: 12px; }
+@media (max-width: 380px), (max-height: 700px) { body #skillBar { padding: 3px 5px; } body #skillBar .sk-slots { gap: 3px; } }
+
+/* ───────── 🤖 ④-3 AUTO 토글 — 도크 오른쪽 → 전투 화면 좌측 · 도크 바루 위 6px (placeShop 이 top 실측) ───────── */
+#autoBtn.auto-pill {
+  position: fixed; left: 9px; top: 0; right: auto; bottom: auto; margin: 0; z-index: 7;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 26px; min-height: 0; padding: 0 9px 0 7px; border-radius: 13px;
+  border: 1px solid rgba(255, 211, 110, 0.40);
+  background: rgba(22, 21, 32, 0.90);
+  box-shadow: none; color: #b9ac86;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 10.5px; font-weight: 700; letter-spacing: 0.4px; line-height: 1;
+  opacity: 0.55; transition: opacity 0.14s, color 0.14s, border-color 0.14s, background-color 0.14s;
+}
+#autoBtn.auto-pill.on {
+  border-color: rgba(255, 211, 110, 0.70); color: #ffe9a8;
+  background: rgba(56, 45, 24, 0.92);
+  box-shadow: none; opacity: 0.80;
+}
+#autoBtn .auto-dot { display: block; width: 7px; height: 7px; border-radius: 50%; background: #5d5870; box-shadow: none; }
+#autoBtn.on .auto-dot { background: #ffd35c; box-shadow: none; }
+#autoBtn.auto-pill:active { transform: translateY(1px); filter: brightness(1.08); }
+body.title-on #autoBtn { visibility: hidden !important; }
+/* 도크(#skillBar)가 보이는 탭 = AUTO 도 보인다 (도크가 숨는 건 스킬 탭뿐) · 보스 등장 연출 중엔 도크와 함께 사라진다 */
+body[data-tab="skill"] #autoBtn { display: none; }
+body.boss-intro #autoBtn.auto-pill { opacity: 0 !important; pointer-events: none; }
+
+/* ============================================================
+   📜 v3.7.2 #5 — 화면 오른쪽 미니 획득 로그(골드 · EXP)  (몬스터 머리 위 큰 '+1.8K' 월드 플로팅 대체)
+   · 작은 반투명 다크 알약 · 새 줄이 아래에서 위로 스르르 올라오고 1.9초 뒤 위로 페이드아웃
+   · 최대 5줄 · pointer-events none · transform/opacity 만 사용 (backdrop-filter 0 · shadowBlur 0)
+   · bottom 은 placeShop 이 도크 바로 위(innerHeight − 도크 top + 8)로 실측
+   ============================================================ */
+#gainFeed {
+  position: fixed; right: 8px; bottom: 0; z-index: 7;
+  display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 3px;
+  max-width: 62vw; pointer-events: none;
+}
+#gainFeed .gf-row {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 19px; padding: 0 7px 0 5px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 14, 21, 0.78);
+  color: #ffe9a8;
+  font-family: 'Galmuri11', 'Jua', monospace; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+  will-change: opacity, transform;
+}
+#gainFeed .gf-row.in { opacity: 1; transform: translateY(0); }
+#gainFeed .gf-row.out { opacity: 0; transform: translateY(-8px); }
+#gainFeed .gf-row .gf-dot {
+  flex: none; width: 7px; height: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #fff6c0, #ffcb3e 55%, #b27a10);
+}
+#gainFeed .gf-row .gf-num { font-family: 'Galmuri11', 'Jua', monospace; font-weight: 700; font-size: 10.5px; line-height: 1; }
+#gainFeed .gf-row.exp { color: #a8f4ff; border-color: rgba(103, 232, 249, 0.16); }
+#gainFeed .gf-row .gf-lb { font-style: normal; font-size: 8px; letter-spacing: 0.3px; color: #7fe0ff; line-height: 1; }
+body.title-on #gainFeed { display: none; }
+
+/* 🆕 v3.7.2 #7 — 스킬 탭 장착 스트립 8칸 (6→8) · 도크와 같은 8슬롯 */
+#shop .s10-load { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+
+/* ============================================================
+   🧹 v3.7.2 #8 — 장비 탭 초깔끔: 별빛 가루 배지 · 최강 자동 장착 · 일괄 분해 삭제 → [일괄 합성] 하나
+   · 더 좋은 장비(같은 부위 장착 장비보다 효과 ↑)를 보유·미장착이면 장비 탭 점 · 부위 탭 점 · 카드 배지로 알림
+   ============================================================ */
+#shop #eqBody .eq3-subs .eq3-sub { position: relative; }
+.eq3-updot {
+  position: absolute; top: 2px; right: 3px; width: 7px; height: 7px; border-radius: 50%;
+  background: #ff4d5e; box-shadow: 0 0 0 1.5px #0f0e12; pointer-events: none;
+}
+.eq3-updot[hidden] { display: none; }
+#shop .eq3-acts { margin-left: auto; justify-content: flex-end; }
+#shop .eq3-acts .eq-tool.bulk { min-width: 64px; }
+#shop .eq3-cell.up:not(.on) { border-color: #ffc24a; box-shadow: inset 0 0 0 1px rgba(255, 194, 74, 0.5); }
+#shop .eq3-cell .eq3-up {
+  position: absolute; left: 3px; top: 3px; height: 13px; min-width: 13px; padding: 0 3px; border-radius: 4px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #f2b33a; color: #1d1200; font-style: normal; font-size: 7.5px; line-height: 13px; font-weight: 700;
+  pointer-events: none; z-index: 4;
+}
+#shop .eq3-cell .eq3-up[hidden] { display: none; }

@@ -2610,8 +2610,9 @@
               rot: rnd() * TAU, vr: 7 + rnd() * 7, age: 0, life: 0.55 + rnd() * 0.12,
             });
           }
-          // +골드 텍스트 — v3.2: 데미지 숫자와 다른 높이·오른쪽 오프셋(약간 위/우측)으로 분리해 혼동 방지
-          nums.push({ x: a.mx + 30, y: a.by - (e.skill ? 112 : 88), vx: 8, rise: 8, age: 0, life: 0.62, text: '+' + fmtBigR(e.gold), kind: 'gold' });
+          // 🧹 v3.7.2 — 몬스터 머리 위 큰 '+1.8K' 골드·EXP 월드 플로팅 제거 (사용자 지시)
+          //   → 골드·EXP 획득은 화면 오른쪽 작은 미니 로그(#gainFeed · app.js noteGainFeed)가 위로 올라가며 표시한다
+          //   · 데미지·피격·회복 등 다른 숫자는 그대로 유지
         } else if (e.type === 'dungeonTime') {
           // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파 보너스 시간 — 화면 가운데 민트빛 '+8s' 픽셀 숫자가 떠오르고 영웅 둘레로 링이 퍼진다
           const bt = Math.round((e.bonus || 0) * 10) / 10;

@@ -187,7 +187,7 @@
         }
       }
     } catch (e) { bossGateRaw = null; }
-    let speedMode = 1;   // ⚡ v2.speedMode — '2' 일 때만 2× (없거나 이상한 값이면 1×)
+    let speedMode = 1.25;   // ⚡ v3.7.2 — 2× 토글 삭제 · 기본 배속 상시 1.25× 고정 (저장값 '1'/'2' 무시)
     let fpsCap = 60;   // ⚡ v2.fpsCap — '30' 일 때만 30fps (없거나 이상한 값이면 60fps)
     // ── ✨ 별빛 가루 (v2.dust) — 키가 없을 때만 1회 500 스타터 지급 (0 이면 그대로 0 · 재로드 중복 0) ──
     let dust = 0, dustStarter = false;
@@ -211,7 +211,7 @@
       mute = localStorage.getItem(K.mute) === '1';
       bgm = localStorage.getItem(K.bgm) !== '0';   // 저장값이 없으면 BGM 켜짐(기본)
       dailyGemDate = localStorage.getItem(K.dailyGemDate) || '';
-      speedMode = localStorage.getItem(K.speedMode) === '2' ? 2 : 1;
+      speedMode = 1.25;   // ⚡ v3.7.2 — 저장값('1'/'2')이 남아 있어도 상시 1.25× 고정
       fpsCap = localStorage.getItem(K.fpsCap) === '30' ? 30 : 60;
     } catch (e) { /* 저장소를 못 읽어도 게임은 돌아간다 */ }
     // ── 🔊 ⚙️ 설정 팝업 사운드 볼륨 (v2.audioCfg JSON 1키) — 없으면 기존 v2.bgm('0'/'1')으로 첫 시드 ──
@@ -643,7 +643,7 @@
   // ───────── 통합 스킬 10종 · 6슬롯 도크 · 프리셋 1|2|3 · 스킬 탭 DOM ─────────
   const elSkillBar = document.getElementById('skillBar');
   const elAuto = document.getElementById('autoBtn');
-  const elSpeedBtn = document.getElementById('speedBtn');     // ⚡ 1× ↔ 2× 무료 상시 배속 토글
+  const elSpeedBtn = document.getElementById('speedBtn');     // ⚡ v3.7.2 — 2× 버튼 삭제(항상 null) · 검증 훅 호환용 참조만 유지
   const elSpeedTxt = document.getElementById('speedTxt');
   const elShop = document.getElementById('shop');
   const elSkillSlots = document.getElementById('skillSlots');
@@ -725,7 +725,8 @@
     return '유리: ' + elemLabel(ELEM.ADV[el]) + ' +' + Math.round((ELEM.MUL_ADV - 1) * 100) + '% · 불리: ' + elemLabel(ELEM.DIS[el]) + ' −' + Math.round((1 - ELEM.MUL_DIS) * 100) + '%';
   }
   const s10IconImgs = {};   // ZIP(6) 10종 64×64 아이콘 캐시 (data/skill10/)
-  const s10Slots = [];      // 6슬롯 도크 { btn, cv, sec, rank, pass, id, sig }
+  const SLOT_MAX = (window.V2Skills10 && window.V2Skills10.SLOT_MAX) || 8;   // 🆕 v3.7.2 — 장착 퀵슬롯 8칸 (6 → 8)
+  const s10Slots = [];      // 8슬롯 도크 { btn, cv, sec, rank, pass, id, sig }
   const s10Cards = [];      // 10종 카드 { cell, fam, img, name, role, cnt, lvb, merge, eqb, mergeId }
   const s10LoadCells = [];  // 스킬 탭 장착 6슬롯 스트립 { btn, img, rk }
   const chipCache = { batk: 'off', bspd: 'off', shield: 'off' };
@@ -750,9 +751,10 @@
     if (!slot.cv) return;
     const it = id && S10 ? S10.byId(id) : null;
     const c = slot.cv.getContext('2d');
-    c.clearRect(0, 0, 64, 64);
+    c.clearRect(0, 0, slot.cv.width, slot.cv.height);
     c.imageSmoothingEnabled = false;
-    if (it && s10IconImgs[it.icon]) c.drawImage(s10IconImgs[it.icon], 0, 0, 64, 64);
+    if (it && s10IconImgs[it.icon]) c.drawImage(s10IconImgs[it.icon], 0, 0, slot.cv.width, slot.cv.height);   // v3.7.2 — 캔버스 내부 128×128 (확대 시에도 선명)
+    fitSkillIcon(slot.cv, it ? it.icon : null);   // v3.7.2 — 도크 슬롯 아이콘도 투명 여백 보정으로 프레임 안에 꽉 차게
   }
   const dockHold = { slot: -1, timer: 0, x: 0, y: 0, suppress: -1 };
   function dockHoldCancel() { clearTimeout(dockHold.timer); dockHold.timer = 0; dockHold.slot = -1; }
@@ -760,10 +762,10 @@
     if (!elSkillSlots) return;
     elSkillSlots.innerHTML = '';
     s10Slots.length = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < SLOT_MAX; i++) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'skill'; btn.dataset.slot = String(i);
-      btn.innerHTML = '<canvas class="sk-ico" width="64" height="64" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-name" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden>';
+      btn.innerHTML = '<canvas class="sk-ico" width="128" height="128" aria-hidden="true"></canvas><i class="sk-sweep" aria-hidden="true"></i><b class="sk-sec" aria-hidden="true"></b><i class="sk-rank" aria-hidden="true"></i><i class="sk-pass" aria-hidden="true"></i><img class="sk-elem" alt="" aria-hidden="true" hidden>';   // v3.7.2 — 스킬 이름 줄(.sk-name) 삭제 · 이름은 aria-label/title 에 유지
       // 탭 = 스킬 발동(그대로) · 꾹 누르기(460ms) = 스킬 상세 팝업
       btn.addEventListener('pointerdown', function (ev) {
         if (ev.pointerType === 'mouse' && ev.button !== 0) return;
@@ -790,7 +792,7 @@
         onSkillSlotClick(i);
       });
       elSkillSlots.appendChild(btn);
-      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), name: btn.querySelector('.sk-name'), pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), id: undefined, sig: '' });
+      s10Slots.push({ btn: btn, cv: btn.querySelector('.sk-ico'), sec: btn.querySelector('.sk-sec'), rank: btn.querySelector('.sk-rank'), name: null, pass: btn.querySelector('.sk-pass'), elemImg: btn.querySelector('.sk-elem'), id: undefined, sig: '' });
     }
   }
   function onSkillSlotClick(i) {
@@ -812,6 +814,7 @@
     // 🎯 스킬 도크 플로팅 (PREVIEW 2026-12-26) — 도크는 하단 패널 바로 위에 떠 있고, 패널은 그 높이만큼 아래에서 시작한다.
     //   스택 최상단(top)은 BEFORE 패널 윗변(= groundY + 잔디 18px) 그대로 → 전장 가시 영역·발밑은 1px도 줄지 않는다.
     //   스킬 탭에서는 도크가 숨겨져(display:none) 높이 0. 바 높이는 CSS(54/50/56px)가 정하고 여기서는 실측만 한다.
+  //  · 🖼️ v3.7.2 — AUTO 버튼(#autoBtn)은 도크 밖 전투 화면 좌섹 · 도크 바로 위 6px 에 뜨다 (placeShop 이 top 실측)
     const barOn = !!(elSkillBar && getComputedStyle(elSkillBar).display !== 'none');
     const barH = barOn ? elSkillBar.offsetHeight : 0;
     // 🏰 v3.5 — 던전 목록은 전용 모달(#dgnModal)로 분리 · 하단 패널 높이 보정 없음 (data-tab 에 dungeon 없음)
@@ -824,7 +827,13 @@
         top = Math.min(top, Math.max(Math.round(window.innerHeight - needS), floorSkill));
       }
     }
-    if (barOn) { elSkillBar.style.top = top + 'px'; top += barH; }   // 바 = [최상단, 최상단+barH] · 패널 top = 최상단+barH (바 아랫변에 딱 붙음)
+    const gfEl = document.getElementById('gainFeed');   // 📜 v3.7.2 — 미니 획득 로그는 도크 바로 위 오른쪽에 쌓인다
+    if (gfEl) gfEl.style.bottom = Math.max(120, window.innerHeight - top + 8) + 'px';
+    if (barOn) {
+      elSkillBar.style.top = top + 'px';
+      if (elAuto) elAuto.style.top = Math.max(72, top - 6 - 26) + 'px';   // 🤖 v3.7.2 — 26px 높이 · 도크 상단에서 6px 위
+      top += barH;
+    }   // 바 = [최상단, 최상단+barH] · 패널 top = 최상단+barH (바 아랫변에 딱 붙음)
     elShop.style.top = top + 'px';
     if (typeof placeSkillDetail === 'function') placeSkillDetail();
     if (typeof placeEquipDetail === 'function') placeEquipDetail();
@@ -2001,7 +2010,8 @@
         sl.btn.style.setProperty('--tc', it ? S10.gradeInfo(it.grade).col : '#8f92cc');
         sl.btn.style.setProperty('--tg', it ? S10.gradeInfo(it.grade).glow : 'transparent');
         if (sl.rank) sl.rank.textContent = it ? String(it.grade) : '';
-        if (sl.name) sl.name.textContent = it ? it.familyName : '';   // 🛠️ v3.1 — 스킬 아이콘 아래 이름 표시
+        if (sl.name) sl.name.textContent = it ? it.familyName : '';   // v3.7.2 — 도크 이름 줄은 삭제(요소 없음) · 이름은 aria-label/title 에 남는다
+        sl.btn.title = it ? (it.familyName + ' · ' + it.fullName) : '';
         sl.btn.classList.toggle('empty', !it);
         sl.btn.classList.toggle('passive-slot', !!(it && (it.role === 'buff' || it.role === 'passive')));
         if (sl.pass) sl.pass.textContent = it ? (it.role === 'buff' ? '∞' : (it.role === 'passive' ? '✦' : (it.role === 'special' ? '⏳' : ''))) : '';
@@ -2049,6 +2059,54 @@
   }
 
   // ───────── 통합 스킬 탭 — 프리셋 1|2|3 · 장착 6슬롯 · 10종 카드(탭=장착/해제) · 합성 · 소환 ─────────
+  // 🖼️ v3.7.2 — 스킬 아이콘 '가득 차게' 보정 (원본 PNG 는 그대로 · 투명 여백 bbox 를 읽어 중심 정렬 + 확대)
+  //   · 96×96 도트의 실제 그림은 가운데 44~66% 만 차지 → 남는 투명 여백만큼 scale(--zk) 로 키워 프레임의 ~84% 를 채운다
+  //   · 결과는 src 별 캐시 (17계열 + 은하 쇄도 6등급) · 측정 전엔 기본 배율 1.5 (최대 66%×1.5=99% 라 잘림 0)
+  const skIconFitCache = {};
+  const SK_ICON_FILL = 0.84;   // 프레임 안에서 보이는 그림의 최대 변 목표 비율
+  function skIconFitApply(img, fit) {
+    if (!img) return;
+    img.style.setProperty('--zk', fit.k.toFixed(3));
+    img.style.setProperty('--tx', ((0.5 - fit.cx) * 100).toFixed(2) + '%');
+    img.style.setProperty('--ty', ((0.5 - fit.cy) * 100).toFixed(2) + '%');
+  }
+  function fitSkillIcon(img, key) {
+    if (!img) return;
+    if (!key) { delete img.dataset.fitkey; img.style.removeProperty('--zk'); img.style.removeProperty('--tx'); img.style.removeProperty('--ty'); return; }
+    img.dataset.fitkey = key;
+    const hit = skIconFitCache[key];
+    if (hit) { skIconFitApply(img, hit); return; }
+    skIconFitCache[key] = { k: 1.5, cx: 0.5, cy: 0.5 };
+    skIconFitApply(img, skIconFitCache[key]);
+    try {
+      const url = (window.__V2PACK && window.__V2PACK[key]) || key;
+      const probe = new Image();
+      probe.onload = function () {
+        const fit = { k: 1.5, cx: 0.5, cy: 0.5 };
+        try {
+          const W = probe.naturalWidth || 64, H = probe.naturalHeight || 64;
+          const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+          const cx2 = cv.getContext('2d', { willReadFrequently: true });
+          cx2.drawImage(probe, 0, 0);
+          const d = cx2.getImageData(0, 0, W, H).data;
+          let x0 = W, y0 = H, x1 = -1, y1 = -1;
+          for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+            if (d[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          }
+          if (x1 >= x0 && y1 >= y0) {
+            const bw = (x1 - x0 + 1) / W, bh = (y1 - y0 + 1) / H;
+            fit.k = Math.max(1, Math.min(2.6, SK_ICON_FILL / Math.max(bw, bh)));
+            fit.cx = (x0 + x1 + 1) / 2 / W; fit.cy = (y0 + y1 + 1) / 2 / H;
+          }
+        } catch (e) { /* noop */ }
+        skIconFitCache[key] = fit;
+        try {
+          document.querySelectorAll('#s10Grid img, #s10Load img, #skillSlots .sk-ico').forEach(function (im) { if (im.dataset.fitkey === key) skIconFitApply(im, fit); });
+        } catch (e) { /* noop */ }
+      };
+      probe.src = url;
+    } catch (e) { /* noop */ }
+  }
   function buildSkillGrid() {
     if (!elS10Grid || !S10) return;
     elS10Grid.innerHTML = '';
@@ -2076,13 +2134,14 @@
         Sound.ui(); openSkillDetail(fam.id);
       });
       cell.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (swap.on) exitSwapMode('card'); Sound.ui(); openSkillDetail(fam.id); } });
-      cell.appendChild(img); cell.appendChild(eqb); cell.appendChild(elb); cell.appendChild(role); cell.appendChild(gauge); cell.appendChild(nm); cell.appendChild(mg);
+      const frm = document.createElement('span'); frm.className = 's10-frm'; frm.appendChild(img);   // v3.7.2 — 흰 테두리 프레임(span) 안에 아이콘(img)을 넣어 카드 프레임과 분리 (아이콘만 확대·클리핑)
+      cell.appendChild(frm); cell.appendChild(eqb); cell.appendChild(elb); cell.appendChild(role); cell.appendChild(gauge); cell.appendChild(nm); cell.appendChild(mg);
       elS10Grid.appendChild(cell);
       s10Cards.push({ cell: cell, fam: fam.id, img: img, name: nm, role: role, gauge: gtxt, gfill: gfill, merge: mg, eqb: eqb, mergeId: null, elemImg: elb });
     });
     if (elS10Load) {
       elS10Load.innerHTML = ''; s10LoadCells.length = 0;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < SLOT_MAX; i++) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 's10-lcell'; b.dataset.slot = String(i); b.setAttribute('role', 'listitem');
         const im = document.createElement('img'); im.alt = ''; im.draggable = false;
         const rk = document.createElement('i'); rk.className = 's10-lrank';
@@ -2151,6 +2210,7 @@
       // 카드 아이콘 = 보유 최고 등급의 아이콘 (은하 쇄도: 7타 흰색 → 20타 성좌 프리즘 6종)
       const isrc = it ? it.icon : fam.icon;
       if (c.img.getAttribute('src') !== isrc) c.img.src = isrc;
+      fitSkillIcon(c.img, isrc);   // v3.7.2 — 투명 여백 보정: 프레임 안에 그림이가득 차게
       c.role.textContent = fam.roleName;
       c.name.textContent = fam.name;
       // 🆕 v3.5.1 — 게이지 바: 중복 카드로 레벨업(강화) 진행도 · 합성·강화 가능하면 민트 강조 · 최고 레벨은 등급색
@@ -2184,12 +2244,12 @@
       const gi = it ? S10.gradeInfo(it.grade) : null;
       cell.btn.style.setProperty('--tc', gi ? gi.col : 'transparent');
       cell.btn.style.setProperty('--tg', gi ? gi.glow : 'transparent');
-      if (it && s10IconImgs[it.icon]) { if (cell.img.getAttribute('src') !== it.icon) cell.img.src = it.icon; } else cell.img.removeAttribute('src');
+      if (it && s10IconImgs[it.icon]) { if (cell.img.getAttribute('src') !== it.icon) cell.img.src = it.icon; fitSkillIcon(cell.img, it.icon); } else { cell.img.removeAttribute('src'); fitSkillIcon(cell.img, null); }
       cell.rk.textContent = it ? String(it.grade) : String(i + 1);
       cell.btn.setAttribute('aria-label', it ? (it.fullName + ' · 장착 중 · 탭하여 상세 보기') : ('빈 슬롯 ' + (i + 1)));
       if (it) used++;
     }
-    if (elS10LoadNum) elS10LoadNum.textContent = used + '/6';
+    if (elS10LoadNum) elS10LoadNum.textContent = used + '/' + SLOT_MAX;
     if (elSkPre) for (let i = 0; i < 3; i++) { if (elSkPre[i]) { const on = sk.activePreset === i; elSkPre[i].classList.toggle('on', on); elSkPre[i].setAttribute('aria-selected', on ? 'true' : 'false'); } }
     if (elSkillDot) elSkillDot.hidden = !mergeReady;
     refreshSkillBulkBtn();
@@ -2209,7 +2269,7 @@
     const on = !!swap.on;
     if (elS10Load) {
       elS10Load.classList.toggle('swapping', on);
-      elS10Load.setAttribute('aria-label', on ? '교체할 장착 슬롯 선택 (탭하여 그 슬롯만 교체)' : '장착 6슬롯 (탭하여 해제)');
+      elS10Load.setAttribute('aria-label', on ? '교체할 장착 슬롯 선택 (탭하여 그 슬롯만 교체)' : '장착 ' + SLOT_MAX + '슬롯 (탭하여 해제)');
     }
     if (elSkBody) elSkBody.classList.toggle('swapping', on);
     for (let i = 0; i < s10LoadCells.length; i++) {
@@ -2231,8 +2291,8 @@
     const fam = S10.familyInfo(famId);
     const id = fam ? S10.bestOwned(S.skills.owned, famId) : null;
     if (!fam || !id) return { ok: false, reason: 'locked' };
-    let used = 0; for (let i = 0; i < 6; i++) if (S.skills.slots[i]) used++;
-    if (used < 6) {
+    let used = 0; for (let i = 0; i < SLOT_MAX; i++) if (S.skills.slots[i]) used++;
+    if (used < SLOT_MAX) {
       const r = combat.equipSkill(id);
       if (r.ok) { Sound.equip(); saveSkills(); refreshHud(); refreshSkillGrid(); }
       return r;
@@ -2322,7 +2382,7 @@
       else showShopToast(it.fullName + ' 장착! 슬롯 ' + (r.slot + 1) + ' (' + it.roleName + ')');
     } else if (r.reason === 'full') {
       Sound.deny(); denyEl(c && c.cell);
-      showShopToast('6슬롯 가득! 다른 스킬을 탭해 해제한 뒤 장착하세요');
+      showShopToast(SLOT_MAX + '슬롯 가득! 다른 스킬을 탭해 해제한 뒤 장착하세요');
     } else if (r.reason === 'casting') {
       Sound.deny(); showShopToast('시전 중에는 해제할 수 없어요');
     }
@@ -4215,9 +4275,11 @@
         const cnt = document.createElement('i'); cnt.className = 'eq3-cnt'; cnt.textContent = '';
         const sb = document.createElement('i'); sb.className = 'eq3-sublb'; sb.textContent = it.sub;
         ft.appendChild(syn); ft.appendChild(cnt); ft.appendChild(sb); btn.appendChild(ft);
+        // 🆕 v3.7.2 — '더 좋은 장비 미장착' 배지 (같은 부위 장착 장비보다 효과가 높은 보유 장비에만 표시)
+        const upb = document.createElement('i'); upb.className = 'eq3-up'; upb.setAttribute('aria-hidden', 'true'); upb.textContent = '▲'; upb.hidden = true; btn.appendChild(upb);
         btn.addEventListener('click', function () { openEquipDetail(it.id); });
         row.appendChild(btn);
-        eqCards.push({ el: btn, id: it.id, st: null, cnt: cnt, enh: enh, fx: fx, syn: synFill, synBox: syn, img: img, name: it.name, cap: cap });
+        eqCards.push({ el: btn, id: it.id, st: null, cnt: cnt, enh: enh, fx: fx, syn: synFill, synBox: syn, img: img, name: it.name, cap: cap, upb: upb, better: false });
       });
       sec.appendChild(row); elEqGrid.appendChild(sec);
     });
@@ -4260,8 +4322,13 @@
       c.el.title = it.full + ' · ' + it.statName + ' +' + E3.numStr(efx) + '% (장착 대비 ' + (d > 0 ? '+' : '') + E3.numStr(d) + '%)' + ' · 보유 ' + owned + '개' + (on ? ' · 장착 중' : '');
       c.el.dataset.cmp = (d > 0 ? '+' : '') + d;
       c.el.setAttribute('aria-description', cmpTxt);
+      // 🆕 v3.7.2 — 보유 중이면서 아직 장착 전이고, 지금 장착한 것보다 효과가 높으면 '더 좋음' 배지
+      const better = owned > 0 && !on && d > 0;
+      c.better = !!better;
+      c.el.classList.toggle('up', c.better);
+      if (c.upb) c.upb.hidden = !c.better;
     })();
-    c.el.setAttribute('aria-label', it.full + ' · +' + enh + '/' + cap + ' · ' + it.statName + ' ' + E3.numStr(efx) + '% · ' + (on ? '장착 중' : (owned > 0 ? '장착 가능 · ' + owned + '개' : '미보유')));
+    c.el.setAttribute('aria-label', it.full + ' · +' + enh + '/' + cap + ' · ' + it.statName + ' ' + E3.numStr(efx) + '% · ' + (on ? '장착 중' : (owned > 0 ? '장착 가능 · ' + owned + '개' : '미보유')) + (c.better ? ' · 더 좋은 장비' : ''));
     c.el.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 
@@ -4274,14 +4341,49 @@
     try { for (let i = 0; i < cats.length; i++) n += eqBulkPlan(cats[i]).length; } catch (e) { return 0; }
     return n;
   }
+  // 🆕 v3.7.2 — '더 좋은 장비 미장착' 알림: 부위별로 지금 장착한 것보다 효과가 높은 보유 장비 수
+  function eqBetterCounts() {
+    const out = { weapon: 0, armor: 0, ring: 0 };
+    try {
+      if (!E3) return out;
+      ['weapon', 'armor', 'ring'].forEach(function (cat) {
+        const curId = eqEquippedId(cat);
+        const curFx = curId ? E3.equipEffect(curId, E3.clampEnh(curId, S.enh[curId] | 0)) : 0;
+        const own = eqOwnedMap(cat) || {};
+        for (const id in own) {
+          if ((own[id] | 0) <= 0 || id === curId) continue;
+          const it = E3.byId(id); if (!it) continue;
+          const fx = E3.equipEffect(id, E3.clampEnh(id, S.enh[id] | 0));
+          if (fx > curFx + 1e-9) out[cat] = (out[cat] | 0) + 1;
+        }
+      });
+    } catch (e) { /* noop */ }
+    return out;
+  }
+  function refreshEqUpDots(bet) {
+    bet = bet || eqBetterCounts();
+    const map = [[eqSubWeapon, 'weapon', '무기'], [eqSubArmor, 'armor', '방어구'], [eqSubRing, 'ring', '반지']];
+    const dotEl = [document.getElementById('eqUpWeapon'), document.getElementById('eqUpArmor'), document.getElementById('eqUpRing')];
+    for (let i = 0; i < map.length; i++) {
+      const b = map[i][0], cat = map[i][1], nm = map[i][2], n = bet[cat] | 0;
+      if (dotEl[i]) dotEl[i].hidden = !(n > 0);
+      if (b) {
+        b.classList.toggle('up', n > 0);
+        b.setAttribute('aria-label', nm + (n > 0 ? ' · 더 좋은 장비 ' + n + '개 보유' : ''));
+      }
+    }
+    return bet;
+  }
   function refreshEqDot() {
-    if (!elEqDot) return 0;
     const n = eqSynthAnyCount();
-    const sig = n > 0 ? ('1|' + n) : '0';
+    const bet = refreshEqUpDots();
+    const nb = (bet.weapon | 0) + (bet.armor | 0) + (bet.ring | 0);
+    if (!elEqDot) return n;
+    const sig = (n > 0 ? 1 : 0) + '|' + n + '|' + (nb > 0 ? 1 : 0) + '|' + nb;
     if (sig === eqDotSig) return n;
     eqDotSig = sig;
-    elEqDot.hidden = !(n > 0);
-    if (elTabEq) elTabEq.setAttribute('aria-label', n > 0 ? ('장비 · 합성 가능 ' + n + '건') : '장비');
+    elEqDot.hidden = !(n > 0 || nb > 0);
+    if (elTabEq) elTabEq.setAttribute('aria-label', '장비' + (n > 0 ? ' · 합성 가능 ' + n + '건' : '') + (nb > 0 ? ' · 더 좋은 장비 ' + nb + '개 보유' : ''));
     return n;
   }
   function refreshEq() {
@@ -4430,14 +4532,33 @@
   // ══════════════ ✨ 소환 서브탭 (상점 탭 → [✨ 소환 | 💎 상점]) — 🆕 2026-12-25 소환 분리 ══════════════
   //  · 소환 Lv.(장비·스킬 공용) + 게이지 + [확률표] 한 줄 · 그 아래 소환 4카드: ⚔️ 무기 · 🛡️ 방어구 · 💍 반지 · ✨ 스킬
   //  · 카드마다 [1회 10] [10연차 100] [30연차 270 −10%] — 10·30연차는 ZIP(9) 마법진 결과 모달 그대로
-  // 🛒 v3.7.1 — 카드 4종 메타: 이름 · 괄호 안 능력치 · 왼쪽 큰 아이콘(실제 도트) · 카드 강조색(k-<cat>)
-  //   · item: 장비는 그 등급 아이콘 id(E3) · 스킬은 스킬 id(S10) → summonEmblem 이 도트로 바꾼다 (없으면 glyph 대체)
+  // 🛒 v3.7.1 — 카드 4종 메타: 이름 · 괄호 안 능력치 · 왼쪽 큰 아이콘 · 카드 강조색(k-<cat>)
+  //   · item: 장비는 그 등급 아이콘 id(E3) · 스킬은 스킬 id(S10) → summonEmblemUrl 이 도트로 바꾼다 (v3.7.2 부터 카드 아이콘은 심플 SVG 4종)
   const SUMMON_KINDS = [
     { cat: 'weapon', glyph: '⚔️', name: '무기 소환',   stat: '공격력', sub: '무기 24종 · T1→T4', kind: 'equip', item: 'myth_4' },
     { cat: 'armor',  glyph: '🛡️', name: '방어구 소환', stat: 'HP',     sub: '방어구 24종 · HP%', kind: 'equip', item: 'a3_4' },
     { cat: 'ring',   glyph: '💍', name: '반지 소환',   stat: '증폭',   sub: '반지 24종 · 증폭%', kind: 'equip', item: 'r5_4' },
     { cat: 'skill',  glyph: '✨', name: '스킬 소환',   stat: '17종',   sub: '스킬 17종 · 신규 7종 포함', kind: 'skill', item: 'galaxy_rush_5' },
   ];
+  // 🧹 v3.7.2 — 카드 왼쪽 아이콘: 복잡한 고퀄 PNG 도트 → 한눈에 알아보는 심플 인라인 SVG 4종 (파일 추가 0 · 56파일 유지)
+  //   · 무기 = 검 · 방어구 = 방패 · 반지 = 보석 반지 · 스킬 = 스킬북(마법책)
+  //   · 색: 메인 선 = 카드 강조색(--sc) · 포인트 선 = 밝은 흰색(.smi-2) · 면 채움 = 강조색 반투명(.smi-f)
+  const SUM_ICON_SVG = {
+    weapon: '<svg class="smi" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path class="smi-2" d="m16 16 4 4"/><path class="smi-2" d="m19 21 2-2"/></svg>',
+    armor: '<svg class="smi" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path class="smi-2" d="m9 12 2 2 4-4"/></svg>',
+    ring: '<svg class="smi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="5.4"/><path class="smi-f" d="M8.4 2.6h7.2L18.4 6.6 12 11.4 5.6 6.6z"/><path class="smi-2" d="M9.7 2.6 12 6.6l2.3-4M12 6.6v4.8"/></svg>',
+    skill: '<svg class="smi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path class="smi-f" d="M12 6.4l1.1 2.5 2.5 1.1-2.5 1.1L12 13.6l-1.1-2.5-2.5-1.1 2.5-1.1z"/></svg>',
+  };
+  // 1회 버튼 내용 — 무료 횟수가 남았으면 [1회 / ▶ 무료 5/5], 다 쓰면 [1회 / 💎 400]
+  function sumOneHtml(free, st, costs) {
+    if (free) return '<span class="sb-t">1회</span><span class="sb-c"><i class="sf-play" aria-hidden="true">▶</i><span class="sf-t">무료</span><b class="sf-n">' + st.left + '/' + st.max + '</b><i class="sum-free-dot" aria-hidden="true"></i></span>';
+    return '<span class="sb-t">1회</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b class="sf-n">' + plainNum(costs[1]) + '</b></span>';
+  }
+  function sumOneAria(k, free, st, costs) {
+    return free
+      ? (k.name + ' 1회 무료 소환 · 오늘 남은 ' + st.left + '/' + st.max + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)')
+      : (k.name + ' 1회 · 별빛 다이아 ' + plainNum(costs[1]));
+  }
   // 카드 왼쪽 큰 아이콘 URL — 장비는 그 등급 도트(pack_equip 데이터 URL) · 스킬은 스킬 논리 경로(pack_skill10 → img.src 대입 시 shim 이 데이터 URL 로 치환). 없으면 '' → 글리프
   function summonEmblemUrl(k) {
     let url = '';
@@ -4454,15 +4575,17 @@
   // 할인 배지(%) — 1회 단가 × 30 대비 30연차 절약률 (400/3500/9000 → 25%)
   function summonSalePct(costs) { return Math.max(0, Math.round((1 - costs[30] / (costs[1] * 30)) * 100)); }
   // 카드 1장 = 3행 고정 구조 (절대위치 0 · flex 정상 흐름)
-  //   ① .sum-head  [P 확률표] · 제목(능력치) · [▶ 무료 N/5]
-  //   ② .sum-main  큰 아이콘(.sum-ic) + [1회 · 10회 · 30회] (.sum-btns 3열 그리드)
+  //   ① .sum-head  [P 확률표] · 제목(능력치)            ← v3.7.2: 따로 있던 [▶ 무료 5/5] 버튼 삭제
+  //   ② .sum-main  심플 아이콘(.sum-ic) + [1회(무료 통합) · 10회 · 30회] (.sum-btns 3열 그리드)
   //   ③ .sum-gage  Lv. + 게이지(.sum-bar) + 진행/필요(.sum-cnt) — 누르면 다음 확정 보상 안내
   function buildSummonCards() {
     if (!elSumCards) return;
     elSumCards.innerHTML = '';
+    const st0 = adFreeState();
     SUMMON_KINDS.forEach(function (k) {
       const costs = summonCosts(k.kind);
       const sale = summonSalePct(costs);
+      const free0 = st0.left > 0;
       const card = document.createElement('div');
       card.className = 'sum-card k-' + k.cat; card.dataset.kind = k.cat; card.dataset.pool = poolOfKind(k.cat); card.setAttribute('role', 'listitem');
       card.title = k.name + ' (' + k.stat + ') · ' + k.sub;
@@ -4470,12 +4593,11 @@
         '<div class="sum-head">' +
           '<button class="sum-p" type="button" data-odds="' + k.cat + '" aria-label="' + k.name + ' 확률표 보기" title="' + k.name + ' 확률표"><i aria-hidden="true">P</i><span>확률표</span></button>' +
           '<b class="sum-title">' + k.name + '<em> (' + k.stat + ')</em></b>' +
-          '<button class="sum-free can" type="button" data-free="1" aria-label="' + k.name + ' 무료 소환 · 오늘 남은 ' + AD_FREE_MAX + '/' + AD_FREE_MAX + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)"><i class="sf-play" aria-hidden="true">▶</i><span class="sf-t">무료</span><b>' + AD_FREE_MAX + '/' + AD_FREE_MAX + '</b><i class="sum-free-dot" aria-hidden="true"></i></button>' +
         '</div>' +
         '<div class="sum-main">' +
-          '<span class="sum-ic" aria-hidden="true">' + (k.glyph || '') + '</span>' +
+          '<span class="sum-ic" aria-hidden="true">' + (SUM_ICON_SVG[k.cat] || '') + '</span>' +
           '<div class="sum-btns">' +
-            '<button class="sum-btn one" type="button" data-n="1" aria-label="' + k.name + ' 1회 · 별빛 다이아 ' + plainNum(costs[1]) + '"><span class="sb-t">1회</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[1]) + '</b></span></button>' +
+            '<button class="sum-btn one' + (free0 ? ' free' : '') + '" type="button" data-n="1" data-mode="' + (free0 ? 'free' : 'gem') + '" aria-label="' + sumOneAria(k, free0, st0, costs) + '">' + sumOneHtml(free0, st0, costs) + '</button>' +
             '<button class="sum-btn ten" type="button" data-n="10" aria-label="' + k.name + ' 10연차 · 별빛 다이아 ' + plainNum(costs[10]) + '"><span class="sb-t">10회</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[10]) + '</b></span></button>' +
             '<button class="sum-btn thirty" type="button" data-n="30" aria-label="' + k.name + ' 30연차 · 별빛 다이아 ' + plainNum(costs[30]) + ' (' + sale + '% 할인)"><span class="sb-t">30회' + (sale > 0 ? '<i class="eq-sale" aria-hidden="true">-' + sale + '%</i>' : '') + '</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[30]) + '</b></span></button>' +
           '</div>' +
@@ -4488,18 +4610,12 @@
         sumBtns[k.cat][n] = b;
         b.addEventListener('click', function (e) {
           e.stopPropagation();
+          // v3.7.2 — 1회 버튼: 오늘 무료 소환 횟수가 남아 있으면 0💎 무료 소환, 다 쓰면 일반 1회(💎)
+          if (n === 1 && adFreeState().left > 0) { doAdFreePull(k.cat); return; }
           if (k.kind === 'skill') doSkSummon(n); else doSummon(n, k.cat);
         });
       });
-      // 왼쪽 큰 아이콘 — innerHTML 이 아니라 img.src 대입으로 붙인다 (pack shim 이 스킬 논리 경로를 데이터 URL 로 치환)
-      const icEl = card.querySelector('.sum-ic'), emUrl = summonEmblemUrl(k);
-      if (icEl && emUrl) {
-        const im = document.createElement('img'); im.className = 'sum-ic-img'; im.alt = ''; im.draggable = false; im.src = emUrl;
-        icEl.innerHTML = ''; icEl.appendChild(im);
-      }
-      const fb = card.querySelector('[data-free="1"]');
-      adFreeBtns[k.cat] = fb;
-      fb.addEventListener('click', function (e) { e.stopPropagation(); doAdFreePull(k.cat); });
+      adFreeBtns[k.cat] = sumBtns[k.cat][1];   // 무료 소환 상태 표시·pop 대상 = [1회] 버튼 (하루 횟수는 4장 공용)
       const pb = card.querySelector('.sum-p');
       if (pb) pb.addEventListener('click', function (e) { e.stopPropagation(); openOdds(k.cat); });
       const gb = card.querySelector('.sum-gage');
@@ -4510,22 +4626,21 @@
     refreshSummonCards();
     refreshSummonLv(true);
   }
+  // v3.7.2 — 무료 소환을 [1회] 버튼에 통합: 남으면 [1회 ▶ 무료 5/5] · 다 쓰면 [1회 💎 400](다이아 충분 시 앰버 / 부족 시 회색)
   function refreshAdFreeBtns() {
     const st = adFreeState();
+    const free = st.left > 0;
     SUMMON_KINDS.forEach(function (k) {
-      const b = adFreeBtns[k.cat]; if (!b) return;
-      const can = st.left > 0;
-      b.classList.toggle('can', can);
-      b.classList.toggle('done', !can);
-      b.disabled = !can;
-      b.setAttribute('aria-disabled', can ? 'false' : 'true');
-      const tx = b.querySelector('.sf-t'), num = b.querySelector('b'), dot = b.querySelector('.sum-free-dot');
-      if (tx) tx.textContent = can ? '무료' : '완료';
-      if (num) num.textContent = (can ? st.left : 0) + '/' + st.max;
-      if (dot) dot.hidden = !can;
-      b.setAttribute('aria-label', can
-        ? (k.name + ' 무료 소환 · 오늘 남은 ' + st.left + '/' + st.max + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)')
-        : (k.name + ' 무료 소환 · 오늘 완료 0/' + st.max + ' · 매일 자정(KST) 다시 5회'));
+      const b = sumBtns[k.cat] && sumBtns[k.cat][1]; if (!b) return;
+      const costs = summonCosts(k.kind);
+      const canBuy = S.gems >= costs[1];
+      const html = sumOneHtml(free, st, costs);
+      b.classList.toggle('free', free);
+      b.classList.toggle('can', !free && canBuy);
+      b.dataset.mode = free ? 'free' : 'gem';
+      b.setAttribute('aria-label', sumOneAria(k, free, st, costs));
+      b.setAttribute('aria-disabled', (!free && !canBuy) ? 'true' : 'false');
+      if (b._oneHtml !== html) { b.innerHTML = html; b._oneHtml = html; }
     });
     refreshShopDot();   // 🆕 v2.5 — 무료 소환 횟수 변화 = 상점 탭 점 즉시 갱신
   }
@@ -4533,9 +4648,9 @@
     SUMMON_KINDS.forEach(function (k) {
       const costs = summonCosts(k.kind);
       const b = sumBtns[k.cat]; if (!b) return;
-      [1, 10, 30].forEach(function (n) { if (b[n]) b[n].classList.toggle('can', S.gems >= costs[n]); });
+      [10, 30].forEach(function (n) { if (b[n]) b[n].classList.toggle('can', S.gems >= costs[n]); });
     });
-    refreshAdFreeBtns();
+    refreshAdFreeBtns();   // 1회 버튼 = 무료(▶ 무료 N/5) 또는 유료(💎 400) 상태까지 함께 갱신
   }
   // 📺 ▶ 무료 소환 — 원하는 카드(무기·방어구·반지·스킬)에서 0💎 1회 즉시 소환 (하루 공용 5/5 · 소환 Lv 누적 정상 반영)
   function doAdFreePull(kind) {
@@ -5301,11 +5416,77 @@
   if (elGolemWarn) elGolemWarn.addEventListener('pointerdown', onBossIntroTap, { passive: false });
 
   // ───────── 전투 이벤트 처리 (실시간 frame · 고정 dt step/run 공용) ─────────
+  // ════════════════════════════════════════════════════════════════════
+  //  📜 v3.7.2 — 화면 오른쪽 미니 획득 로그(#gainFeed): 골드 · EXP
+  //   · 몬스터 머리 위 큰 '+1.8K' 월드 플로팅(renderer nums) 제거 → 오른쪽 작은 반투명 알약이 아래→위로 올라오며 페이드아웃
+  //   · 위치는 placeShop 이 도크 바로 위(bottom = innerHeight − 도크 top + 8)로 실측 · 최대 5줄 · pointer-events none
+  //   · 숫자: 10만 미만은 쉼표 전체(+1,800) · 10만 이상은 만/억/조/경 축약(fmtKor, +12.3만) — K/M 영문 축약 없음
+  //   · transform/opacity 만 사용 (backdrop-filter 0 · shadowBlur 0) · 200ms 묶음 합산 + 같은 줄 0.9초 안이면 숫자 누적
+  // ════════════════════════════════════════════════════════════════════
+  const GAIN_FEED_MAX = 5;
+  const GAIN_FEED_MS = 1900;
+  const GAIN_FEED_MERGE_MS = 900;
+  const gainFeedRows = [];
+  const gainPend = { gold: 0, exp: 0, timer: 0 };
+  function gainFeedEl() { return document.getElementById('gainFeed'); }
+  function gainFeedText(v) { return '+' + fmtKor(Math.round(v)); }
+  function gainFeedDropRow(row) {
+    clearTimeout(row.hideT); clearTimeout(row.rmT);
+    if (row.el && row.el.parentNode) row.el.parentNode.removeChild(row.el);
+    const i = gainFeedRows.indexOf(row); if (i >= 0) gainFeedRows.splice(i, 1);
+  }
+  function gainFeedArm(row) {
+    clearTimeout(row.hideT); clearTimeout(row.rmT);
+    row.el.classList.remove('out'); row.el.classList.add('in');
+    row.hideT = setTimeout(function () { row.el.classList.remove('in'); row.el.classList.add('out'); }, GAIN_FEED_MS);
+    row.rmT = setTimeout(function () { gainFeedDropRow(row); }, GAIN_FEED_MS + 320);
+  }
+  function gainFeedAdd(kind, val) {
+    const host = gainFeedEl();
+    if (!host || !(val > 0)) return null;
+    const now = (window.performance && performance.now) ? performance.now() : Date.now();
+    const last = gainFeedRows[gainFeedRows.length - 1];
+    if (last && last.kind === kind && last.el === host.lastElementChild && (now - last.at) < GAIN_FEED_MERGE_MS) {
+      last.val += val; last.at = now;
+      const num = last.el.querySelector('.gf-num'); if (num) num.textContent = gainFeedText(last.val);
+      last.el.dataset.val = String(Math.round(last.val));
+      gainFeedArm(last);
+      return last.el;
+    }
+    while (host.children.length >= GAIN_FEED_MAX) {
+      const f = gainFeedRows[0]; if (f) gainFeedDropRow(f); else host.removeChild(host.firstElementChild);
+    }
+    const el = document.createElement('div');
+    el.className = 'gf-row ' + kind;
+    el.dataset.kind = kind; el.dataset.val = String(Math.round(val));
+    el.innerHTML = kind === 'gold'
+      ? '<i class="gf-dot" aria-hidden="true"></i><b class="gf-num">' + gainFeedText(val) + '</b>'
+      : '<span class="gf-lb" aria-hidden="true">EXP</span><b class="gf-num">' + gainFeedText(val) + '</b>';
+    host.appendChild(el);
+    const row = { el: el, kind: kind, val: val, at: now, hideT: 0, rmT: 0 };
+    gainFeedRows.push(row);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { gainFeedArm(row); }); else gainFeedArm(row);
+    return el;
+  }
+  function gainFeedFlush() {
+    gainPend.timer = 0;
+    const g = gainPend.gold, x = gainPend.exp; gainPend.gold = 0; gainPend.exp = 0;
+    if (g > 0) gainFeedAdd('gold', g);
+    if (x > 0) gainFeedAdd('exp', x);
+  }
+  function noteGainFeed(gold, exp) {
+    if (!gainFeedEl()) return;
+    if (gold > 0) gainPend.gold += gold;
+    if (exp > 0) gainPend.exp += exp;
+    if ((gainPend.gold > 0 || gainPend.exp > 0) && !gainPend.timer) gainPend.timer = setTimeout(gainFeedFlush, 200);
+  }
+
   //  ※ 사운드는 순수 사이드이펙트 — 여기서 Sound.* 를 불러도 전투 상태·RNG 는 전혀 변하지 않는다.
   function handleCombatEvent(e) {
     if (e.type === 'swing') Sound.swing(e.kind || 1);
     else if (e.type === 'hit') Sound.hit(e.crit, e.nebula, e.kind || 1);
     else if (e.type === 'kill') {
+      noteGainFeed(e.gold || 0, e.exp || 0);   // 📜 v3.7.2 — 오른쪽 미니 로그(골드 · EXP)
       if (e.dgn) {
         // 🏰 던전 처치 — 보상은 S.dungeon.earn 에만 쌓이고 메인 저장·미션은 건드리지 않는다
         pushKillSfx(); refreshDungeonFight();
@@ -5313,7 +5494,7 @@
         pushKillSfx(); stageGold += e.gold || 0; stageExp += e.exp || 0; if (Missions) { Missions.track('kills', 1); if (e.boss) Missions.track('boss', 1); } saveProgress(); refreshHud();
       }
     }
-    else if (e.type === 'stageClear') { stageGold += e.gold || 0; showClearRibbon(e); if (e.gems > 0) showGemGain(e.gems, e.boss); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }   // 🆕 v3.2.3 — 반복 클리어 안내는 별도 토스트 대신 클리어 배너 안 작은 글씨로
+    else if (e.type === 'stageClear') { noteGainFeed(e.gold || 0, e.exp || 0); stageGold += e.gold || 0; showClearRibbon(e); if (e.gems > 0) showGemGain(e.gems, e.boss); Sound.chestShake(); if (Missions) Missions.track('clears', 1); saveProgress(); refreshHud(); }   // 🆕 v3.2.3 — 반복 클리어 안내는 별도 토스트 대신 클리어 배너 안 작은 글씨로
     else if (e.type === 'stageUp') { hideClearRibbon(); resetStageRewards(); hideGolemWarn(); showBanner('STAGE ' + e.stage); Sound.stageUp(); if (Missions) Missions.refresh(); saveProgress(); refreshHud(); if (sg.open) renderStageModal(true); }   // 🗺️ 새 최고층 도달 즉시 v2.missions.all.maxStage 반영 (이동 직전 최고 기록 유실 방지)
     else if (e.type === 'stageMove') {
       // 🗺️✨ 스테이지 이동 완료 — 배너 + 상승음 + 즉시 저장 · 최고 도달 기록(maxStage)은 절대 내려가지 않는다
@@ -5533,42 +5714,38 @@
   //      같은 틱 수를 돌리면 1× 와 2× 의 이벤트 열이 이벤트 하나까지 같다 (1× === 2× 결정성).
   //  · 스킬 쿨타임·버프 지속·상자 자동 오픈(CLEAR_T)·스테이지 전환·히트스톱·플로팅 숫자/이펙트
   //    (renderer 에 넘기는 dt 도 전진한 틱 합) 가 전부 이 게임 시간을 따라 2× 로 흐른다.
-  //  · 저장: v2.speedMode = '1' | '2' — 누르는 즉시 저장, 재접속하면 그 배속 그대로.
+  //  · ⚡ v3.7.2 — 2× 배속 버튼 삭제: 기본 배속을 상시 FIXED_SPEED(1.25×) 로 고정한다 (기존 세이브에 '1'/'2' 가 있어도 무시).
+  //  · 스킬 쿨타임·버프 지속·상자 자동 오픈(CLEAR_T)·스테이지 전환·히트스톱·플로팅 숫자/이펙트
+  //    (renderer 에 넣는 dt 도 전진한 틱 합) 가 전부 이 게임 시간을 따라 1.25× 로 흐른다.
+  //  · 저장: v2.speedMode 는 '1.25' 로 1회 덮어쓴다 (예전 '1'/'2' 저장값과의 충돌 0).
   const SIM_DT = 1 / 60;
-  const FRAME_MAX_DT = 0.06;   // 한 프레임에 받는 실시간 상한 (기존과 같음 → 2× 에서도 최대 0.12s 게임 시간 · 빨리감기 방지)
-  const SIM_MAX_TICKS = 8;     // 0.06s × 2배속 = 7.2틱 → 8틱이면 전부 소화 (초과분은 버린다)
-  let speedMode = saved.speedMode === 2 ? 2 : 1;
+  const FRAME_MAX_DT = 0.06;   // 한 프레임에 받는 실시간 상한 (기존과 같음 → 1.25× 에서도 빠리감기 방지)
+  const SIM_MAX_TICKS = 8;     // 0.06s × 1.25배속 = 4.5틱 → 8틱이면 전부 소화 (초과분은 버린다)
+  const FIXED_SPEED = 1.25;    // ⚡ v3.7.2 기본 배속 (상시 고정)
+  let speedMode = FIXED_SPEED;
   let simAcc = 0;
   let simTicksTotal = 0;
   let speedPopTimer = 0;
 
   function applySpeedUi() {
-    const on = speedMode === 2;
-    if (elSpeedTxt) elSpeedTxt.textContent = on ? '2×' : '1×';
+    speedMode = FIXED_SPEED;
+    if (elSpeedTxt) elSpeedTxt.textContent = '1.25×';
     if (!elSpeedBtn) return;
-    elSpeedBtn.classList.toggle('on', on);
-    elSpeedBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    elSpeedBtn.setAttribute('aria-label', on ? '배속 전환 · 현재 2배속 (누르면 1배속)' : '배속 전환 · 현재 1배속 (누르면 2배속)');
+    elSpeedBtn.classList.remove('on'); elSpeedBtn.classList.add('off');
+    elSpeedBtn.setAttribute('aria-pressed', 'false');
+    elSpeedBtn.setAttribute('aria-label', '배속 1.25× 고정');
   }
   function setSpeedMode(m, opts) {
-    speedMode = (m === 2 || m === '2') ? 2 : 1;
-    simAcc = 0;   // 배속을 바꿀 때 남은 누적 시간은 버리고 틱 경계에서 깨끗하게 시작
+    speedMode = FIXED_SPEED;   // v3.7.2 — 어떤 값이 들어와도 1.25× 고정
+    simAcc = 0;
     applySpeedUi();
     saved.speedMode = speedMode;
     if (!opts || opts.save !== false) saveOne('speedMode', String(speedMode));
     return speedMode;
   }
-  function toggleSpeed() {
-    const m = setSpeedMode(speedMode === 2 ? 1 : 2);
-    Sound.ui();
-    if (elSpeedBtn) {
-      elSpeedBtn.classList.remove('pop'); void elSpeedBtn.offsetWidth; elSpeedBtn.classList.add('pop');
-      clearTimeout(speedPopTimer);
-      speedPopTimer = setTimeout(function () { elSpeedBtn.classList.remove('pop'); }, 320);
-    }
-    return m;
-  }
+  function toggleSpeed() { return setSpeedMode(FIXED_SPEED); }
   applySpeedUi();
+  try { saveOne('speedMode', String(FIXED_SPEED)); } catch (e) { /* noop */ }
 
   // 실시간 프레임 dt 하나(또는 __V2.step/run 의 고정 dt)를 고정 틱으로 소화한다.
   //  → { events, ticks, dt } — dt 는 이번에 실제로 전진한 게임 시간(히트스톱 정지 틱 제외 · renderer 용)
@@ -5580,9 +5757,9 @@
     if (realDt > FRAME_MAX_DT) realDt = FRAME_MAX_DT;   // 실시간 한 프레임 상한 (step/run 에 큰 dt 가 와도 빨리감기 없음)
     if (realDt > 0) {
       // 🎬🔥 1.0.1 — 보스 등장 연출(WARNING! 3.0초)은 배속과 무관하게 '실제 시간(real dt)'으로 흐른다
-      //   · 2× 에서도 연출 동안은 1× 속도(60틱/초)로 누적 → 1×·2× 모두 약 3.0초 (기존 2× 는 1.5초로 빠르게 지나감)
-      //   · 틱은 여전히 고정 1/60 · 연출이 끝나면 다시 speedMode 배속 → 같은 틱 수열 = 1× === 2× (난수·보상 동일)
-      simAcc += realDt * ((speedMode !== 1 && combat.introActive()) ? 1 : speedMode);
+      //   · 틱은 여전히 고정 1/60 · 연출이 끝나면 다시 speedMode(1.25×) 배속
+      //   · ⚡ v3.7.2 — 2× 토글 삭제로 speedMode 는 항상 1.25
+      simAcc += realDt * (combat.introActive() ? 1 : speedMode);
       while (simAcc + 1e-9 >= SIM_DT && ticks < SIM_MAX_TICKS) {
         simAcc = Math.max(0, simAcc - SIM_DT);
         ticks++; simTicksTotal++;
@@ -7160,7 +7337,7 @@
     if (elDgnBtnBadge) { elDgnBtnBadge.hidden = n <= 0; elDgnBtnBadge.textContent = n > 9 ? '9+' : String(n); }
     elDgnBtn.classList.toggle('has', n > 0);
     elDgnBtn.classList.toggle('empty', n <= 0);
-    elDgnBtn.setAttribute('aria-label', n > 0 ? ('던전 열기 · 오늘 남은 무료 입장권 ' + n + '장') : '던전 열기 · 오늘 남은 무료 입장권 없음 (매일 자정에 2장씩 리셋)');
+    elDgnBtn.setAttribute('aria-label', n > 0 ? ('월드맵 열기 · 오늘 남은 무료 입장권 ' + n + '장') : '월드맵 열기 · 오늘 남은 무료 입장권 없음 (매일 자정에 2장씩 리셋)');
   }
   function openDungeonModal(opts) {
     if (!elDgnModal) return false;
@@ -8221,9 +8398,9 @@
     const eqTotal = E.ITEMS.weapon.length + E.ITEMS.armor.length + E.ITEMS.ring.length;
     const eqOwn = eqCount.weapon + eqCount.armor + eqCount.ring;
 
-    // ── 현재 장착 스킬 6개 미니 아이콘 ──
+    // ── 현재 장착 스킬 8개 미니 아이콘 ──
     const eqSkills = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < SLOT_MAX; i++) {
       const sid = S.skills.slots[i] || null;
       const it = sid ? D.byId(sid) : null;
       if (!it) { eqSkills.push(null); continue; }
@@ -8319,8 +8496,9 @@
       '<span class="st-tile-sub">' + (it.sub || '') + '</span></div>';
   }
   function skillsTileHtml(slots) {
-    let h = '<div class="st-tile wide" data-k="equippedSkills"><span class="st-tile-lb">현재 장착 스킬 6/6</span><div class="st-skills">';
-    for (let i = 0; i < 6; i++) {
+    const eqN = (slots || []).slice(0, SLOT_MAX).filter(function (v) { return !!v; }).length;
+    let h = '<div class="st-tile wide" data-k="equippedSkills"><span class="st-tile-lb">현재 장착 스킬 ' + eqN + '/' + SLOT_MAX + '</span><div class="st-skills">';
+    for (let i = 0; i < SLOT_MAX; i++) {
       const s = slots[i];
       if (!s) { h += '<div class="st-sk empty" data-id=""><span class="st-sk-ico" aria-hidden="true">—</span><span class="st-sk-nm">빈 슬롯</span></div>'; continue; }
       h += '<div class="st-sk" data-id="' + s.id + '" title="' + s.name + ' · ' + s.gradeName + ' Lv.' + s.lv + '" style="--gc:' + s.col + ';--gg:' + s.glow + '">' +
@@ -10111,20 +10289,40 @@
   let guideHiTimer = 0;
   const GUIDE_KEY = 'v2.onboard';
   const GUIDE_REWARD = 300;   // 🆕 v3.7 다이아 ×100 (3 → 300)
-  const GUIDE_ORDER = ['atk', 'summon', 'equip', 'up', 'boss'];
+  //   · 🆕 v3.7.2 — 6단계: 신규 유저는 스킬이 잠긴 채 시작 → [스킬 소환 1회] 단계에서 첫 스킬 해금 (무료 5/5 통합으로 0💎 체험)
+  const GUIDE_ORDER = ['atk', 'summon', 'skill', 'equip', 'up', 'boss'];
   const GUIDE_TXT = {
     atk: '강화 탭에서 공격력 1회 강화',
     summon: '소환 1회 해보기',
-    equip: '획득한 장비·스킬 1개 장착',
+    skill: '상점에서 스킬 소환 1회 (무료!)',
+    equip: '획득한 스킬·장비 1개 장착',
     up: '최대 체력·치명타 강화 1회',
     upSynth: '최대 체력·치명타 강화 또는 합성',
     boss: '보스 도전 또는 던전 입장',
   };
+  function guideSkillOwned() {
+    let n = 0;
+    try { for (const id in S.skills.owned) n += (S.skills.owned[id] | 0); } catch (e) { /* noop */ }
+    return n;
+  }
   var elGuideBar = document.getElementById('guideBar');     // var: 부팅 초기 showTitle()→refreshGuideBar() 호출 시 TDZ 안전 (선언 전 undefined → guard)
   var elGuideGo = document.getElementById('guideGo');
-  var elGuideSkip = document.getElementById('guideSkip');
+  var elGuideSkip = document.getElementById('guideSkip');   // v3.7.2 — 화면의 × 버튼은 제거(최소화 토글 #guideMin 으로 교체) · 검증 훅 guideSkipNow() 전용
+  var elGuideMin = document.getElementById('guideMin');
+  var elGuideOpen = document.getElementById('guideOpen');
   var elGuideStep = document.getElementById('guideStep');
+  var elGuideStepMini = document.getElementById('guideStepMini');
   var elGuideTxt = document.getElementById('guideTxt');
+  const GUIDE_MIN_KEY = 'v2.guideMin';   // v3.7.2 — 최소화(접힘) 상태 '1'/'0' · 새로고침 유지
+  let guideMin = false;
+  function guideMinLoad() { try { guideMin = lsGet(GUIDE_MIN_KEY) === '1'; } catch (e) { guideMin = false; } }
+  function guideMinSave() { try { lsSet(GUIDE_MIN_KEY, guideMin ? '1' : '0'); } catch (e) { /* noop */ } }
+  function guideSetMin(v) {
+    guideMin = !!v; guideMinSave(); guideSig = '';
+    refreshGuideBar();
+    try { Sound.ui(); } catch (e) { /* noop */ }
+    return guideMin;
+  }
 
   function guideSaveState() { try { localStorage.setItem(GUIDE_KEY, JSON.stringify(guide)); } catch (e) { /* noop */ } }
   function guideSlotsSig() { try { return (S.skills && S.skills.slots ? S.skills.slots : []).join(','); } catch (e) { return ''; } }
@@ -10150,6 +10348,7 @@
     return {
       atk: (S.lv.atk | 0) >= 1,
       summon: guideSummonTotal() >= 1,
+      skill: guideSkillOwned() >= 1,
       equip: !!(S.weapon && S.weapon !== 'normal_1') || !!(S.armor && S.armor !== 'a0_1') || !!(S.ring && S.ring !== 'r0_1') || (!!guide.sk0 && guideSlotsSig() !== guide.sk0),
       up: ((S.lv.hp | 0) >= 1 || (S.lv.crit | 0) >= 1 || guideMergeCount() >= 1),
       boss: (stageBestReached() >= 10 || !!S.bossGate || guideDungeonUsed()),
@@ -10182,6 +10381,7 @@
     }
     guideReady = true;
     guideSig = '';
+    guideMinLoad();   // v3.7.2 — 접힘 상태 복원 (새로고침 유지)
   }
   // 같은 상단 대역(90~118)을 쓰는 연출·HUD 가 떠 있으면 잠시 숨긴다 → 겹침 0px
   function guideVisible() {
@@ -10231,17 +10431,23 @@
     const cur = guideCurKey();
     const vis = guideVisible();
     const txt = cur ? (cur === 'up' && guideSynthCount() > 0 ? GUIDE_TXT.upSynth : GUIDE_TXT[cur]) : '';
-    const idx = cur ? (GUIDE_ORDER.indexOf(cur) + 1) : 5;
-    const sig = [vis ? 1 : 0, cur || '-', txt, idx].join('|');
+    const idx = cur ? (GUIDE_ORDER.indexOf(cur) + 1) : GUIDE_ORDER.length;
+    const stepMax = GUIDE_ORDER.length;
+    const sig = [vis ? 1 : 0, cur || '-', txt, idx, guideMin ? 1 : 0].join('|');
     if (sig !== guideSig) {
       guideSig = sig;
       elGuideBar.hidden = !vis;
+      elGuideBar.classList.toggle('min', !!guideMin);   // v3.7.2 — 접힘 = 작은 '1/5 가이드 ▾' 미니 알약
       document.body.classList.toggle('guide-on', !!vis);   // +💎 플로팅·CSS 자리 조정용
+      if (elGuideMin) { elGuideMin.hidden = !!guideMin; elGuideMin.setAttribute('aria-expanded', guideMin ? 'false' : 'true'); }
+      if (elGuideOpen) { elGuideOpen.hidden = !guideMin; elGuideOpen.setAttribute('aria-expanded', guideMin ? 'true' : 'false'); }
       if (vis) {
-        if (elGuideStep) elGuideStep.textContent = idx + '/5';
+        if (elGuideStep) elGuideStep.textContent = idx + '/' + stepMax;
+        if (elGuideStepMini) elGuideStepMini.textContent = idx + '/' + stepMax;
         if (elGuideTxt) elGuideTxt.textContent = txt;
-        elGuideGo.setAttribute('aria-label', '초보자 가이드 ' + idx + '/5 · ' + txt + ' · 탭하면 해당 화면으로 이동');
-        elGuideBar.setAttribute('aria-label', '초보자 가이드 ' + idx + '/5');
+        elGuideGo.setAttribute('aria-label', '초보자 가이드 ' + idx + '/' + stepMax + ' · ' + txt + ' · 탭하면 해당 화면으로 이동');
+        if (elGuideOpen) elGuideOpen.setAttribute('aria-label', '초보자 가이드 ' + idx + '/' + stepMax + ' · ' + txt + ' · 탭하여 가이드 펼치기');
+        elGuideBar.setAttribute('aria-label', '초보자 가이드 ' + idx + '/' + stepMax + (guideMin ? ' (최소화됨)' : ''));
       }
     }
     return vis;
@@ -10265,7 +10471,7 @@
     try {
       const eq = {}; (S.skills.slots || []).forEach(function (id) { if (id) eq[id] = 1; });
       for (const id in S.skills.owned) {
-        if ((S.skills.owned[id] | 0) > 0 && !eq[id] && S10 && S10.gradeOf(id) >= 2) return 'skill';
+        if ((S.skills.owned[id] | 0) > 0 && !eq[id] && S10 && S10.gradeOf(id) >= 1) return 'skill';   // v3.7.2 — 등급 무관: 보유 스킬이 아직 장착 전이면 스킬 탭 [최강 자동] 안내
       }
     } catch (e) { /* noop */ }
     return 'equip';
@@ -10278,13 +10484,15 @@
     closeMenu(); closeSettings(); closeNotice(); closeMail(); closeAdScroll(); closeAttend(); closeAch(); if (ms && ms.open) closeMissions();
     let tab = 'upgrade', hi = [];
     if (k === 'atk') { tab = 'upgrade'; hi = ['.up-list .up-row[data-key="atk"]']; }
-    else if (k === 'summon') { tab = 'shop'; hi = ['#sumCards .sum-card:not([hidden]) .sum-free']; }
-    else if (k === 'equip') { tab = guideEquipTab(); hi = [tab === 'skill' ? '#skAuto' : '#eqAuto']; }
+    else if (k === 'summon') { tab = 'shop'; hi = ['#sumCards .sum-card:not([hidden]) .sum-btn.one']; }
+    else if (k === 'skill') { tab = 'shop'; hi = ['#sumCards .sum-card[data-kind="skill"] .sum-btn.one']; }
+    else if (k === 'equip') { tab = guideEquipTab(); hi = [tab === 'skill' ? '#skAuto' : '.eq3-sub.on']; }   // v3.7.2 — 최강 자동 장착 버튼 삭제로 장비 탭은 부위 탭을 반짝임
     else if (k === 'up') { tab = 'upgrade'; hi = ['.up-list .up-row[data-key="hp"]', '.up-list .up-row[data-key="crit"]']; }
     else if (k === 'boss') { tab = 'dungeon'; hi = ['#dgHub .hub-q[data-kind="gold"]']; }
     if (tab === 'dungeon') { openDungeonModal({ silent: true }); }   // 🏰 v3.5 — 던전은 하단 탭이 아닌 전용 모달로 안내
     else if (document.body.dataset.tab !== tab) setTab(tab);
-    if (k === 'summon' && shopSub !== 'summon') setShopSub('summon');
+    if ((k === 'summon' || k === 'skill') && shopSub !== 'summon') setShopSub('summon');
+    if (k === 'skill') { try { const c = document.querySelector('#sumCards .sum-card[data-kind="skill"]'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' }); } catch (e) { /* noop */ } }
     const n = guidePulse(hi);
     return { ok: true, step: k, tab: tab, pulse: n };
   }
@@ -10301,6 +10509,8 @@
   }
   if (elGuideGo) elGuideGo.addEventListener('click', function (e) { e.stopPropagation(); guideGo(); });
   if (elGuideSkip) elGuideSkip.addEventListener('click', function (e) { e.stopPropagation(); guideSkipNow(); });
+  if (elGuideMin) elGuideMin.addEventListener('click', function (e) { e.stopPropagation(); guideSetMin(true); });
+  if (elGuideOpen) elGuideOpen.addEventListener('click', function (e) { e.stopPropagation(); guideSetMin(false); });
 
   menuNotifyReady = true;
   attNormalize();
@@ -11776,17 +11986,22 @@
         const r = elGuideBar ? elGuideBar.getBoundingClientRect() : null;
         return {
           ready: guideReady, active: !!(guide && !guide.fin && !guide.skip), visible: elGuideBar ? !elGuideBar.hidden : false,
-          step: key, index: key ? (GUIDE_ORDER.indexOf(key) + 1) : 5, stepNo: elGuideStep ? elGuideStep.textContent : '', stepText: elGuideTxt ? elGuideTxt.textContent : '',
+          step: key, index: key ? (GUIDE_ORDER.indexOf(key) + 1) : GUIDE_ORDER.length, stepNo: elGuideStep ? elGuideStep.textContent : '', stepText: elGuideTxt ? elGuideTxt.textContent : '',
           cond: cond, data: guide ? JSON.parse(JSON.stringify(guide)) : null, stored: lsGet(GUIDE_KEY), reward: GUIDE_REWARD,
           rect: (r && r.width) ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } : null,
+          min: !!guideMin, minBtn: elGuideMin ? { hidden: !!elGuideMin.hidden, rect: (function () { const q = elGuideMin.getBoundingClientRect(); return q.width ? { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom), w: Math.round(q.width), h: Math.round(q.height) } : null; })(), expanded: elGuideMin.getAttribute('aria-expanded') } : null,
+          openBtn: elGuideOpen ? { hidden: !!elGuideOpen.hidden, text: elGuideOpen.textContent.replace(/\s+/g, ' ').trim(), rect: (function () { const q = elGuideOpen.getBoundingClientRect(); return q.width ? { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom), w: Math.round(q.width), h: Math.round(q.height) } : null; })(), expanded: elGuideOpen.getAttribute('aria-expanded') } : null,
+          minStored: (function () { try { return localStorage.getItem(GUIDE_MIN_KEY); } catch (e) { return null; } })(),
           hi: document.querySelectorAll('.gb-hi').length,
           steps: GUIDE_ORDER.slice(), texts: Object.assign({}, GUIDE_TXT),
         };
       },
       go: function () { const r = guideGo(); refreshHud(); return r; },
       skip: function () { const r = guideSkipNow(); refreshHud(); return r; },
+      min: function (v) { if (v === undefined) return guideMin; const r = guideSetMin(v); refreshHud(); return r; },
+      toggleMin: function () { const r = guideSetMin(!guideMin); refreshHud(); return r; },
       refresh: function () { return refreshGuideBar(); },
-      reset: function () { try { localStorage.removeItem(GUIDE_KEY); } catch (e) { /* noop */ } guide = null; guideReady = false; guideSig = ''; guideInit(); refreshHud(); return true; },
+      reset: function () { try { localStorage.removeItem(GUIDE_KEY); localStorage.removeItem(GUIDE_MIN_KEY); } catch (e) { /* noop */ } guide = null; guideReady = false; guideMin = false; guideSig = ''; guideInit(); refreshHud(); return true; },
     },
     // 🔊 사운드 보드 검증 훅 (engine/sfx.js — Web Audio 합성 + 4테마 BGM)
     audio: {
@@ -12065,7 +12280,7 @@
           bar: null,
           cards: Array.prototype.slice.call(document.querySelectorAll('#sumCards .sum-card')).map(function (c) {
             const r = c.getBoundingClientRect();
-            const gq = c.querySelector('.sum-gage'), oq = c.querySelector('.sum-p'), fq = c.querySelector('.sum-free');
+            const gq = c.querySelector('.sum-gage'), oq = c.querySelector('.sum-p'), fq = c.querySelector('.sum-btn.one.free');
             return { kind: c.dataset.kind, pool: c.dataset.pool, cls: c.className, hidden: !!c.hidden, text: c.innerText.replace(/\s+/g, ' ').trim(),
               title: (c.querySelector('.sum-title') || {}).textContent || '', lv: (c.querySelector('.sum-glv') || {}).textContent || '', cnt: (c.querySelector('.sum-cnt') || {}).textContent || '',
               fill: ((c.querySelector('.sum-bar i') || {}).style || {}).width || '',
@@ -12197,7 +12412,7 @@
             bodyCls: elSkBody ? elSkBody.className : null,
             barToGridGap: (function () { if (!b || b.hidden) return null; const r = b.getBoundingClientRect(); const g = document.getElementById('s10Grid').getBoundingClientRect(); return Math.round(g.top - r.bottom); })(),
             barToLoadGap: (function () { if (!b || b.hidden || !elS10Load) return null; const r = b.getBoundingClientRect(); return Math.round(r.top - elS10Load.getBoundingClientRect().bottom); })(),
-            onTargetCount: (function () { let n = 0; for (let i = 0; i < 6; i++) if (S.skills.slots[i]) n++; return n; })() };
+            onTargetCount: (function () { let n = 0; for (let i = 0; i < SLOT_MAX; i++) if (S.skills.slots[i]) n++; return n; })() };
         },
         enter: function (fam) { return enterSwapMode(fam); },
         exit: function (why) { return exitSwapMode(why || 'hook'); },
@@ -12291,17 +12506,33 @@
       },
     },
     setAuto: function (b) { const v = combat.setAuto(b); refreshHud(); return v; },
-    // ── ⚡ 1× ↔ 2× 무료 상시 배속 토글 (PREVIEW 2026-12-25) — 검증/캡처 훅 ──
+    // ── 📜 v3.7.2 미니 획득 로그(골드·EXP) 검증 훅 ──
+    gainFeed: {
+      state: function () {
+        const host = document.getElementById('gainFeed');
+        const r = host ? host.getBoundingClientRect() : null;
+        return {
+          rect: r ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) } : null,
+          rows: host ? Array.prototype.slice.call(host.children).map(function (c) { const q = c.getBoundingClientRect(); return { kind: c.dataset.kind, val: c.dataset.val, text: c.querySelector('.gf-num').textContent, cls: c.className, rect: { l: Math.round(q.left), t: Math.round(q.top), r: Math.round(q.right), b: Math.round(q.bottom) } }; }) : [],
+          pending: { gold: gainPend.gold, exp: gainPend.exp },
+        };
+      },
+      push: function (kind, val) { return !!gainFeedAdd(kind || 'gold', +val || 0); },
+      fmt: function (v) { return gainFeedText(v); },
+      clear: function () { while (gainFeedRows.length) gainFeedDropRow(gainFeedRows[0]); gainPend.gold = 0; gainPend.exp = 0; return true; },
+    },
+    // ── ⚡ 배속 (v3.7.2 — 2× 토글 삭제 · 1.25× 상시 고정) 검증/캡처 훅 ──
     speed: {
       mode: function () { return speedMode; },
       set: function (m) { return setSpeedMode(m, { save: true }); },
       toggle: function () { return toggleSpeed(); },
       state: function () {
         return {
-          mode: speedMode, text: elSpeedTxt ? elSpeedTxt.textContent : '',
+          mode: speedMode, fixed: FIXED_SPEED, text: elSpeedTxt ? elSpeedTxt.textContent : '',
           on: !!(elSpeedBtn && elSpeedBtn.classList.contains('on')),
           pressed: elSpeedBtn ? elSpeedBtn.getAttribute('aria-pressed') : null,
           aria: elSpeedBtn ? elSpeedBtn.getAttribute('aria-label') : '',
+          btnExists: !!elSpeedBtn,
           stored: lsGet(K.speedMode), tick: SIM_DT, acc: simAcc, ticks: simTicksTotal, time: timeSec,
           visible: !!(elSpeedBtn && elSpeedBtn.offsetParent !== null),
         };
@@ -12398,7 +12629,7 @@
         const st = adFreeState();
         return { date: st.date, today: st.today, used: st.used, max: st.max, left: st.left,
           stored: (function () { try { return localStorage.getItem(K.adFreePull); } catch (e) { return null; } })(),
-          btns: SUMMON_KINDS.map(function (k) { const b = adFreeBtns[k.cat]; return b ? { kind: k.cat, text: b.innerText.replace(/\s+/g, ' ').trim(), can: b.classList.contains('can'), done: b.classList.contains('done'), disabled: !!b.disabled, aria: b.getAttribute('aria-label') } : null; }) };
+          btns: SUMMON_KINDS.map(function (k) { const b = adFreeBtns[k.cat]; return b ? { kind: k.cat, text: b.innerText.replace(/\s+/g, ' ').trim(), can: b.classList.contains('can'), free: b.classList.contains('free'), disabled: !!b.disabled, aria: b.getAttribute('aria-label') } : null; }) };
       },
       pull: function (kind) { return doAdFreePull(kind || 'weapon'); },
       set: function (date, used) { adFreePull = { date: date || adFreeToday(), used: Math.max(0, used | 0) }; saveAdFree(); refreshAdFreeBtns(); refreshHud(); return adFreeState(); },

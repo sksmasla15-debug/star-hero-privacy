@@ -339,10 +339,12 @@ window.V2Skills10 = (function () {
   const DEFAULT_LV = {};
   // 기본 지급은 기존 10계열 1 일반만 — 신규 7종은 미보유(소환 획득) 로 시작하고 기존 세이브에도 새로 지급하지 않는다
   FAMILIES.forEach(function (f) { if (f.fixedGrade) return; DEFAULT_OWNED[f.id + '_1'] = 1; DEFAULT_LV[f.id + '_1'] = 1; });
+  // 🆕 v3.7.2 — 장착 퀵슬롯 6 → 8칸 (퀵슬롯만 확장 · 스킬 17종/HIT·CD 변경 0) · 기본 프리셋도 8칸(뒤 2칸은 빈 슬롯)
+  const SLOT_MAX = 8;
   const DEFAULT_PRESETS = [
-    ['meteor', 'crescent', 'judgement', 'explosion', 'battle_momentum', 'starlight_acceleration'],   // ① 기본 = 기존 4액티브 + 전장의 기세 + 별빛 가속
-    ['meteor', 'galaxy_rush', 'time_distortion', 'constellation_tenacity', 'battle_momentum', 'explosion'],   // ② 쇄도 · 왜곡
-    ['galaxy_rush', 'golden_harvest', 'starlight_acceleration', 'constellation_tenacity', 'time_distortion', 'crescent'],   // ③ 수확 · 가속
+    ['meteor', 'crescent', 'judgement', 'explosion', 'battle_momentum', 'starlight_acceleration', null, null],   // ① 기본 = 기존 4액티브 + 전장의 기세 + 별빛 가속
+    ['meteor', 'galaxy_rush', 'time_distortion', 'constellation_tenacity', 'battle_momentum', 'explosion', null, null],   // ② 쇄도 · 왜곡
+    ['galaxy_rush', 'golden_harvest', 'starlight_acceleration', 'constellation_tenacity', 'time_distortion', 'crescent', null, null],   // ③ 수확 · 가속
   ];
   const ROLE_ORDER = ['active', 'buff', 'special', 'passive'];
 
@@ -350,7 +352,7 @@ window.V2Skills10 = (function () {
     GRADES: GRADES, FEEL: FEEL, TUNE: TUNE, GALAXY: GALAXY, FAMILIES: FAMILIES, LIST: LIST, NEW: NEW, BY_GRADE: BY_GRADE, familiesForGrade: familiesForGrade, DEFAULT_FAMILIES: FAMILIES.filter(function (f) { return !f.fixedGrade; }), JUDGEMENT_RADIUS: JUDGEMENT_RADIUS, EXPLOSION_RADIUS: EXPLOSION_RADIUS,
     RATES: RATES, SKILL_RATES: SKILL_RATES, ratesFor: ratesFor, individualRates: individualRates, bulkMergePlan: bulkMergePlan, COST_ONE: COST_ONE, COST_FIVE: COST_FIVE, COST_TEN: COST_TEN, COST_THIRTY: COST_THIRTY, MERGE_NEED: MERGE_NEED, MERGE_MAX_GRADE: MERGE_MAX_GRADE, ENH_COST: ENH_COST, enhNeed: enhNeed, canMergeGrade: canMergeGrade, mergePool: mergePool, randomMergeTarget: randomMergeTarget, TGT_ADD: TGT_ADD, GRADE_DMG: GRADE_DMG, LV_STEP: LV_STEP, LV_STEP_PCT: LV_STEP_PCT, LV_MAX: LV_MAX, SPD_CAP: SPD_CAP,
     WAVE_FALLOFF: WAVE_FALLOFF, DEBUFF_CAP: DEBUFF_CAP, SHIELD_DR_CAP: SHIELD_DR_CAP, TIME_CUT_CAP: TIME_CUT_CAP, LEECH_PER_SEC_CAP: LEECH_PER_SEC_CAP,
-    DEFAULT_OWNED: DEFAULT_OWNED, DEFAULT_LV: DEFAULT_LV, DEFAULT_PRESETS: DEFAULT_PRESETS, ROLE_ORDER: ROLE_ORDER,
+    DEFAULT_OWNED: DEFAULT_OWNED, DEFAULT_LV: DEFAULT_LV, DEFAULT_PRESETS: DEFAULT_PRESETS, SLOT_MAX: SLOT_MAX, ROLE_ORDER: ROLE_ORDER,
     byId: byId, familyOf: familyOf, familyInfo: familyInfo, gradeOf: gradeOf, gradeInfo: gradeInfo, nextId: nextId, targetText: targetText,
     lvMul: lvMul, pctMul: pctMul, waveFalloffSum: waveFalloffSum, totalMult: totalMult, pct: pct, pctText: pctText, bestOwned: bestOwned, roll: roll,
   };
