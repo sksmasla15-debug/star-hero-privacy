@@ -660,8 +660,9 @@
   const elSummonPane = document.getElementById('summonPane');
   const elStorePane = document.getElementById('storePane');
   const elSumCards = document.getElementById('sumCards');
-  const elSmSlvNum = document.getElementById('smSlvNum'), elSmSlvFill = document.getElementById('smSlvFill'), elSmSlvCnt = document.getElementById('smSlvCnt');
-  const elSmOddsBtn = document.getElementById('smOddsBtn');
+  // 🛒 v3.7.1 — 공용 소환 레벨 바(#smSlvNum·#smSlvFill·#smSlvCnt·#smOddsBtn)는 카드별 3행 구조로 바뀌며 삭제 (남긴 이름은 호환용 null)
+  const elSmSlvNum = null, elSmSlvFill = null, elSmSlvCnt = null;
+  const elSmOddsBtn = null;
   const elSwapBar = document.getElementById('swapBar');
   const elSwapCancel = document.getElementById('swapCancel');
   const elSkPresets = document.getElementById('skPresets');
@@ -3536,23 +3537,26 @@
     if (elGachaModal) delete elGachaModal.dataset.fxg;
   }
 
-  // ── 🎰 소환 풀 4탭 (무기 weapon · 방어구 armor · 반지 accessory · 스킬 skill) ──
-  //   · 풀마다 count / lv / gift 를 따로 저장(v2.summon*_<풀>) · 지금 고른 풀의 레벨 바(#smSlvNum/#smSlvFill/#smSlvCnt)만 보여 준다
-  const elSumPools = document.getElementById('sumPools');
-  const elSmSlvPool = document.getElementById('smSlvPool');
-  const elSumNext = document.getElementById('sumNext');
-  const elSumRates = document.getElementById('sumRates');
-  const elSumPoolBtns = {}, elSumPoolLvs = {};
-  if (elSumPools) {
-    for (let i = 0; i < SUMMON_POOLS.length; i++) {
-      (function (p) {
-        const b = elSumPools.querySelector('[data-pool="' + p + '"]');
-        if (!b) return;
-        elSumPoolBtns[p] = b;
-        elSumPoolLvs[p] = b.querySelector('.sum-pool-lv b');
-        b.addEventListener('click', function () { setSumPool(p); });
-      })(SUMMON_POOLS[i]);
-    }
+  // ── 🛒 v3.7.1 ✨ 소환 카드 4종 (슬레이어 키우기식 가로 카드) ──
+  //   · 상단 풀 서브탭(#sumPools)·공용 레벨 바(.sum-top) 삭제 → 카드 4장을 한 번에 세로로 나열 (카드마다 풀 1개)
+  //   · 카드 ↔ 풀: weapon→weapon · armor→armor · ring→accessory · skill→skill (풀마다 count / lv / gift 따로 = v2.summon*_<풀> 그대로)
+  //   · 카드 3행: ① 헤더 [P] 확률표 · 제목 · ▶ 무료  ② 아이콘 + [1회 · 10회 · 30회]  ③ Lv. + 게이지 + 진행/필요 (게이지 클릭 = 다음 확정 보상 안내)
+  const sumCardRefs = {};   // cat → { card, lv, fill, cnt, pBtn, gage }
+  function sumNextInfo(pool) {
+    const p = (SUMMON_POOLS.indexOf(pool) >= 0) ? pool : sumPool;
+    const st = slvState(p), isSk = p === 'skill';
+    if (st.next == null) return { text: 'MAX · 최고 소환 레벨 달성!', gift: '', remain: 0, done: true };
+    const nx = SLV.giftFor(st.lv + 1);
+    const remain = Math.max(0, st.next - st.count);
+    const gift = nx ? (isSk ? nx.skLabel + ' 스킬 확정' : '장비 ' + nx.label) : '';
+    const text = gift ? ('다음 Lv.' + (st.lv + 1) + ' 확정 보상 · ' + gift + ' · ' + remain.toLocaleString() + '회 남음')
+                      : ('다음 Lv.' + (st.lv + 1) + ' 까지 ' + remain.toLocaleString() + '회');
+    return { text: text, gift: gift, remain: remain, done: false };
+  }
+  function sumGageLabel(pool) {
+    const p = (SUMMON_POOLS.indexOf(pool) >= 0) ? pool : sumPool;
+    const st = slvState(p), nx = sumNextInfo(p);
+    return POOL_LABEL[p] + ' 소환 Lv.' + st.lv + ' · ' + st.text + ' · 누적 ' + st.count.toLocaleString() + '회 · ' + nx.text;
   }
   function setSumPool(pool) {
     const p = (SUMMON_POOLS.indexOf(pool) >= 0) ? pool : 'weapon';
@@ -3577,64 +3581,35 @@
       pct: next == null ? 100 : (need ? Math.max(0, Math.min(100, (cur / need) * 100)) : 100),
       text: next == null ? 'MAX' : (cur + '/' + need) };
   }
-  // 풀 탭 4개의 Lv 뱃지 + 고른 풀의 레벨 바 + 그 풀의 '다음 Lv 확정 보상'·'현재 Lv 확률' 한 줄
+  // 카드 4장의 Lv. · 게이지 · 다음 확정 보상 안내를 한 번에 갱신 (풀 4개 중 하나라도 바뀌면 모두 다시 그린다)
   function refreshSummonLv(force) {
-    let sig = sumPool;
-    for (let i = 0; i < SUMMON_POOLS.length; i++) sig += '|' + SUM[SUMMON_POOLS[i]].lv + ':' + SUM[SUMMON_POOLS[i]].count;
+    let sig = '';
+    for (let i = 0; i < SUMMON_POOLS.length; i++) sig += SUM[SUMMON_POOLS[i]].lv + ':' + SUM[SUMMON_POOLS[i]].count + '|';
     if (!force && sig === slvSig) return slvState();
     slvSig = sig;
-    for (let i = 0; i < SUMMON_POOLS.length; i++) {
-      const p = SUMMON_POOLS[i], b = elSumPoolBtns[p];
-      if (!b) continue;
-      const on = p === sumPool;
-      b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
-      b.setAttribute('aria-label', POOL_LABEL[p] + ' 소환 풀 · 소환 Lv.' + SUM[p].lv + ' · 누적 ' + SUM[p].count + '회' + (on ? ' · 선택됨' : ''));
-      if (elSumPoolLvs[p]) elSumPoolLvs[p].textContent = String(SUM[p].lv);
-    }
-    if (elSumCards) {
-      for (let i = 0; i < SUMMON_KINDS.length; i++) {
-        const card = elSumCards.querySelector('.sum-card[data-kind="' + SUMMON_KINDS[i].cat + '"]');
-        if (card) card.hidden = poolOfKind(SUMMON_KINDS[i].cat) !== sumPool;   // 반지 카드(data-kind=ring) ↔ accessory 풀
+    for (let i = 0; i < SUMMON_KINDS.length; i++) {
+      const k = SUMMON_KINDS[i], pool = poolOfKind(k.cat), ref = sumCardRefs[k.cat];
+      if (!ref) continue;
+      const st = slvState(pool), nx = sumNextInfo(pool);
+      if (ref.lv) ref.lv.textContent = 'Lv.' + st.lv;
+      if (ref.fill) ref.fill.style.width = st.pct.toFixed(1) + '%';
+      if (ref.cnt) ref.cnt.textContent = st.text;
+      if (ref.card) {
+        ref.card.dataset.lv = String(st.lv);
+        ref.card.setAttribute('aria-label', k.name + ' (' + k.stat + ') · 소환 Lv.' + st.lv + ' · 누적 ' + st.count.toLocaleString() + '회 · ' + nx.text);
       }
+      if (ref.pBtn) ref.pBtn.setAttribute('aria-label', k.name + ' 확률표 보기 · 현재 Lv.' + st.lv);
+      if (ref.gage) { ref.gage.setAttribute('aria-label', sumGageLabel(pool)); ref.gage.title = sumGageLabel(pool); }
     }
-    const st = slvState();
-    if (elSmSlvPool) elSmSlvPool.textContent = POOL_LABEL[sumPool];
-    if (elSmSlvNum) elSmSlvNum.textContent = String(st.lv);
-    if (elSmSlvFill) elSmSlvFill.style.width = st.pct.toFixed(1) + '%';
-    if (elSmSlvCnt) elSmSlvCnt.textContent = st.text;
-    if (elSmOddsBtn) elSmOddsBtn.setAttribute('aria-label', POOL_LABEL[sumPool] + ' 소환 확률표 보기 · 현재 Lv.' + st.lv);
-    if (elSumNext) {
-      const nx = st.next == null ? null : SLV.giftFor(st.lv + 1);
-      if (st.next == null) elSumNext.innerHTML = '<b>MAX</b> · 최고 소환 레벨 달성!';
-      else if (nx) elSumNext.innerHTML = '다음 <b>Lv.' + (st.lv + 1) + '</b> 확정 보상 · ' + (sumPool === 'skill' ? (nx.skLabel + ' 스킬 확정') : ('장비 ' + nx.label));
-      else elSumNext.innerHTML = '다음 <b>Lv.' + (st.lv + 1) + '</b> 까지 ' + Math.max(0, st.next - st.count).toLocaleString() + '회';
-    }
-    // 🛠️ v3.1 P1 — 소환 화면 확정 보상(천장) 배너 + 상시 카운터: 'Lv.5 신화 · Lv.9 성좌 확정까지 N회'
-    if (elSumNext) {
-      let pity = document.getElementById('sumPity');
-      if (!pity) { pity = document.createElement('div'); pity.id = 'sumPity'; pity.className = 'sum-pity'; elSumNext.parentNode.insertBefore(pity, elSumNext.nextSibling); }
-      const isSk = sumPool === 'skill';
-      // 🧹 v3.2.2 — 천장·확정 보상 문구를 풀별로 분리: 장비(무기·방어구·반지)는 신화 T1 · 성좌 T2 · 성좌 T3, 스킬은 신화 상한(성좌 0% · 각성 전용)
-      const ms = [[5, '신화 T1'], [9, '성좌 T2'], [10, '성좌 T3']];
-      const fmtN = function (n) { return String(Math.max(0, Math.round(n))).replace(/\B(?=(?:\d{3})+(?!\d))/g, ','); };
-      let h2 = '<div class="sp-gifts"><b>' + (isSk ? '🎁 확정 보상 (스킬 · 신화 스킬 확정)' : '🎁 확정 보상 (천장)') + '</b> ' + ms.map(function (m) {
-        const g = SLV.giftFor(m[0]); const got = !!(SUM[sumPool].gift && SUM[sumPool].gift[m[0]]);
-        const lb = isSk ? (g ? g.skLabel + ' 스킬' : '') : (g ? '장비 ' + g.label : '');
-        return '<span class="sp-g' + (got ? ' got' : '') + '">Lv.' + m[0] + ' <i>' + lb + '</i>' + (got ? ' ✓' : '') + '</span>';
-      }).join(' · ') + (isSk ? ' <em class="sp-cap">※ 성좌 스킬은 각성 전용 · 소환 0%</em>' : '') + '</div>';
-      const nx = ms.filter(function (m) { return st.lv < m[0]; })[0];
-      if (nx) {
-        const remain = Math.max(0, SLV.needOf(nx[0]) - st.count);
-        h2 += '<div class="sp-cnt">다음 확정 <b>Lv.' + nx[0] + ' ' + (isSk ? '신화 스킬' : nx[1]) + '</b> 까지 <b>' + fmtN(remain) + '회</b> 남음 <em>(누적 ' + fmtN(SLV.needOf(nx[0])) + '회)</em></div>';
-      } else h2 += '<div class="sp-cnt">🎉 모든 확정 보상 도달!</div>';
-      if (pity.getAttribute('data-sig') !== h2) { pity.innerHTML = h2; pity.setAttribute('data-sig', h2); }
-    }
-    if (elSumRates) {
-      const rt = sumPool === 'skill' ? S10.ratesFor(st.lv) : E3.ratesFor(st.lv);
-      const G = sumPool === 'skill' ? S10.GRADES : E3.GRADES;
-      elSumRates.textContent = 'Lv.' + st.lv + ' 확률 · ' + G.map(function (g, i) { return g.name + ' ' + rt[i] + '%'; }).join(' · ');
-    }
-    return st;
+    return slvState();
+  }
+  // 게이지 줄 클릭 — 다음 확정 보상 · 남은 횟수를 토스트로 안내
+  function showSumNextToast(kind) {
+    const cat = SUMMON_KINDS.filter(function (k) { return k.cat === kind; })[0] ? kind : 'weapon';
+    const pool = poolOfKind(cat), st = slvState(pool), nx = sumNextInfo(pool);
+    Sound.ui();
+    showShopToast('🎁 ' + POOL_LABEL[pool] + ' 소환 Lv.' + st.lv + ' · ' + st.text + ' (누적 ' + st.count.toLocaleString() + '회) · ' + nx.text, 2600);
+    return { pool: pool, text: nx.text };
   }
   // 레벨업 확정 보상 지급 — kind: 'weapon' | 'armor' | 'ring' | 'skill' (그 레벨을 만든 소환의 종류)
   function grantSummonGift(lv, kind) {
@@ -3691,12 +3666,18 @@
     elGachaModal.style.setProperty('--gcbg', 'url(' + PCK.BG + ')');
     elGachaModal.style.setProperty('--cardback', 'url(' + PCK.BACK + ')');
   }
-  // ───────── 📊 소환 확률표 팝업 — 풀 타입별(장비 / 스킬) 등급 확률표 · 지금 고른 풀의 Lv·누적 강조 ─────────
-  let soTab = null;   // 'equip' | 'skill' — 열 때는 지금 고른 풀의 타입으로 시작
-  function soPoolForType(type) { return type === 'skill' ? 'skill' : (sumPool !== 'skill' ? sumPool : 'weapon'); }
+  // ───────── 📊 소환 확률표 팝업 — 풀 타입별(장비 / 스킬) 등급 확률표 · [P] 를 누른 카드의 풀 Lv·누적 강조 ─────────
+  //   · 🛒 v3.7.1 — 카드마다 [P] 확률표: openOdds(cat) 가 그 카드의 풀(무기·방어구·반지·스킬)을 soPool 로 잡고, 타입 탭(장비/스킬)도 그 카드에 맞춰 연다
+  let soTab = null;   // 'equip' | 'skill' — 열 때는 [P] 를 누른 카드의 타입으로 시작
+  let soPool = null;  // 이 확률표가 강조할 풀 — [P] 를 누른 카드의 풀 (없으면 sumPool 기준)
+  function soPoolForType(type) {
+    if (type === 'skill') return 'skill';
+    if (soPool && soPool !== 'skill') return soPool;
+    return sumPool !== 'skill' ? sumPool : 'weapon';
+  }
   function buildOdds() {
     if (!elSoBody) return;
-    const type = soTab || (sumPool === 'skill' ? 'skill' : 'equip');
+    const type = soTab || (soPool === 'skill' ? 'skill' : (soPool ? 'equip' : (sumPool === 'skill' ? 'skill' : 'equip')));
     const isSkill = type === 'skill';
     const pool = soPoolForType(type);
     const st = slvState(pool);
@@ -3768,9 +3749,12 @@
       tabs[i].addEventListener('click', function () { const t = tabs[i].getAttribute('data-so-tab'); if (t !== type) { soTab = t; Sound.ui(); buildOdds(); } });
     }
   }
-  function openOdds() {
+  // cat: 'weapon' | 'armor' | 'ring' | 'skill' — 그 카드의 풀로 확률표를 연다 (인자 없으면 지금 sumPool 기준 = 기존 호출 호환)
+  function openOdds(cat) {
     if (!elSoModal) return;
-    soTab = null;
+    const valid = cat && (cat === 'skill' || (E3 && E3.catInfo(cat)));
+    soPool = valid ? poolOfKind(cat) : null;
+    soTab = valid ? (cat === 'skill' ? 'skill' : 'equip') : null;
     buildOdds();
     so.open = true;
     elSoModal.classList.add('on'); elSoModal.setAttribute('aria-hidden', 'false');
@@ -4446,18 +4430,33 @@
   // ══════════════ ✨ 소환 서브탭 (상점 탭 → [✨ 소환 | 💎 상점]) — 🆕 2026-12-25 소환 분리 ══════════════
   //  · 소환 Lv.(장비·스킬 공용) + 게이지 + [확률표] 한 줄 · 그 아래 소환 4카드: ⚔️ 무기 · 🛡️ 방어구 · 💍 반지 · ✨ 스킬
   //  · 카드마다 [1회 10] [10연차 100] [30연차 270 −10%] — 10·30연차는 ZIP(9) 마법진 결과 모달 그대로
+  // 🛒 v3.7.1 — 카드 4종 메타: 이름 · 괄호 안 능력치 · 왼쪽 큰 아이콘(실제 도트) · 카드 강조색(k-<cat>)
+  //   · item: 장비는 그 등급 아이콘 id(E3) · 스킬은 스킬 id(S10) → summonEmblem 이 도트로 바꾼다 (없으면 glyph 대체)
   const SUMMON_KINDS = [
-    { cat: 'weapon', glyph: '⚔️', name: '무기 소환', sub: '무기 24종 · T1→T4', kind: 'equip' },
-    { cat: 'armor',  glyph: '🛡️', name: '방어구 소환', sub: '방어구 24종 · HP%', kind: 'equip' },
-    { cat: 'ring',   glyph: '💍', name: '반지 소환', sub: '반지 24종 · 증폭%', kind: 'equip' },
-    { cat: 'skill',  glyph: '✨', name: '스킬 소환', sub: '스킬 17종 · 신규 7종 포함', kind: 'skill' },
+    { cat: 'weapon', glyph: '⚔️', name: '무기 소환',   stat: '공격력', sub: '무기 24종 · T1→T4', kind: 'equip', item: 'myth_4' },
+    { cat: 'armor',  glyph: '🛡️', name: '방어구 소환', stat: 'HP',     sub: '방어구 24종 · HP%', kind: 'equip', item: 'a3_4' },
+    { cat: 'ring',   glyph: '💍', name: '반지 소환',   stat: '증폭',   sub: '반지 24종 · 증폭%', kind: 'equip', item: 'r5_4' },
+    { cat: 'skill',  glyph: '✨', name: '스킬 소환',   stat: '17종',   sub: '스킬 17종 · 신규 7종 포함', kind: 'skill', item: 'galaxy_rush_5' },
   ];
+  // 카드 왼쪽 큰 아이콘 URL — 장비는 그 등급 도트(pack_equip 데이터 URL) · 스킬은 스킬 논리 경로(pack_skill10 → img.src 대입 시 shim 이 데이터 URL 로 치환). 없으면 '' → 글리프
+  function summonEmblemUrl(k) {
+    let url = '';
+    try {
+      if (k.kind === 'skill') { const sk = S10 && S10.byId ? S10.byId(k.item) : null; url = sk ? (sk.icon || '') : ''; }
+      else if (E3) { const it = E3.byId(k.item); url = it ? (it.img || '') : ''; }
+    } catch (e) { url = ''; }
+    return url || '';
+  }
   function summonCosts(kind) {
     if (kind === 'skill') return S10 ? { 1: S10.COST_ONE, 10: S10.COST_TEN, 30: S10.COST_THIRTY } : { 1: 4, 10: 35, 30: 90 };
     return E3 ? { 1: E3.COST_ONE, 10: E3.COST_TEN, 30: E3.COST_THIRTY } : { 1: 4, 10: 35, 30: 90 };
   }
-  // 할인 배지(%) — 1회 단가 × 30 대비 30연차 절약률 (4/35/90 → 25%)
+  // 할인 배지(%) — 1회 단가 × 30 대비 30연차 절약률 (400/3500/9000 → 25%)
   function summonSalePct(costs) { return Math.max(0, Math.round((1 - costs[30] / (costs[1] * 30)) * 100)); }
+  // 카드 1장 = 3행 고정 구조 (절대위치 0 · flex 정상 흐름)
+  //   ① .sum-head  [P 확률표] · 제목(능력치) · [▶ 무료 N/5]
+  //   ② .sum-main  큰 아이콘(.sum-ic) + [1회 · 10회 · 30회] (.sum-btns 3열 그리드)
+  //   ③ .sum-gage  Lv. + 게이지(.sum-bar) + 진행/필요(.sum-cnt) — 누르면 다음 확정 보상 안내
   function buildSummonCards() {
     if (!elSumCards) return;
     elSumCards.innerHTML = '';
@@ -4465,20 +4464,25 @@
       const costs = summonCosts(k.kind);
       const sale = summonSalePct(costs);
       const card = document.createElement('div');
-      card.className = 'sum-card k-' + k.cat; card.dataset.kind = k.cat; card.setAttribute('role', 'listitem');
-      card.title = k.name + ' · ' + k.sub;
-      card.innerHTML = '<span class="sum-ic" aria-hidden="true">' + k.glyph + '</span>' +
-        '<span class="sum-nm"><b>' + k.name + '</b>' +
-          '<span class="sum-free-row">' +
-            '<button class="sum-free can" type="button" data-free="1" aria-label="' + k.name + ' 무료 소환 · 오늘 남은 ' + AD_FREE_MAX + '/' + AD_FREE_MAX + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)"><i aria-hidden="true">▶</i> 무료 소환 <b>' + AD_FREE_MAX + '/' + AD_FREE_MAX + '</b></button>' +
-            '<em class="sum-ad-tag" aria-hidden="true" title="출시 전 테스트 모드 · 광고 연동 예정 (지금은 광고 없이 지급)">광고 연동 예정</em>' +
-          '</span>' +
-        '</span>' +
-        '<span class="sum-btns">' +
-          '<button class="sum-btn one" type="button" data-n="1" aria-label="' + k.name + ' 1회 · 별빛 다이아 ' + plainNum(costs[1]) + '"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg>1회<b>' + plainNum(costs[1]) + '</b></button>' +
-          '<button class="sum-btn ten" type="button" data-n="10" aria-label="' + k.name + ' 10연차 · 별빛 다이아 ' + plainNum(costs[10]) + '"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg>10연차<b>' + plainNum(costs[10]) + '</b></button>' +
-          '<button class="sum-btn thirty" type="button" data-n="30" aria-label="' + k.name + ' 30연차 · 별빛 다이아 ' + plainNum(costs[30]) + ' (' + sale + '% 할인)"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg>30연차<b>' + plainNum(costs[30]) + '</b>' + (sale > 0 ? '<i class="eq-sale" aria-hidden="true">-' + sale + '%</i>' : '') + '</button>' +
-        '</span>';
+      card.className = 'sum-card k-' + k.cat; card.dataset.kind = k.cat; card.dataset.pool = poolOfKind(k.cat); card.setAttribute('role', 'listitem');
+      card.title = k.name + ' (' + k.stat + ') · ' + k.sub;
+      card.innerHTML =
+        '<div class="sum-head">' +
+          '<button class="sum-p" type="button" data-odds="' + k.cat + '" aria-label="' + k.name + ' 확률표 보기" title="' + k.name + ' 확률표"><i aria-hidden="true">P</i><span>확률표</span></button>' +
+          '<b class="sum-title">' + k.name + '<em> (' + k.stat + ')</em></b>' +
+          '<button class="sum-free can" type="button" data-free="1" aria-label="' + k.name + ' 무료 소환 · 오늘 남은 ' + AD_FREE_MAX + '/' + AD_FREE_MAX + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)"><i class="sf-play" aria-hidden="true">▶</i><span class="sf-t">무료</span><b>' + AD_FREE_MAX + '/' + AD_FREE_MAX + '</b><i class="sum-free-dot" aria-hidden="true"></i></button>' +
+        '</div>' +
+        '<div class="sum-main">' +
+          '<span class="sum-ic" aria-hidden="true">' + (k.glyph || '') + '</span>' +
+          '<div class="sum-btns">' +
+            '<button class="sum-btn one" type="button" data-n="1" aria-label="' + k.name + ' 1회 · 별빛 다이아 ' + plainNum(costs[1]) + '"><span class="sb-t">1회</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[1]) + '</b></span></button>' +
+            '<button class="sum-btn ten" type="button" data-n="10" aria-label="' + k.name + ' 10연차 · 별빛 다이아 ' + plainNum(costs[10]) + '"><span class="sb-t">10회</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[10]) + '</b></span></button>' +
+            '<button class="sum-btn thirty" type="button" data-n="30" aria-label="' + k.name + ' 30연차 · 별빛 다이아 ' + plainNum(costs[30]) + ' (' + sale + '% 할인)"><span class="sb-t">30회' + (sale > 0 ? '<i class="eq-sale" aria-hidden="true">-' + sale + '%</i>' : '') + '</span><span class="sb-c"><svg class="gem-ico" viewBox="0 0 16 16" aria-hidden="true"><use href="#icoGem"/></svg><b>' + plainNum(costs[30]) + '</b></span></button>' +
+          '</div>' +
+        '</div>' +
+        '<button class="sum-gage" type="button" data-gage="' + k.cat + '" aria-label="' + k.name + ' 소환 레벨 · 다음 확정 보상 안내">' +
+          '<b class="sum-glv">Lv.1</b><span class="sum-bar" aria-hidden="true"><i></i></span><span class="sum-cnt">0/0</span>' +
+        '</button>';
       [1, 10, 30].forEach(function (n) {
         const b = card.querySelector('[data-n="' + n + '"]');
         sumBtns[k.cat][n] = b;
@@ -4487,11 +4491,21 @@
           if (k.kind === 'skill') doSkSummon(n); else doSummon(n, k.cat);
         });
       });
+      // 왼쪽 큰 아이콘 — innerHTML 이 아니라 img.src 대입으로 붙인다 (pack shim 이 스킬 논리 경로를 데이터 URL 로 치환)
+      const icEl = card.querySelector('.sum-ic'), emUrl = summonEmblemUrl(k);
+      if (icEl && emUrl) {
+        const im = document.createElement('img'); im.className = 'sum-ic-img'; im.alt = ''; im.draggable = false; im.src = emUrl;
+        icEl.innerHTML = ''; icEl.appendChild(im);
+      }
       const fb = card.querySelector('[data-free="1"]');
       adFreeBtns[k.cat] = fb;
       fb.addEventListener('click', function (e) { e.stopPropagation(); doAdFreePull(k.cat); });
-      card.hidden = poolOfKind(k.cat) !== sumPool;   // 🆕 풀 탭 4종 — 지금 고른 풀 카드 하나만 보인다 (반지 ring ↔ accessory)
-      elSumCards.appendChild(card);
+      const pb = card.querySelector('.sum-p');
+      if (pb) pb.addEventListener('click', function (e) { e.stopPropagation(); openOdds(k.cat); });
+      const gb = card.querySelector('.sum-gage');
+      if (gb) gb.addEventListener('click', function (e) { e.stopPropagation(); showSumNextToast(k.cat); });
+      sumCardRefs[k.cat] = { card: card, lv: card.querySelector('.sum-glv'), fill: card.querySelector('.sum-bar i'), cnt: card.querySelector('.sum-cnt'), pBtn: pb, gage: gb };
+      elSumCards.appendChild(card);   // 🛒 v3.7.1 — 4장 모두 항상 보인다 (풀 탭으로 숨기지 않음)
     });
     refreshSummonCards();
     refreshSummonLv(true);
@@ -4505,8 +4519,10 @@
       b.classList.toggle('done', !can);
       b.disabled = !can;
       b.setAttribute('aria-disabled', can ? 'false' : 'true');
-      b.innerHTML = can ? ('<i aria-hidden="true">▶</i> 무료 소환 <b>' + st.left + '/' + st.max + '</b>')
-                        : ('오늘 완료 <b>(0/' + st.max + ')</b>');
+      const tx = b.querySelector('.sf-t'), num = b.querySelector('b'), dot = b.querySelector('.sum-free-dot');
+      if (tx) tx.textContent = can ? '무료' : '완료';
+      if (num) num.textContent = (can ? st.left : 0) + '/' + st.max;
+      if (dot) dot.hidden = !can;
       b.setAttribute('aria-label', can
         ? (k.name + ' 무료 소환 · 오늘 남은 ' + st.left + '/' + st.max + ' · 광고 연동 예정 (출시 전 테스트 모드 · 지금은 광고 없이 지급)')
         : (k.name + ' 무료 소환 · 오늘 완료 0/' + st.max + ' · 매일 자정(KST) 다시 5회'));
@@ -8901,7 +8917,7 @@
   const FEEDBACK_FORM_URL = '';                                       // ← 구글 폼 URL (예: 'https://forms.gle/...') · 빈 값 = 버튼 숨김
   const FEEDBACK_MAIL_TO = 'sksmasla15@gmail.com';
   const FEEDBACK_MAIL_SUBJECT = '[별빛 용사 키우기] 버그 제보/건의';
-  const FEEDBACK_VERSION = 'v3.7';   // 🆕 v3.7 통합 개편 릴리즈에 맞춰 갱신
+  const FEEDBACK_VERSION = 'v3.7.1';   // 🆕 v3.7.1 상점(소환) 가로 카드 개편에 맞춰 갱신
   const elFeedbackModal = document.getElementById('fbModal');
   const elFbCard = document.getElementById('fbCard');
   const elFbClose = document.getElementById('fbClose');
@@ -9058,13 +9074,14 @@
   // ════════════════════════════════════════════════════════════════════
   const PATCH_NOTE = {
     id: 'v37-patch',
-    version: 'v3.7',
+    version: 'v3.7.1',
     title: '💎 v3.7 다이아 ×100 · 골드 ×10 · 레벨 1000 통합 개편',
     sub: '다이아 단위 ×100 + 만 단위 표기 · 골드 ×10 · 강화 ×5 세분화 + 접이식 배율 · 무기 소환 확률표 Lv.1~10 · 레벨 1000 2차 곡선 · 보스 러시 층 등반',
     ok: '확인',
     fb: '🐞 버그 제보하기',
     foot: '≡ → 📢 공지사항에서 언제든 다시 볼 수 있어요',
     items: [
+      { icon: '🛒', title: 'v3.7.1 상점(✨ 소환) 탭 — 슬레이어식 가로 카드 4종', desc: '무기 · 방어구 · 반지 · 스킬 소환을 풀 서브탭 없이 가로 카드 4장으로 한 번에 보여 줘요. 카드마다 [P 확률표] · [▶ 무료] · 큰 아이콘 · [1회 400💎 · 10회 3,500💎 · 30회 9,000💎 -25%] · 소환 Lv. 게이지(누르면 다음 확정 보상 안내)가 3줄로 깔끔하게 들어갑니다. 가격·확률·확정 보상·무료 소환 규칙은 그대로예요' },
       { icon: '💎', title: '다이아 단위 ×100', desc: '가격·수급·잔액이 전부 100배가 돼요 — 1회 400💎 · 10연차 3,500💎 · 30연차 9,000💎 · 무료 보급 5,000💎. 실제 가치는 그대로예요. HUD 는 10만 미만 쉼표 전체(9,000), 10만 이상 만 단위 축약(12.3만)으로 읽기 쉽게 바뀌었어요' },
       { icon: '💰', title: '골드 ×10 · 강화 5배 세분화', desc: '골드 수급·비용이 같이 ×10, 강화 단계가 ×5 (Lv.35 → Lv.175)로 잘게 나뉘어 같은 전투력까지 클릭이 5배 늘었어요. MAX 버튼은 사라지고 작은 배수 버튼을 누르면 ×100 · ×10 · ×1 이 펼쳐져요 — 고른 배수는 재접속해도 유지!' },
       { icon: '⚔️', title: '무기 소환 확률표 Lv.1~10 교체', desc: '무기·방어구·반지 소환 확률표가 슬레이어 키우기식 Lv.1~Lv.10 표로 바뀌었어요 (각 레벨 합계 100%, 등급 내 티어 T1 40% · T2 30% · T3 20% · T4 10%). 스킬 확률표는 그대로예요' },
@@ -12044,13 +12061,22 @@
         return { tab: document.body.dataset.tab, sub: shopSub,
           tabs: elShopSubs.map(function (b) { return b ? { id: b.id, text: b.textContent, on: b.classList.contains('on'), sel: b.getAttribute('aria-selected'), rect: rc(b) } : null; }),
           summonShown: !!(elSummonPane && !elSummonPane.hidden), storeShown: !!(elStorePane && !elStorePane.hidden),
-          bar: { lv: elSmSlvNum ? elSmSlvNum.textContent : '', cnt: elSmSlvCnt ? elSmSlvCnt.textContent : '', fill: elSmSlvFill ? elSmSlvFill.style.width : '', text: ((document.querySelector('.sum-top') || {}).innerText || '').replace(/\s+/g, ' ').trim(), oddsBtn: elSmOddsBtn ? elSmOddsBtn.textContent : '' },
+          // 🛒 v3.7.1 — 공용 레벨 바(.sum-top) 없음 → 카드마다 3행 구조를 그대로 읽는다
+          bar: null,
           cards: Array.prototype.slice.call(document.querySelectorAll('#sumCards .sum-card')).map(function (c) {
             const r = c.getBoundingClientRect();
-            return { kind: c.dataset.kind, cls: c.className, text: c.innerText.replace(/\s+/g, ' ').trim(),
+            const gq = c.querySelector('.sum-gage'), oq = c.querySelector('.sum-p'), fq = c.querySelector('.sum-free');
+            return { kind: c.dataset.kind, pool: c.dataset.pool, cls: c.className, hidden: !!c.hidden, text: c.innerText.replace(/\s+/g, ' ').trim(),
+              title: (c.querySelector('.sum-title') || {}).textContent || '', lv: (c.querySelector('.sum-glv') || {}).textContent || '', cnt: (c.querySelector('.sum-cnt') || {}).textContent || '',
+              fill: ((c.querySelector('.sum-bar i') || {}).style || {}).width || '',
+              gage: gq ? { text: gq.innerText.replace(/\s+/g, ' ').trim(), aria: gq.getAttribute('aria-label'), rect: rc(gq) } : null,
+              odds: oq ? { text: oq.innerText.replace(/\s+/g, ' ').trim(), aria: oq.getAttribute('aria-label'), rect: rc(oq) } : null,
+              free: fq ? { text: fq.innerText.replace(/\s+/g, ' ').trim(), aria: fq.getAttribute('aria-label'), can: fq.classList.contains('can'), disabled: !!fq.disabled, dot: (function () { const d = c.querySelector('.sum-free-dot'); return d ? !d.hidden : null; })(), rect: rc(fq) } : null,
+              ic: rc(c.querySelector('.sum-ic')), head: rc(c.querySelector('.sum-head')), main: rc(c.querySelector('.sum-main')), btnsBox: rc(c.querySelector('.sum-btns')),
               rect: { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) },
               btns: Array.prototype.slice.call(c.querySelectorAll('.sum-btn')).map(function (b) { const q = b.getBoundingClientRect(); return { n: +(b.dataset.n || 0), text: b.innerText.replace(/\s+/g, ' ').trim(), can: b.classList.contains('can'), aria: b.getAttribute('aria-label'), rect: { l: Math.round(q.left), r: Math.round(q.right), t: Math.round(q.top), b: Math.round(q.bottom) } }; }) };
           }),
+          scroll: (function () { const b = document.getElementById('sumCards'); return b ? { top: Math.round(b.scrollTop), sh: b.scrollHeight, ch: b.clientHeight } : null; })(),
           box: rc(box), boxScroll: box ? { sh: box.scrollHeight, ch: box.clientHeight } : null,
           shortcut: elSumShortcut ? { shown: getComputedStyle(elSumShortcut).display !== 'none', rect: rc(elSumShortcut), text: elSumShortcut.textContent } : null,
           docOverflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -12455,10 +12481,17 @@
           table: SLV.RATES, skillTable: SLV.SKILL_RATES, need: SLV.NEED, tier: SLV.TIER_RATES,
           gift: SLV.GIFT, got: Object.assign({}, SUM[p].gift), pools: all,
           // ✨ 소환 서브탭 상단(#smSlvNum/#smSlvFill/#smSlvCnt) · 풀 탭 4개(#sumPools) · 확률표 버튼 #smOddsBtn
-          bar: { pool: p, poolName: POOL_LABEL[p], num: elSmSlvNum ? elSmSlvNum.textContent : '', lv: elSmSlvNum ? elSmSlvNum.textContent : '', cnt: elSmSlvCnt ? elSmSlvCnt.textContent : '',
-                 fill: elSmSlvFill ? elSmSlvFill.style.width : '', text: st.text, next: elSumNext ? elSumNext.textContent : '', ratesLine: elSumRates ? elSumRates.textContent : '',
-                 oddsBtn: elSmOddsBtn ? elSmOddsBtn.textContent : '', tag: (elSumPools ? (elSumPools.querySelector('.sum-pool.on') || {}).textContent : '') || '' },
-          tabs: SUMMON_POOLS.map(function (q) { const b = elSumPoolBtns[q]; return { pool: q, lv: SUM[q].lv, on: !!(b && b.classList.contains('on')), text: b ? b.textContent.replace(/\s+/g, ' ').trim() : '', aria: b ? b.getAttribute('aria-label') : '' }; }),
+          // 🛒 v3.7.1 — 카드 4장의 레벨·게이지가 곧 소환 Lv. 표시 (공용 바·풀 탭 없음)
+          bar: (function () {
+            const kindOf = { weapon: 'weapon', armor: 'armor', accessory: 'ring', skill: 'skill' }[p];
+            const c = document.querySelector('#sumCards .sum-card[data-kind="' + kindOf + '"]');
+            const nx = sumNextInfo(p);
+            return { pool: p, poolName: POOL_LABEL[p], num: c ? ((c.querySelector('.sum-glv') || {}).textContent || '').replace('Lv.', '') : '', lv: c ? ((c.querySelector('.sum-glv') || {}).textContent || '') : '',
+              cnt: c ? ((c.querySelector('.sum-cnt') || {}).textContent || '') : '', fill: c ? ((((c.querySelector('.sum-bar i') || {}).style || {}).width) || '') : '',
+              text: c ? ((c.querySelector('.sum-gage') || {}).innerText || '').replace(/\s+/g, ' ').trim() : '', next: nx.text, ratesLine: oddsNoticeText(p),
+              oddsBtn: c ? ((c.querySelector('.sum-p') || {}).textContent || '').replace(/\s+/g, ' ').trim() : '', tag: POOL_LABEL[p] };
+          })(),
+          tabs: SUMMON_POOLS.map(function (q) { const kindOf = { weapon: 'weapon', armor: 'armor', accessory: 'ring', skill: 'skill' }[q]; const c = document.querySelector('#sumCards .sum-card[data-kind="' + kindOf + '"]'); return { pool: q, lv: SUM[q].lv, on: true, text: c ? ((c.querySelector('.sum-title') || {}).textContent || '') : '', aria: c ? c.getAttribute('aria-label') : '' }; }),
           keys: all[p].keys, legacyKeys: { count: ls(K.summonCount), lv: ls(K.summonLv), gift: ls(K.summonGift) } });
       },
       setCount: function (n, pool) { const p = (SUMMON_POOLS.indexOf(pool) >= 0) ? pool : sumPool; SUM[p].count = Math.max(0, n | 0); SUM[p].lv = Math.min(SLV.MAX_LV, Math.max(1, SLV.levelOf(SUM[p].count))); slvSig = ''; slvSave(p); refreshSummonLv(true); refreshHud(); return slvState(p); },

@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.7</title>
+<title>별빛 용사 키우기 v3.7.1</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -477,23 +477,11 @@
       <button class="shop-subtab on" id="shopSubSummon" type="button" role="tab" aria-selected="true" data-sub="summon">✨ 소환<i class="sub-dot" id="subDotSummon" hidden></i></button>
       <button class="shop-subtab" id="shopSubStore" type="button" role="tab" aria-selected="false" data-sub="store">💎 상점<i class="sub-dot" id="subDotStore" hidden></i></button>
     </div>
-    <!-- ✨ 소환 서브탭 (2026-12-30 v2.1: 소환 레벨 4풀 분리) — 풀 탭 [⚔️ 무기 | 🛡️ 방어구 | 💍 반지(악세서리) | ✨ 스킬] 각자 Lv 뱃지 · 고른 풀의 소환 Lv. 바 + 확정보상·확률 한 줄 + 그 풀 카드 1장 -->
+    <!-- 🛒 v3.7.1 ✨ 소환 서브탭 — 슬레이어 키우기식 가로 카드 4종 (무기 · 방어구 · 반지 · 스킬)을 한 번에 세로로 나열
+         · [무기|방어구|반지|스킬] 풀 서브탭(#sumPools)과 공용 레벨 바(.sum-top) 삭제 → 카드마다 3행: 헤더([P] 확률표 · 제목 · ▶ 무료) / 액션(아이콘 + 1·10·30회) / 레벨·게이지(클릭 = 다음 확정 보상 안내)
+         · 카드는 buildSummonCards() 가 만든다 · #sumCards 안에서 세로 스크롤 -->
     <div class="summon-pane" id="summonPane" role="tabpanel" aria-label="소환">
-      <div class="sum-pools" id="sumPools" role="tablist" aria-label="소환 풀 4종 (무기 · 방어구 · 반지 · 스킬) — 풀마다 소환 Lv. 따로">
-        <button class="sum-pool on" type="button" role="tab" data-pool="weapon" aria-selected="true"><i aria-hidden="true">⚔️</i><span>무기</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
-        <button class="sum-pool" type="button" role="tab" data-pool="armor" aria-selected="false"><i aria-hidden="true">🛡️</i><span>방어구</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
-        <button class="sum-pool" type="button" role="tab" data-pool="accessory" aria-selected="false"><i aria-hidden="true">💍</i><span>반지</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
-        <button class="sum-pool" type="button" role="tab" data-pool="skill" aria-selected="false"><i aria-hidden="true">✨</i><span>스킬</span><em class="sum-pool-lv">Lv.<b>1</b></em></button>
-      </div>
-      <div class="sum-top">
-        <b class="sum-lv-tag"><span class="sum-pool-name" id="smSlvPool">무기</span> 소환 Lv.<span id="smSlvNum">1</span></b>
-        <div class="sum-lv-bar" aria-hidden="true"><i id="smSlvFill"></i></div>
-        <span class="sum-lv-cnt" id="smSlvCnt">0/126</span>
-        <button class="sum-lv-odds" id="smOddsBtn" type="button" aria-label="무기 소환 확률표 보기">확률표</button>
-      </div>
-      <div class="sum-cards" id="sumCards" role="list" aria-label="소환 카드 (고른 풀 1장 — 위 탭에서 무기 · 방어구 · 반지 · 스킬 전환)"></div>
-      <div class="sum-next" id="sumNext"></div>
-      <div class="sum-rates" id="sumRates"></div>
+      <div class="sum-cards" id="sumCards" role="list" aria-label="소환 카드 4종 (무기 · 방어구 · 반지 · 스킬)"></div>
     </div>
     <!-- 💎 상점 서브탭 — 무료 보급 · 광고 보상 · 다이아 패키지 4종 (기존 그대로) -->
     <div class="store-pane" id="storePane" role="tabpanel" aria-label="상점" hidden>
@@ -1007,7 +995,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.7</span>
+          <span class="set-sub">별빛 용사 키우기 v3.7.1</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1113,7 +1101,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.7</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.7.1</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1190,11 +1178,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v3.7 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.7.1 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.7.1 — 상점(✨ 소환) 탭 슬레이어식 가로 카드 4종 리디자인 (2027-01-02) -->
+        <div class="nt-item" data-nid="patch_v371_20270102">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.7.1 상점(소환) 탭 — 슬레이어식 가로 카드 4종</b><span class="nt-d">상점 탭 ✨ 소환 화면을 무기 · 방어구 · 반지 · 스킬 4종 가로 카드로 한 번에 보이도록 바꿨어요. 카드마다 1행 [P 확률표] · 소환 이름 · [▶ 무료 5/5], 2행 큰 아이콘과 [1회 400💎 · 10회 3,500💎 · 30회 9,000💎 -25%] 버튼, 3행 소환 Lv. 과 게이지(누르면 다음 확정 보상 안내)가 한눈에 들어와요. 소환 가격 · 확률 · 확정 보상 · 무료 소환 규칙은 v3.7 과 똑같아요.</span></div>
+        </div>
         <!-- 🆕 v3.7 — 다이아 ×100 · 골드 ×10 · 강화 ×5 · 무기 확률표 Lv.1~10 · 레벨 1000 · 보스 러시 층 등반 (2027-01-02) -->
         <div class="nt-item" data-nid="patch_v37_20270102">
           <span class="nt-tag new">업데이트</span>
@@ -1247,7 +1240,7 @@
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v3.7 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.7.1 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>

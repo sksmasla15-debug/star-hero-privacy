@@ -8621,3 +8621,155 @@ body.dgnm-open #shopToast { z-index: 40; }   /* 소탕·열쇠 소진 토스트�
 #shop .up-bulk-menu[hidden]{ display: none; }
 #upBulk.open{ z-index: 70; }
 @media (max-width: 380px){ #shop .bulk-cur{ min-width: 30px; padding: 0 5px; font-size: 11px; } }
+
+/* ============================================================
+   🛒 v3.7.1 — ✨ 소환 서브탭: 슬레이어 키우기식 가로 카드 4종 (2027-01-02)
+   · [✨ 소환 | 💎 상점] 탭바는 그대로 · 풀 서브탭([무기|방어구|반지|스킬]) 과 공용 레벨 바(.sum-top) 삭제
+   · 카드 1장 = 3행 (정상 흐름 flex · position:absolute 0 → 겹침 원천 차단)
+       ① .sum-head  [P 확률표] · 제목 (능력치) · [▶ 무료 N/5]
+       ② .sum-main  왼쪽 큰 아이콘(.sum-ic) + [1회 · 10회 · 30회] 3열 그리드(.sum-btns)
+       ③ .sum-gage  Lv. + 넓은 게이지(.sum-bar) + 진행/필요(.sum-cnt) — 누르면 다음 확정 보상 안내
+   · 무광 다크 v3.4 팔레트(--p-card #232227 · 앰버 #f2a52b · 글자 #f4f2f8) 그대로 사용
+   · 지우면 v3.7 레이아웃으로 원상복구 (독립 레이어)
+   ============================================================ */
+#shop .sum-cards{
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  gap: 4px; padding: 0 1px 2px;
+  scroll-behavior: smooth; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+#shop .sum-cards::-webkit-scrollbar{ display: none; }
+#shop .sum-cards .sum-card{
+  --sc: #ffd35c; --sg: rgba(255, 211, 92, 0.42);
+  position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  gap: 0; height: auto; min-height: 0; padding: 3px 6px 4px; border-radius: 10px;
+  border: 1px solid #322f3a; background: #232227; box-shadow: none; overflow: visible;
+}
+#shop .sum-cards .sum-card.k-armor{ --sc: #7dffb0; --sg: rgba(110, 231, 160, 0.4); }
+#shop .sum-cards .sum-card.k-ring{ --sc: #8ef0ff; --sg: rgba(124, 245, 255, 0.4); }
+#shop .sum-cards .sum-card.k-skill{ --sc: #c9a6ff; --sg: rgba(190, 150, 255, 0.45); border-color: #3d3560; }
+
+/* ① 헤더 — [P 확률표] · 제목 · [▶ 무료 N/5] */
+#shop .sum-cards .sum-head{ flex: none; display: flex; align-items: center; gap: 4px; height: 18px; min-width: 0; }
+#shop .sum-cards .sum-p{
+  flex: none; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px 0 2px;
+  border-radius: 5px; border: 1px solid #3d3b47; background: #2b2a31; color: #b9b6c6;
+  font-family: inherit; font-size: 9.5px; font-weight: 700; line-height: 1; letter-spacing: -0.1px; white-space: nowrap; cursor: pointer;
+  box-shadow: none; min-height: 0;
+}
+#shop .sum-cards .sum-p i{
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px;
+  border-radius: 3px; background: #44414f; color: #ffd35c; font-family: 'Galmuri11', 'Jua', monospace; font-size: 9px; font-weight: 700; font-style: normal; line-height: 1;
+}
+#shop .sum-cards .sum-title{
+  flex: 1 1 auto; min-width: 0; display: block; font-size: 12.5px; font-weight: 700; color: #f4f2f8;
+  line-height: 1.05; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#shop .sum-cards .sum-title em{ font-style: normal; font-weight: 700; font-size: 10px; color: #a6a3b5; letter-spacing: -0.1px; }
+#shop .sum-cards .sum-free{
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 2px; height: 18px; min-height: 18px;
+  padding: 0 5px; border-radius: 5px; border: 1px solid #2a6a5c; background: #1c3b34; color: #c8fff2;
+  font-family: inherit; font-size: 9.5px; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer;
+  box-shadow: none; animation: none; opacity: 1;
+}
+#shop .sum-cards .sum-free .sf-play{ font-style: normal; font-size: 7px; color: #7fe8d4; line-height: 1; }
+#shop .sum-cards .sum-free .sf-t{ font-style: normal; font-size: 9.5px; font-weight: 700; color: #c8fff2; line-height: 1; }
+#shop .sum-cards .sum-free b{ font-family: 'Galmuri11', 'Jua', monospace; font-size: 9.5px; font-weight: 700; color: #ffd35c; line-height: 1; }
+#shop .sum-cards .sum-free-dot{
+  position: absolute; top: -2px; right: -2px; width: 6px; height: 6px; border-radius: 50%;
+  background: #ff4d5e; box-shadow: 0 0 0 1.5px #232227; pointer-events: none;
+}
+#shop .sum-cards .sum-free-dot[hidden]{ display: none; }
+#shop .sum-cards .sum-free.done .sf-play, #shop .sum-cards .sum-free:not(.can) .sf-play{ display: none; }
+#shop .sum-cards .sum-free.done, #shop .sum-cards .sum-free:not(.can){ border-color: #322f3a; background: #202025; color: #7e7b8e; opacity: 1; }
+#shop .sum-cards .sum-free.done .sf-t, #shop .sum-cards .sum-free:not(.can) .sf-t,
+#shop .sum-cards .sum-free.done b, #shop .sum-cards .sum-free:not(.can) b,
+#shop .sum-cards .sum-free.done .sf-play, #shop .sum-cards .sum-free:not(.can) .sf-play{ color: #7e7b8e; }
+
+/* ② 액션 — 큰 아이콘 + 1·10·30회 버튼 3열 */
+#shop .sum-cards .sum-main{ flex: none; display: flex; align-items: center; gap: 6px; height: 42px; margin-top: 3px; min-width: 0; }
+#shop .sum-cards .sum-ic{
+  flex: none; width: 42px; height: 42px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 22px; line-height: 1; overflow: hidden;
+  border: 1px solid #3d3b47; background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.10), #17161c 72%);
+  box-shadow: none;
+}
+#shop .sum-cards .sum-ic-img{ display: block; width: auto; height: auto; max-width: 36px; max-height: 34px; object-fit: contain; image-rendering: pixelated; filter: none; }
+#shop .sum-cards .sum-btns{ flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; height: 42px; align-items: stretch; }
+#shop .sum-cards .sum-btn{
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: 42px; min-width: 0; padding: 0 2px; border-radius: 8px; border: 1px solid #3d3b47;
+  background: #2b2a31; color: #e6e3ee; font-family: inherit; font-weight: 700; line-height: 1;
+  white-space: nowrap; cursor: pointer; box-shadow: none; overflow: hidden; animation: none; opacity: 1;
+}
+#shop .sum-cards .sum-btn .sb-t{ display: inline-flex; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #f4f2f8; line-height: 1.1; white-space: nowrap; }
+#shop .sum-cards .sum-btn .sb-c{ display: inline-flex; align-items: center; justify-content: center; gap: 2px; line-height: 1.1; white-space: nowrap; }
+#shop .sum-cards .sum-btn .gem-ico{ width: 10px; height: 10px; flex: none; margin: 0; }
+#shop .sum-cards .sum-btn b{ font-family: 'Galmuri11', 'Jua', monospace; font-size: 12.5px; font-weight: 700; color: #ffd35c; line-height: 1; text-shadow: none; }
+#shop .sum-cards .sum-btn .eq-sale{
+  font-style: normal; font-family: 'Galmuri11', 'Jua', monospace; font-size: 8px; font-weight: 700; line-height: 1;
+  padding: 1px 3px; margin-left: 1px; border-radius: 4px; background: #c93a4c; color: #fff; box-shadow: none;
+}
+/* 빛나는 별빛 다이아가 충분하면 앰버 채움 · 부족하면 차분한 회색 (v3.7 색 규칙 그대로) */
+#shop .sum-cards .sum-btn.can{ border-color: #d59a22; background: #f2b33a; color: #1f1400; box-shadow: none; animation: none; }
+#shop .sum-cards .sum-btn.can .sb-t, #shop .sum-cards .sum-btn.can b{ color: #1f1400; text-shadow: none; }
+#shop .sum-cards .sum-btn.can .eq-sale{ color: #fff; }
+#shop .sum-cards .sum-btn:not(.can){ border-color: #302e38; background: #232227; color: #8f8c9c; opacity: 1; }
+#shop .sum-cards .sum-btn:not(.can) .sb-t, #shop .sum-cards .sum-btn:not(.can) b{ color: #8f8c9c; }
+
+/* ③ 레벨 & 게이지 — 누르면 다음 확정 보상 안내(토스트) */
+#shop .sum-cards .sum-gage{
+  flex: none; display: flex; align-items: center; gap: 6px; width: 100%; height: 14px; margin-top: 3px;
+  padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font-family: inherit;
+  text-align: left; cursor: pointer; box-shadow: none; min-height: 0;
+}
+#shop .sum-cards .sum-gage:active{ transform: none; filter: none; }
+#shop .sum-cards .sum-glv{ flex: none; font-family: 'Galmuri11', 'Jua', monospace; font-size: 10.5px; font-weight: 700; color: #ffd35c; line-height: 1; white-space: nowrap; letter-spacing: 0; }
+#shop .sum-cards .sum-bar{ display: block; flex: 1 1 auto; min-width: 0; height: 8px; border-radius: 4px; background: #0b0a0e; border: 1px solid #2c2a33; overflow: hidden; box-shadow: none; }
+#shop .sum-cards .sum-bar i{ display: block; height: 100%; width: 0%; border-radius: 3px; background: #2fa9c9; box-shadow: none; transition: width 0.25s ease-out; }
+#shop .sum-cards .sum-cnt{ flex: none; font-family: 'Galmuri11', 'Jua', monospace; font-size: 10px; font-weight: 700; color: #b9b6c6; line-height: 1; white-space: nowrap; letter-spacing: 0; }
+
+/* 좁은 폰(≤380px · 실기 360) — 글자·간격 미세 축소 (3버튼 줄바꿈 0) */
+@media (max-width: 380px){
+  #shop .sum-cards .sum-card{ padding: 3px 5px 4px; }
+  #shop .sum-cards .sum-title{ font-size: 12px; }
+  #shop .sum-cards .sum-title em{ font-size: 9.5px; }
+  #shop .sum-cards .sum-p{ padding: 0 4px 0 2px; font-size: 9px; }
+  #shop .sum-cards .sum-free{ padding: 0 4px; }
+  #shop .sum-cards .sum-main, #shop .sum-cards .sum-btns, #shop .sum-cards .sum-btn{ height: 40px; }
+  #shop .sum-cards .sum-ic{ width: 40px; height: 40px; }
+  #shop .sum-cards .sum-ic-img{ max-width: 33px; max-height: 32px; }
+  #shop .sum-cards .sum-btn .sb-t{ font-size: 10.5px; }
+  #shop .sum-cards .sum-btn b{ font-size: 12px; }
+}
+/* 낮은 화면(≤760px · PC 1280×720 · 실기 웹뷰 470×733) — 카드 1장 64px 안팎으로 압축 → 첫 화면에 2장 이상 꽉 차게 */
+@media (max-height: 760px){
+  #shop .sum-cards{ gap: 3px; }
+  #shop .sum-cards .sum-card{ padding: 2px 5px 2px; border-radius: 9px; }
+  #shop .sum-cards .sum-head{ height: 15px; }
+  #shop .sum-cards .sum-p{ height: 15px; padding: 0 4px 0 1px; font-size: 8.5px; gap: 2px; }
+  #shop .sum-cards .sum-p i{ width: 12px; height: 12px; font-size: 8px; }
+  #shop .sum-cards .sum-title{ font-size: 11.5px; }
+  #shop .sum-cards .sum-title em{ font-size: 9px; }
+  #shop .sum-cards .sum-free{ height: 15px; min-height: 15px; padding: 0 4px; font-size: 8.5px; gap: 2px; }
+  #shop .sum-cards .sum-free .sf-t{ font-size: 8.5px; }
+  #shop .sum-cards .sum-free b{ font-size: 9px; }
+  #shop .sum-cards .sum-main{ height: 34px; margin-top: 1px; gap: 5px; }
+  #shop .sum-cards .sum-ic{ width: 34px; height: 34px; border-radius: 8px; font-size: 18px; }
+  #shop .sum-cards .sum-ic-img{ max-width: 30px; max-height: 30px; }
+  #shop .sum-cards .sum-btns{ height: 34px; gap: 3px; }
+  #shop .sum-cards .sum-btn{ height: 34px; gap: 0; border-radius: 6px; }
+  #shop .sum-cards .sum-btn .sb-t{ font-size: 9.5px; }
+  #shop .sum-cards .sum-btn b{ font-size: 11px; }
+  #shop .sum-cards .sum-btn .gem-ico{ width: 9px; height: 9px; }
+  #shop .sum-cards .sum-btn .eq-sale{ font-size: 7px; padding: 1px 2px; }
+  #shop .sum-cards .sum-gage{ height: 11px; margin-top: 1px; gap: 5px; }
+  #shop .sum-cards .sum-glv{ font-size: 9.5px; }
+  #shop .sum-cards .sum-bar{ height: 7px; }
+  #shop .sum-cards .sum-cnt{ font-size: 9px; }
+}
+/* 아주 좁은 폰(≤340px) — 3버튼이 그래도 한 줄에 */
+@media (max-width: 340px){
+  #shop .sum-cards .sum-btn .sb-t{ font-size: 9.5px; }
+  #shop .sum-cards .sum-btn b{ font-size: 11px; }
+  #shop .sum-cards .sum-title em{ display: none; }
+}
