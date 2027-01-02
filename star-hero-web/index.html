@@ -42,7 +42,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b0e2c">
-<title>별빛 용사 키우기 v3.6</title>
+<title>별빛 용사 키우기 v3.7</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -277,11 +277,14 @@
       <button class="shop-tab" id="tabEq" type="button" role="tab" aria-selected="false" aria-controls="eqBody">장비<i class="tab-dot" id="eqDot" hidden></i></button>
       <button class="shop-tab" id="tabShop" type="button" role="tab" aria-selected="false" aria-controls="shopBody">상점<i class="tab-dot" id="shopDot" hidden></i></button>
     </div>
-    <div class="up-bulk" id="upBulk" role="group" aria-label="강화 일괄 구매 단위">
-      <button class="bulk-btn" type="button" data-bulk="1" aria-pressed="true">×1</button>
-      <button class="bulk-btn" type="button" data-bulk="10" aria-pressed="false">×10</button>
-      <button class="bulk-btn" type="button" data-bulk="100" aria-pressed="false">×100</button>
-      <button class="bulk-btn" type="button" data-bulk="max" aria-pressed="false">MAX</button>
+    <!-- 🆕 v3.7 — 접이식 강화 배수 (MAX 삭제): 평소엔 작은 현재값 버튼 1개(#upBulkCur)만 · 탭하면 [×100 | ×10 | ×1] 펼침 -->
+    <div class="up-bulk" id="upBulk" role="group" aria-label="강화 배수 선택">
+      <button class="bulk-cur" type="button" id="upBulkCur" aria-haspopup="true" aria-expanded="false" aria-label="강화 배수 선택 · 현재 ×1">×1</button>
+      <div class="up-bulk-menu" id="upBulkMenu" role="group" aria-label="강화 배수 펼침" hidden>
+        <button class="bulk-btn" type="button" data-bulk="100" aria-pressed="false">×100</button>
+        <button class="bulk-btn" type="button" data-bulk="10" aria-pressed="false">×10</button>
+        <button class="bulk-btn" type="button" data-bulk="1" aria-pressed="true">×1</button>
+      </div>
     </div>
     <!-- 🆕 2026-12-30 v2.1 — 스킬 일괄합성 버튼: 스킬 탭일 때만 shop-head 오른쪽(강화 탭 ×1|×10|×100|MAX 자리)에 표시 -->
     <button class="sk-bulk" id="skBulk" type="button" aria-label="보유 스킬 일괄 합성"><i aria-hidden="true">🔄</i>일괄합성<b id="skBulkTag">0건</b></button>
@@ -372,7 +375,7 @@
       </div>
       <div class="pr-row2">
         <span class="pr-next" id="promoNext">→ <b>새벽별</b> ×2.0</span>
-        <span class="pr-reward" id="promoReward">+100💎</span>
+        <span class="pr-reward" id="promoReward">+10,000💎</span>
         <button class="pr-go" id="promoGo" type="button" aria-label="승급 도전 · 새벽별 ×2.0 · 제한 30초">⚔️ 승급 도전</button>
       </div>
     </div>
@@ -390,7 +393,7 @@
       <span class="sp-cap">STAT POINT : <b id="spNum">0</b></span>
       <button class="sp-reset" id="spReset" type="button" aria-label="SP 초기화" title="SP 초기화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19.6 3.4v4.4h-4.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
-    <div class="sp-tip" id="spTip" role="note">💡 치확 100% 이후엔 치명 ≈ 근력 균형 배분이 가장 강해요</div>
+    <div class="sp-tip" id="spTip" role="note">💡 같은 스탯에 몰아넣을수록 효율이 떨어져요 · 100 / 300 / 700 포인트부터 효율 50% → 25% → 12.5%</div>
     <div class="sp-list" id="spList">
       <button class="up-row sp-row" type="button" data-key="stStr" aria-label="근력 강화">
         <span class="up-ico ststr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.6l7.4 8.4h-4.3v10.4H8.9V11H4.6z" fill="#ff9a5c" stroke="#4a1600" stroke-width="1.35" stroke-linejoin="round"/><path d="M10 13.4h4v5.6h-4z" fill="#ffe27a" opacity=".85"/></svg></span>
@@ -497,10 +500,10 @@
     <!-- 🧹 v3.2.2 — 실연동 전 테스트 상태 안내 (상품 ready=false · 광고 테스트 모드) -->
     <div class="store-test-note" id="storeTestNote" role="note" aria-label="출시 전 테스트 상태 안내">
       <b>🧪 출시 전 테스트 상태</b>
-      <span>다이아 패키지는 <b>실결제 전</b>(결제·지급 없음), <b>광고 보상·평생권</b>은 광고 연동 전이라 지금은 받을 수 없어요. 무료 보급 50💎·무료 소환 5회는 바로 지급돼요.</span>
+      <span>다이아 패키지는 <b>실결제 전</b>(결제·지급 없음), <b>광고 보상·평생권</b>은 광고 연동 전이라 지금은 받을 수 없어요. 무료 보급 5,000💎·무료 소환 5회는 바로 지급돼요.</span>
     </div>
     <div class="shop-free-row">
-      <button class="shop-free daily" id="shopDaily" type="button" aria-label="무료 보급 별빛 다이아 50 받기 · 1일 1회">
+      <button class="shop-free daily" id="shopDaily" type="button" aria-label="무료 보급 별빛 다이아 5,000 받기 · 1일 1회">
         <span class="sf-ico daily" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 10.5h16v9.2H4z" fill="#ffd35c" stroke="#5a3200" stroke-width="1.5" stroke-linejoin="round"/><path d="M3 7.2h18v3.3H3z" fill="#ffe58a" stroke="#5a3200" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 7.2v12.5" stroke="#c43a4c" stroke-width="2"/><path d="M12 7.2c-1.6-3.4-5.8-3.2-5.4-.6.3 2 3.2 1.3 5.4.6zm0 0c1.6-3.4 5.8-3.2 5.4-.6-.3 2-3.2 1.3-5.4.6z" fill="#ff6a7a" stroke="#8a1420" stroke-width="1.2" stroke-linejoin="round"/></svg>
         </span>
@@ -531,7 +534,7 @@
     <!-- 🛠️ v3.1 — 광고 제거 평생권(₩5,500) 정책 명시 (상품 신설 아님 · 안내 문구만) -->
     <div class="store-policy" id="storePolicy" role="note" aria-label="광고 제거 평생권 안내">
       <b>🚫📺 광고 제거 평생권 (₩5,500)</b>
-      <span>보유 시 <b>무료 소환 5회</b>·<b>버프 스크롤</b>을 광고 없이 <b>즉시 지급</b>해요. (일일 횟수 제한은 그대로 유지 · 1일 1회 무료 보급 50💎 · 스크롤 종류별 하루 2회)</span>
+      <span>보유 시 <b>무료 소환 5회</b>·<b>버프 스크롤</b>을 광고 없이 <b>즉시 지급</b>해요. (일일 횟수 제한은 그대로 유지 · 1일 1회 무료 보급 5,000💎 · 스크롤 종류별 하루 2회)</span>
     </div>
     </div>
   </div>
@@ -845,7 +848,7 @@
         <em class="prr-mul" id="prResMul">×2.0</em>
       </div>
       <p class="prr-sub" id="prResSub">영구 공격력·최대 HP ×2.0 적용!</p>
-      <div class="prr-gain" id="prResGain">+100💎</div>
+      <div class="prr-gain" id="prResGain">+10,000💎</div>
       <div class="prr-note" id="prResNote">승급 티어 영구 저장 · 새벽별 ×2.0</div>
       <div class="prr-acts">
         <button class="prr-again" id="prResAgain" type="button" hidden>다시 도전</button>
@@ -1004,7 +1007,7 @@
         </span>
         <div class="set-title-wrap">
           <h2 class="set-title" id="setTitle">설정</h2>
-          <span class="set-sub">별빛 용사 키우기 v3.6</span>
+          <span class="set-sub">별빛 용사 키우기 v3.7</span>
         </div>
         <button class="set-x" id="setClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
@@ -1110,7 +1113,7 @@
         <section class="set-sec" aria-label="게임 정보">
           <div class="set-sec-head"><span class="set-sec-ico" aria-hidden="true">ℹ️</span><h3 class="set-sec-title">게임 정보</h3><i class="set-sec-line" aria-hidden="true"></i></div>
           <div class="set-info">
-            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.6</b></div>
+            <div class="set-info-row"><span>게임</span><b>별빛 용사 키우기 v3.7</b></div>
             <div class="set-info-row"><span>현재 진행</span><b id="setProgress">STAGE 1 · Lv.1 · 별먼지</b></div>
             <div class="set-info-note" id="setSaveNote"><span aria-hidden="true">💾</span> 현재는 이 기기에 자동 저장돼요. 설정 → 백업 코드로 보관·복원할 수 있어요.</div>
           </div>
@@ -1162,13 +1165,13 @@
       <div class="um-head">
         <span class="um-ico pk" aria-hidden="true">🚀</span>
         <div class="um-title-wrap">
-          <h2 class="um-title" id="pkTitle">🏰 v3.6 던전 허브 · 4테마 · 무제한 층수</h2>
+          <h2 class="um-title" id="pkTitle">💎 v3.7 다이아 ×100 · 골드 ×10 · 레벨 1000 통합 개편</h2>
           <span class="um-sub" id="pkSub">핵심 수정사항만 짧게 모았어요</span>
         </div>
         <button class="um-x" id="pkClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body pk-body">
-        <ul class="pk-list" id="pkList" aria-label="v3.6 변경 사항"></ul>
+        <ul class="pk-list" id="pkList" aria-label="v3.7 변경 사항"></ul>
         <div class="pk-btns">
           <button class="pk-btn ok" id="pkOk" type="button">확인</button>
           <button class="pk-btn fb" id="pkFb" type="button">🐞 버그 제보하기</button>
@@ -1187,11 +1190,16 @@
         <span class="um-ico notice" aria-hidden="true">📢</span>
         <div class="um-title-wrap">
           <h2 class="um-title" id="ntTitle">공지사항</h2>
-          <span class="um-sub">별빛 용사 키우기 v3.6 · 출시 안내</span>
+          <span class="um-sub">별빛 용사 키우기 v3.7 · 출시 안내</span>
         </div>
         <button class="um-x" id="ntClose" type="button" aria-label="닫기"><span aria-hidden="true">✕</span></button>
       </div>
       <div class="um-body nt-body" id="ntBody">
+        <!-- 🆕 v3.7 — 다이아 ×100 · 골드 ×10 · 강화 ×5 · 무기 확률표 Lv.1~10 · 레벨 1000 · 보스 러시 층 등반 (2027-01-02) -->
+        <div class="nt-item" data-nid="patch_v37_20270102">
+          <span class="nt-tag new">업데이트</span>
+          <div class="nt-txt"><b class="nt-t">[업데이트] v3.7 다이아 ×100 · 골드 ×10 · 레벨 1000 통합 개편 안내</b><span class="nt-d">다이아 단위를 100배로 확대합니다. 보유량·가격·보상이 모두 100배가 되어 실제 가치는 동일해요 (1회 400💎 · 10연차 3,500💎 · 30연차 9,000💎 · 무료 보급 5,000💎). HUD 는 10만 미만 쉼표 전체(9,000), 10만 이상 만 단위(12.3만)로 읽기 쉽게 표기해요. 골드 수급과 강화 총비용은 ×10, 강화 단계는 ×5 (Lv.35 → Lv.175)로 세분화되어 같은 전투력까지 클릭이 5배 늘었어요. MAX 버튼은 삭제되고, 작은 배수 버튼을 누르면 ×100 · ×10 · ×1 이 펼쳐져요 — 고른 배수는 재접속해도 유지됩니다. 무기·방어구·반지 소환 확률표는 Lv.1~10 슬레이어식 표로 교체됐고(각 레벨 합계 100%, 등급 내 T1 40% · T2 30% · T3 20% · T4 10%, 스킬 확률표는 그대로), 필요 EXP 는 20×Lv² + 300×Lv 2차 곡선으로 바뀌어 Lv.1000 까지 승급 레벨 상한 없이 자유롭게 오를 수 있어요. 보스 러시는 보스를 처치할 때마다 즉시 다음 층으로 올라가고(처치마다 +8초 · 최고 기록 즉시 저장), 기존 세이브는 보유 다이아 ×100 · 골드 ×10 · 강화 레벨 ×5 가 1회 자동 환산돼요.</span></div>
+        </div>
         <!-- 🆕 v3.6 — 던전 허브 · 4테마 입장 화면 · 무제한 층수 · 성소 레이드 · 던전 전투 배경 공지 (2027-01-02) -->
         <div class="nt-item" data-nid="patch_v36_20270102">
           <span class="nt-tag new">업데이트</span>
@@ -1233,13 +1241,13 @@
         </div>
         <div class="nt-item" data-nid="odds_system_20261228">
           <span class="nt-tag">시스템</span>
-          <div class="nt-txt"><b class="nt-t">[시스템 안내] 뽑기·소환 확률 및 광고 스크롤</b><span class="nt-d">소환은 1회 4💎 · 10연차 35💎 · 30연차 90💎이며, 무료 소환은 하루 공용 5회(자정 KST 리셋)예요. 등급별 확률과 소환 Lv. 보상은 소환 탭 [확률표]에서 확인할 수 있어요. 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음)이며, 누적 소환 횟수와 소환 Lv. 는 무기·방어구·반지(악세서리)·스킬 4풀 각자 따로 계산해요(기존 세이브는 4풀 모두 같은 Lv. 로 이관). 스킬 소환은 별도 확률표로 영웅·전설 등급 비중을 억제하고(성좌는 모든 Lv. 0% · 각성 전용), 같은 등급 안 모든 스킬은 100% 균등 추첨이에요. 확률표 기준일은 2027-01-01 (v3.2.7)이고, 필드 장비 드랍은 일반몹 1~50스테이지 7.50% · 51~100스테이지 4.29% · 101~150스테이지 3.00% · 151~200스테이지 2.14% · 201스테이지~ 1.50% · 보스 30.00%(스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산되며 스테이지당 기대 드랍 수는 동일 · 일반몹 등급 일반 82%·희귀 18%·영웅 0%, 보스 등급 일반 62%·희귀 30%·영웅 8%, 단계 T1 60%·T2 32%·T3 8%·T4 0%, 부위 균등)이며 확률 변경 시 공지사항으로 사전 안내해요. 광고 버프 스크롤 3종(골드 · 경험치 · 별빛 가루 +100% · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적)은 출시 전 테스트 모드로 동작해요(광고 연동 전이라 광고 시청 없이 바로 적용 · 광고 보상·유료 상품은 실연동 전 테스트 상태).</span></div>
+          <div class="nt-txt"><b class="nt-t">[시스템 안내] 뽑기·소환 확률 및 광고 스크롤</b><span class="nt-d">소환은 1회 400💎 · 10연차 3,500💎 · 30연차 9,000💎이며 (v3.7 다이아 ×100), 무료 소환은 하루 공용 5회(자정 KST 리셋)예요. 등급별 확률과 소환 Lv. 보상은 소환 탭 [확률표]에서 확인할 수 있어요. 10연차·30연차는 매 회차 독립 추첨(천장/추가 보정 없음)이며, 누적 소환 횟수와 소환 Lv. 는 무기·방어구·반지(악세서리)·스킬 4풀 각자 따로 계산해요(기존 세이브는 4풀 모두 같은 Lv. 로 이관). 스킬 소환은 별도 확률표로 영웅·전설 등급 비중을 억제하고(성좌는 모든 Lv. 0% · 각성 전용), 같은 등급 안 모든 스킬은 100% 균등 추첨이에요. 무기·방어구·반지 소환 확률표는 2027-01-02 (v3.7) 기준 Lv.1~Lv.10 슬레이어식 표(각 레벨 합계 100%, 등급 내 T1 40% · T2 30% · T3 20% · T4 10%, 스킬 확률표는 기존 그대로)이고, 필드 장비 드랍은 일반몹 1~50스테이지 7.50% · 51~100스테이지 4.29% · 101~150스테이지 3.00% · 151~200스테이지 2.14% · 201스테이지~ 1.50% · 보스 30.00%(스테이지가 오르면 필요 처치 수가 줄어 처치당 확률로 환산되며 스테이지당 기대 드랍 수는 동일 · 일반몹 등급 일반 82%·희귀 18%·영웅 0%, 보스 등급 일반 62%·희귀 30%·영웅 8%, 단계 T1 60%·T2 32%·T3 8%·T4 0%, 부위 균등)이며 확률 변경 시 공지사항으로 사전 안내해요. 광고 버프 스크롤 3종(골드 · 경험치 · 별빛 가루 +100% · 1회 60분 · 스크롤마다 각각 하루 2회 · 최대 120분 누적)은 출시 전 테스트 모드로 동작해요(광고 연동 전이라 광고 시청 없이 바로 적용 · 광고 보상·유료 상품은 실연동 전 테스트 상태).</span></div>
         </div>
         <div class="nt-item" data-nid="save_info_20261227">
           <span class="nt-tag">안내</span>
           <div class="nt-txt"><b class="nt-t">[안내] 데이터 저장 안내</b><span class="nt-d">현재 게임 진행은 이 기기에만 자동으로 저장돼요. 클라우드 저장은 아직 지원하지 않으며, 기기를 바꾸거나 앱 데이터를 지우면 진행 내용이 사라질 수 있어요. ⚙️ 설정 → 백업 코드로 보관하거나 복원할 수 있으니 주기적으로 백업해 두세요.</span></div>
         </div>
-        <div class="nt-foot">별빛 용사 키우기 v3.6 · © 바싹 게임즈</div>
+        <div class="nt-foot">별빛 용사 키우기 v3.7 · © 바싹 게임즈</div>
       </div>
     </div>
   </div>

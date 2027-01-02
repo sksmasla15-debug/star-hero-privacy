@@ -192,7 +192,7 @@ window.V2Skills10 = (function () {
     return rt.map(function (v, gi) { const n = (BY_GRADE[gi] || []).length || 1; return v / n; });
   }
   // 💎 소환 단가 ~1/3 인하 — 1회 4 · 5연차 20 · 10연차 35 · 30연차 90 (1회 기준 25% 할인, 3.0💎/회)
-  const COST_ONE = 4, COST_FIVE = 20, COST_TEN = 35, COST_THIRTY = 90;
+  const COST_ONE = 400, COST_FIVE = 2000, COST_TEN = 3500, COST_THIRTY = 9000;   // v3.7 다이아 ×100 (스킬 확률표 SKILL_RATES 는 무변경)
   const MERGE_NEED = 5;
   const MERGE_MAX_GRADE = 5;                      // v3.0: 1→2 … 4→5 랜덤 합성 가능 · 5 신화 → 6 성좌 는 각성 전용 (합성 차단)
   const ENH_COST = [1, 2, 3, 5, 7, 10, 14, 19, 25];   // v3.0 강화(Lv.n→n+1) 필요 같은 스킬 중복 카드 수 · 합계 86장 (Lv.1→10)

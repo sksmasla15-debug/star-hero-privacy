@@ -185,8 +185,8 @@
     // ── 별빛 다이아(💎 유료 재화) F2P 드립 — 스테이지 클리어 보상 (상업 밸런스 2026-12-23) ──
     //  · 일반 스테이지 clear(+10) · 보스 스테이지(10의 배수) clear(+50)
     //  · 소환은 다이아만 소모 (1회 100 / 5연차 450) · 골드는 강화 전용
-    GEM_CLEAR: 10,
-    GEM_BOSS: 50,
+    GEM_CLEAR: 1000,
+    GEM_BOSS: 5000,
 
     // ── 3부위 장비 (PREVIEW 2026-12-24) — ✨ 별빛 가루 통일 (PREVIEW 2026-12-25) ──
     //  · +N 장착 효과 = 기본 + N × step (step 은 등급별 기본의 5%) · 보유 효과 = 장착 효과의 정확히 15% 누적 (OWNED_RATE 0.15)
@@ -208,6 +208,7 @@
     GAP_HALF: 16,      // 기본 공격 거리(CFG.GAP)를 쓰는 몬스터 반폭 기준(px) — 이보다 넓은 보스는 반폭만큼 더 멀리서 맞는다
     BOSS_HP_MUL: 2.8,  // (참고용 구값) 보스 체력은 아래 bossHpMul(stage)=8+200/stage 로 계산한다
     BOSS_GOLD_MUL: 8,  // 보스 처치 골드 = 일반 처치 × 8 (10·20·30·40 보스 보상)
+    BOSS_EXP_SHARE: 0.4,   // 🆕 v3.7 — 보스 처치 EXP = 일반 스테이지 총량의 40% (보고서 9: 8% → 30~50%)
     BOSS_WALK: 0.58,   // 보스 걸음 배율 (70px/s → 40.6px/s): 묵직하게 걸어온다
     BOSS_ATK_TEMPO: 0.85,   // ⚡ v3.2.6 — 보스 공격 템포 배율: 공격 간격(atkGap) + 공격 모션(durs.attack) ×0.85 = 15% 단축 (신규 세이브 보스 러시 생존 결과가 기존과 같은 0.85 로 확정 — 0.80 은 초반 1킬 감소)
     // ── ⏱ 스테이지 보스 30.0초 제한 (PREVIEW 2026-12-27) — WARNING 등장·걸어오기(approach) 중에는 정지, 교전 시작부터 감소
@@ -691,8 +692,8 @@
   //  · 공격 속도(spd)는 UI에서 제외 — v2.lvSpd 키/값은 저장 호환용으로만 남기고 stats.spd 는 1.00× 고정
   //  · 치명타 확률은 1000레벨이라 지수(base×grow^lv) 곡선을 쓰지 않는다 — critCost() 지수×2차지수 곡선(총 999,967,802,876 골드 ≈ 1조 · 2026-12-30 v2.2)
   //  · 성운의 일격 확률도 1000레벨 — nebulaCost() 지수×2차지수 곡선(총 10,000,207,141,416,912 골드 ≈ 1경 · 치확 Lv.1000 총합의 약 10,000배)
-  const CRIT_MAX_LV = 1000;
-  const NEBULA_MAX_LV = 1000;
+  const CRIT_MAX_LV = 5000;    // 🆕 v3.7 강화 5배 세분화 — 0.02%×lv → Lv.5000 = 100.0%
+  const NEBULA_MAX_LV = 5000;  // 🆕 v3.7 — 0.02%×lv → Lv.5000 = 100.0%
   // 🌌 성운의 일격 최소 배수 — 치명타 공격력 대비 (1.15 = 치명타 위 +15%). 2026-12-26 C1 '성운 함정' 제거
   const NEBULA_MIN_MUL = CFG.NEBULA_MIN_MUL;   // 1.15
   // ⚖️🔥 2026-12-30 v2.1 리밸런스 ("뽕맛 적당히") — 강화비 성장률 완화 + 레벨당 공격력 성장 곡선 + 골드 ×3
@@ -700,17 +701,23 @@
   //    (치명타 확률/성운 확률은 critCost()/nebulaCost() 전용 곡선 그대로 — grow 미사용)
   //  · 공격력 기본값 = 10 + 4×Lv + 0.08×Lv² + 2×(영웅레벨−1) — 레벨이 오를수록 레벨당 증가폭도 커진다
   //    (Lv.10 +5.7 · Lv.50 +12.1 · Lv.100 +20.1 · Lv.200 +36.1 / 구: 항상 +4)
+  // 🆕 v3.7 강화 5배 세분화 (보고서 8) — 레벨 상한 ×5 · 단계당 상승량 1/5 · 같은 전투력까지 총비용 ×10
+  //   · 비용: base' = base × 10 / Σ_{m=0..4} grow^{m/5} ≈ base × 1.844 · grow' = grow^{1/5} (r=1.22 → 1.04055)
+  //   · 5단계 합 = 기존 1단계 비용 × 10 (정확) — 공격력 Lv.35 → Lv.175 의 누적 비용이 기존 ×10 (보고서 예: 28,702 → 287,019)
+  const ENH_DIV = 5;
+  const ENH_BASE_MUL = 1.844;
+  function growPerStep(r) { return Math.pow(r, 1 / ENH_DIV); }
   const UPGRADES = [
-    { key: 'atk',       name: '공격력',        base: 6,   grow: 1.22, maxLv: null },
-    { key: 'hp',        name: '최대 체력',      base: 24,  grow: 1.22, maxLv: null },   // 🫀 2026-12-30 — 공격력 바로 아래 · +5%×Lv(v2.8 · 구 2%) · v2.lvHp
-    { key: 'spd',       name: '공격 속도',      base: 8,   grow: 1.24, maxLv: null },   // UI 제외(저장 호환용)
-    { key: 'critDmg',   name: '치명타 공격력',  base: 30,  grow: 1.22, maxLv: null },
+    { key: 'atk',       name: '공격력',        base: 6 * ENH_BASE_MUL,   grow: growPerStep(1.22), maxLv: null },
+    { key: 'hp',        name: '최대 체력',      base: 24 * ENH_BASE_MUL,  grow: growPerStep(1.22), maxLv: null },   // 🫀 +5%×Lv(기존) → ×1.05^(1/5)/단계 = +0.98%/단계 · v2.lvHp
+    { key: 'spd',       name: '공격 속도',      base: 8 * ENH_BASE_MUL,   grow: growPerStep(1.24), maxLv: null },   // UI 제외(저장 호환용)
+    { key: 'critDmg',   name: '치명타 공격력',  base: 30 * ENH_BASE_MUL,  grow: growPerStep(1.22), maxLv: null },
     { key: 'crit',      name: '치명타 확률',    base: 10,  grow: 1.50, maxLv: CRIT_MAX_LV },
-    { key: 'nebulaDmg', name: '성운의 일격',    base: 800, grow: 1.22, maxLv: null, needCritMax: true },
+    { key: 'nebulaDmg', name: '성운의 일격',    base: 800 * ENH_BASE_MUL, grow: growPerStep(1.22), maxLv: null, needCritMax: true },
     { key: 'nebula',    name: '성운의 일격 확률', base: 20000, grow: 1.005, maxLv: NEBULA_MAX_LV, needCritMax: true },   // 비용은 nebulaCost()
   ];
-  // 🔥 공격력 기본값 곡선 계수 — 기본 10 + 4×Lv + 0.08×Lv² + 2×(영웅레벨−1)
-  const ATK_LV_LIN = 4, ATK_LV_QUAD = 0.08;
+  // 🔥 공격력 기본값 곡선 계수 — 기본 10 + 4×Lv + 0.08×Lv² (Lv = 강화 레벨; v3.7 ×5 세분화 → 0.8·0.0032)
+  const ATK_LV_LIN = 4 / ENH_DIV, ATK_LV_QUAD = 0.08 / (ENH_DIV * ENH_DIV);
   const UP_BY_KEY = {};
   UPGRADES.forEach(function (u) { UP_BY_KEY[u.key] = u; });
 
@@ -743,7 +750,23 @@
   // 치명타 확률 강화 비용 — 120 × 1.008^lv × 1.0000113822^(lv²)  (2026-12-30 v2.2 상향 · 초반 완만 → 중후반 가파름)
   //   Lv.0→1 120 · Lv.50 184 · Lv.100 298 · Lv.300 3,649 · Lv.500 110,981 · Lv.700 8,389,209 · Lv.999→1000 29,482,878,953
   //   합계 999,967,802,876 골드 (≈ 1조 · 구 2차 곡선 4,117,092골드의 약 242,882배) · Lv.0→100 19,128 · Lv.0→500 6,112,486
-  function critCost(lv) { const l = Math.max(0, Math.min(CRIT_MAX_LV, lv | 0)); return Math.round(120 * Math.pow(1.008, l) * Math.pow(1.0000113822, l * l)); }
+  // 🆕 v3.7 — 5배 세분화: 기존 곡선의 L티어를 5단계로 나눠 같은 전투력까지 총비용이 정확히 ×10 이 되게 한다
+  //   · cost'(5L+m) = 10 × oldCost(L) × g^{m/5} / Σ_{k=0..4} g^{k/5},  g = oldCost(L+1)/oldCost(L)
+  //   · 5단계 합 = 10 × oldCost(L) (정확) · 단계별 증가는 연속(계단 없음)
+  function tierWeights(g) {
+    const w = [], r = Math.pow(g, 1 / ENH_DIV); let s = 0;
+    for (let k = 0; k < ENH_DIV; k++) { const v = Math.pow(r, k); w.push(v); s += v; }
+    for (let k = 0; k < ENH_DIV; k++) w[k] /= s;
+    return w;
+  }
+  function critOldCostCont(L) { return 120 * Math.pow(1.008, L) * Math.pow(1.0000113822, L * L); }
+  function critCost(lv) {
+    const l = Math.max(0, Math.min(CRIT_MAX_LV - 1, lv | 0));
+    const L = Math.floor(l / ENH_DIV), m = l % ENH_DIV;
+    const g = critOldCostCont(L + 1) / critOldCostCont(L);
+    const w = tierWeights(g);
+    return Math.round(10 * critOldCostCont(L) * w[m]);
+  }
   // 성운의 일격 확률 — 0.1% × lvNebula (Lv.0 = 0.0% … Lv.1000 = 100.0%). 치확과 같은 1000눈금, 소수 첫째 자리까지 정확히 떨어진다.
   function nebulaRate(lvNebula) { return Math.min(1, Math.max(0, (lvNebula | 0) / NEBULA_MAX_LV)); }
   function nebulaAtMax(lvNebula) { return (lvNebula | 0) >= NEBULA_MAX_LV; }
@@ -752,61 +775,89 @@
   //   Lv.700 7,523,400,748,127 · Lv.999→1000 78,971,271,904,149 (약 78.97조)
   //   합계 10,000,207,141,416,912 골드 (≈ 1경 · 구 178,369,914,682골드의 약 56,064배 · 치확 Lv.1000 총합의 약 10,000배)
   //   Lv.0→100 13,014,789,117,569 (13.0조) · Lv.0→500 280,910,558,083,219 (280.9조) · Lv.0→900 4,604,063,819,231,669 (4.6경)
-  function nebulaCost(lv) { const l = Math.max(0, Math.min(NEBULA_MAX_LV, lv | 0)); return Math.round(1e11 * Math.pow(1.005, l) * Math.pow(1.0000016925, l * l)); }
+  function nebulaOldCostCont(L) { return 1e11 * Math.pow(1.005, L) * Math.pow(1.0000016925, L * L); }
+  function nebulaCost(lv) {
+    const l = Math.max(0, Math.min(NEBULA_MAX_LV - 1, lv | 0));
+    const L = Math.floor(l / ENH_DIV), m = l % ENH_DIV;
+    const g = nebulaOldCostCont(L + 1) / nebulaOldCostCont(L);
+    const w = tierWeights(g);
+    return Math.round(10 * nebulaOldCostCont(L) * w[m]);
+  }
   // stats(lv, atkPct, mods) — mods: { heroLv, stStr, stCrit, stGold, hpPct, ampPct }
   //  · atkPct  = 무기 총 ATK% (장착 무기 장착효과 + 보유 무기 15% 누적)
   //  · ampPct  = 반지 총 증폭% (장착 반지 장착효과 + 보유 반지 15% 누적) — ATK·HP 에 동시에 곱해진다
   //  · hpPct   = 방어구 총 HP% (장착 방어구 장착효과 + 보유 방어구 15% 누적)
   //  · atkMult = (1 + atkPct/100) × (1 + ampPct/100) · maxHp = round(baseHp(Lv) × (1 + hpPct/100) × (1 + ampPct/100))
-  function baseHpByLv(heroLv) { return CFG.HP_BASE + CFG.HP_PER_LV * (Math.max(1, (heroLv | 0) || 1) - 1); }
+  // 🆕 v3.7 레벨 곡선 — 지수 → 2차 곡선 (보고서 9): 다음 레벨 필요 EXP = 20×Lv² + 300×Lv (Lv.1~1000)
+  //   · Lv.1000 이후 EXP 는 '별빛 숙련도' 로 전환 (MASTERY_NEED = Lv.999→1000 필요 EXP 와 동일)
+  //   · 레벨 배율 = 1 + 0.002×(Lv−1) — ATK·HP 공통 (기존 레벨당 ATK+2 · HP+25 를 대체)
+  //   · SP 체감 곡선: 유효 포인트 = 1~100 100% / 101~300 50% / 301~700 25% / 701+ 12.5%
+  const MAX_LEVEL = 1000;
+  const MASTERY_NEED = 20 * 999 * 999 + 300 * 999;   // 20,259,720
+  const MASTERY_BONUS = 0.001;                        // 숙련도 1당 ATK·HP +0.1%
+  function effSP(pts) {
+    const p = Math.max(0, pts | 0);
+    if (p <= 100) return p;
+    if (p <= 300) return 100 + (p - 100) * 0.5;
+    if (p <= 700) return 200 + (p - 300) * 0.25;
+    return 300 + (p - 700) * 0.125;
+  }
+  function baseHpByLv(heroLv) { const m = 1 + 0.002 * (Math.max(1, (heroLv | 0) || 1) - 1); return Math.round(CFG.HP_BASE * m); }
   function round1(v) { return Math.round(v * 10) / 10; }
   function stats(lv, atkPct, mods) {
     const pct = atkPct || 0;
     const m = mods || {};
     const heroLv = Math.max(1, (m.heroLv | 0) || 1);
-    const str = Math.max(0, m.stStr | 0);
-    const cri = Math.max(0, m.stCrit | 0);
-    const cr = critRate(lv.crit | 0);
-    const unlocked = cr >= 1;
-    const criMul = 1 + 0.05 * cri;
+    const effStr = effSP(Math.max(0, m.stStr | 0));
+    const effCri = effSP(Math.max(0, m.stCrit | 0));
+    const effGold = effSP(Math.max(0, m.stGold | 0));
+    const critUp = critRate(lv.crit | 0);
+    const critSp = Math.min(0.10, 0.0002 * effCri);   // 치명 SP: 치명타 확률 +0.02%×유효 (최대 +10%)
+    const cr = Math.min(1, critUp + critSp);
+    const unlocked = critUp >= 1;                       // 성운 해금은 치명타 확률 강화 Lv.MAX 기준 (기존 규칙)
+    const criMul = 1 + 0.015 * effCri;                  // 치명 SP: 치명타 피해 +1.5%×유효
     const amp = Math.max(0, +m.ampPct || 0);
     const hpP = Math.max(0, +m.hpPct || 0);
     const hpL = Math.max(0, lv.hp | 0);
-    const hpU = 1 + 0.05 * hpL;            // 🫀 최대 체력 강화 — 기본 HP(Lv) ×(1 + 5%/Lv · v2.8 구 2%) · hpMult 에도 들어가 적 피해의 상대 비중이 줄어든다(생존력 상승)
+    const hpU = 1 + 0.01 * hpL;                         // 🫀 최대 체력 강화 — 기존 +5%/Lv(선형)를 5배 세분화: 단계당 +1%/단계 (Lv ×5 → 같은 배율 1+0.05×L)
     const wMul = 1 + pct / 100;
     const rMul = 1 + amp / 100;
     const hMul = 1 + hpP / 100;
     const alv = Math.max(0, lv.atk | 0);
-    const baseAtk = Math.round(10 + ATK_LV_LIN * alv + ATK_LV_QUAD * alv * alv + 2 * (heroLv - 1));
+    const lvMul = 1 + 0.002 * (heroLv - 1);             // 🆕 v3.7 레벨 배율 (ATK·HP 공통, Lv.1000 ×2.998)
+    const mastery = Math.max(0, m.mastery | 0);
+    const masteryMul = 1 + MASTERY_BONUS * mastery;     // Lv.1000 이후 별빛 숙련도 — ATK·HP +0.1%/숙련도
+    const baseAtk = Math.round((10 + ATK_LV_LIN * alv + ATK_LV_QUAD * alv * alv) * lvMul);
     const baseHp = baseHpByLv(heroLv);
-    const critMult = Math.round((1.9 + 0.10 * (lv.critDmg | 0)) * criMul * 100) / 100;
+    const critMult = Math.round((1.9 + 0.02 * (lv.critDmg | 0)) * criMul * 100) / 100;
     return {
-      // 기본 공격력 = (10 + 4×공강 + 2×(영웅레벨-1)) × (1 + 무기 ATK%) × (1 + 반지 증폭%) × (1 + 2%×STR)
-      atk: Math.round(Math.round(baseAtk * wMul * rMul) * (1 + 0.02 * str)),
-      // 영웅 최대 HP = 기본 HP(Lv) × (1 + 방어구 HP%) × (1 + 반지 증폭%) × (1 + 5%×최대체력 강화 Lv)
-      maxHp: Math.round(baseHp * hMul * rMul * hpU),
+      // 기본 공격력 = (10 + 0.8×공강 + 0.0032×공강²) × 레벨 배율 × (1 + 무기 ATK%) × (1 + 반지 증폭%) × (1 + 1.0%×STR 유효) × 숙련도
+      atk: Math.round(Math.round(baseAtk * wMul * rMul) * (1 + 0.01 * effStr) * masteryMul),
+      // 영웅 최대 HP = 기본 HP(Lv) × (1 + 방어구 HP%) × (1 + 반지 증폭%) × 최대체력 강화(5배 세분화) × 숙련도
+      maxHp: Math.round(baseHp * hMul * rMul * hpU * masteryMul),
       baseHp: baseHp,
       baseAtk: baseAtk,
       atkMult: Math.round(wMul * rMul * 1000) / 1000,
       hpMult: Math.round(hMul * rMul * hpU * 1000) / 1000,
-      hpLv: hpL, hpUpMult: Math.round(hpU * 1000) / 1000, hpBonusPct: hpL * 5,
+      hpLv: hpL, hpUpMult: Math.round(hpU * 1000) / 1000, hpBonusPct: hpL * 1,
       atkPct: Math.round(pct * 10) / 10,
       hpPct: Math.round(hpP * 10) / 10,
       ampPct: Math.round(amp * 10) / 10,
       spd: 1,   // 공격 속도는 강화 UI에서 제외(2026-12-23) — 애니메이션을 항상 1.00× 로 고정. v2.lvSpd 는 저장만 유지
       crit: cr,
-      // 치명타 공격력 — 기본 190% (1.9×) · +10%p/레벨 (v2.lvCritDmg) · CRI +5%/pt
+      critUp: critUp, critSp: Math.round(critSp * 10000) / 10000,
+      // 치명타 공격력 — 기본 190% (1.9×) · +2%p/단계 (v2.lvCritDmg · 5배 세분화 = 기존 +10%/Lv 동률) × CRI(치명 SP +1.5%×유효)
       critMult: critMult,
       // 🌌 성운의 일격 확률 — 치확 100% 달성 시에만 열리고, 치명타가 터질 때마다 이 확률로 '성운의 일격'
       nebula: unlocked ? nebulaRate(lv.nebula | 0) : 0,
-      // 성운의 일격 배율 (AFTER 2026-12-26 · C1) — '치명타 위 추가 배수': 항상 치명타를 상회한다
-      //   · nebulaMult = critMult × 1.15 + 0.10×lvNebulaDmg×criMul  (성좌의 집념은 applyS10Stats 에서 둘 다에 곱한다)
-      //   · 기본 치명타 ×1.15 (+15%) · v2.lvNebulaDmg 레벨당 +0.10×criMul · CRI +5%/pt
-      //   · UI 표기(강화 행 "성운의 일격", 상단 요약 "성운 xx% ×N")와 실제 타격(landHit·스킬 피해)이 같은 nebulaMult 를 쓴다
-      nebulaMult: Math.round((critMult * NEBULA_MIN_MUL + 0.10 * (lv.nebulaDmg | 0) * criMul) * 100) / 100,
+      // 성운의 일격 배율 — nebulaMult = critMult × 1.15 + 0.02×lvNebulaDmg×criMul (5배 세분화 = 기존 +0.10/레벨 동률)
+      nebulaMult: Math.round((critMult * NEBULA_MIN_MUL + 0.02 * (lv.nebulaDmg | 0) * criMul) * 100) / 100,
       nebulaUnlocked: unlocked,
       critMaxed: unlocked,
-      goldPct: 4 * Math.max(0, m.stGold | 0),
+      goldPct: Math.round(effGold * 10) / 10,
+      expSpPct: Math.round(Math.min(50, 0.25 * effGold) * 100) / 100,
+      spEff: { str: effStr, crit: effCri, gold: effGold },
+      lvMul: lvMul, mastery: mastery, masteryMul: masteryMul,
       heroLv: heroLv,
     };
   }
@@ -814,8 +865,8 @@
     if (key === 'crit') return critCost(lv);
     if (key === 'nebula') return nebulaCost(lv);
     const u = UP_BY_KEY[key];
-    // v3.1 P1 - early (Lv.1~35) upgrade cost curve up: Lv.0 x1.55 -> Lv.42 x1.00 (linear); Lv.42+ unchanged
-    const early = (key === 'crit' || key === 'nebula' || key === 'spd') ? 1 : 1 + 0.55 * Math.max(0, 1 - (lv | 0) / 42);
+    // v3.1 P1 early(Lv.1~42) 비용 상승 곡선 — 5배 세분화: 기존 Lv.42 = 새 Lv.210 (l/5)
+    const early = (key === 'spd') ? 1 : 1 + 0.55 * Math.max(0, 1 - (lv | 0) / (42 * ENH_DIV));
     return Math.round(u.base * Math.pow(u.grow, lv) * early);
   }
   // ── 1~100 스테이지 · 보스 밸런스 곡선 (2026-12-25 HP 곡선 리밸런스 PREVIEW) ──
@@ -928,15 +979,15 @@
     dur: 30, label: '승급 시험',
     tiers: [
       { name: '별먼지', mul: 1.0,  stage: 0,   gems: 0,    hpMul: 0 },      // 1 · 기본 시작
-      { name: '새벽별', mul: 2.0,  stage: 15,  gems: 100,  hpMul: 1.6 },    // 2 · 시험 HP 1.17e6 · 기본 21.6~28.0초 · 실저장급 7.9~9.3초
-      { name: '반짝임', mul: 3.5,  stage: 25,  gems: 150,  hpMul: 4.1 },    // 3 · 시험 HP 5.69e6 · 기본 25.1~28.7초 · 실저장급 9.0~10.9초
-      { name: '혜성',   mul: 6.0,  stage: 40,  gems: 200,  hpMul: 6.3 },    // 4 · 시험 HP 2.87e7 · 기본 23.6~26.3초 · 실저장급 7.9~10.6초
-      { name: '유성',   mul: 10,   stage: 60,  gems: 300,  hpMul: 14.5 },   // 5 · 시험 HP 7.56e7 · 기본 25.5~26.7초 · 실저장급 9.3초
-      { name: '월광',   mul: 18,   stage: 85,  gems: 400,  hpMul: 16.3 },   // 6 · 시험 HP 4.34e8 · 기본 26.3~26.7초 · 실저장급 9.2~9.4초
-      { name: '일식',   mul: 30,   stage: 115, gems: 500,  hpMul: 24.1 },   // 7 · 시험 HP 1.66e9 · 기본 26.7초 · 실저장급 9.2~9.3초
-      { name: '오로라', mul: 50,   stage: 150, gems: 700,  hpMul: 23.8 },   // 8 · 시험 HP 3.35e10 · 기본 25.5~26.7초 · 실저장급 9.2~9.4초
-      { name: '성운',   mul: 80,   stage: 200, gems: 900,  hpMul: 6.2 },    // 9 · 시험 HP 5.82e12 · 실저장급 18.3초 전체(전투 ~14.5초) · 최대 스킬 6.1초
-      { name: '은하',   mul: 130,  stage: 260, gems: 1200, hpMul: 0.45 },   // 10 · 시험 HP 6.14e13 · 실저장급 17.6초 전체(전투 ~13.8초) · 최대 스킬 6.1초
+      { name: '새벽별', mul: 2.0,  stage: 15,  gems: 10000,  hpMul: 1.6 },    // 2 · 시험 HP 1.17e6 · 기본 21.6~28.0초 · 실저장급 7.9~9.3초
+      { name: '반짝임', mul: 3.5,  stage: 25,  gems: 15000,  hpMul: 4.1 },    // 3 · 시험 HP 5.69e6 · 기본 25.1~28.7초 · 실저장급 9.0~10.9초
+      { name: '혜성',   mul: 6.0,  stage: 40,  gems: 20000,  hpMul: 6.3 },    // 4 · 시험 HP 2.87e7 · 기본 23.6~26.3초 · 실저장급 7.9~10.6초
+      { name: '유성',   mul: 10,   stage: 60,  gems: 30000,  hpMul: 14.5 },   // 5 · 시험 HP 7.56e7 · 기본 25.5~26.7초 · 실저장급 9.3초
+      { name: '월광',   mul: 18,   stage: 85,  gems: 40000,  hpMul: 16.3 },   // 6 · 시험 HP 4.34e8 · 기본 26.3~26.7초 · 실저장급 9.2~9.4초
+      { name: '일식',   mul: 30,   stage: 115, gems: 50000,  hpMul: 24.1 },   // 7 · 시험 HP 1.66e9 · 기본 26.7초 · 실저장급 9.2~9.3초
+      { name: '오로라', mul: 50,   stage: 150, gems: 70000,  hpMul: 23.8 },   // 8 · 시험 HP 3.35e10 · 기본 25.5~26.7초 · 실저장급 9.2~9.4초
+      { name: '성운',   mul: 80,   stage: 200, gems: 90000,  hpMul: 6.2 },    // 9 · 시험 HP 5.82e12 · 실저장급 18.3초 전체(전투 ~14.5초) · 최대 스킬 6.1초
+      { name: '은하',   mul: 130,  stage: 260, gems: 120000, hpMul: 0.45 },   // 10 · 시험 HP 6.14e13 · 실저장급 17.6초 전체(전투 ~13.8초) · 최대 스킬 6.1초
       // 11 ~ 20 티어 확장 예 (줄만 추가): 초신성 · 성좌 · 별빛 군주 · 창세 …
       // { name: '초신성', mul: 200, stage: 330, gems: 1500, hpMul: 0.05 },
     ],
@@ -996,7 +1047,7 @@
   //     · clearGold(×30) · 보스 곱(×8) · 던전·방치·던전 일일골드(골드 골드배율)가 전부 이 값에서 파생 → 같이 ×3
   function killGold(stage) {
     const s = Math.max(1, stage | 0 || 1);
-    return 3 * Math.round(Math.round(5 * Math.pow(1.16, s - 1)) * stageGoldMultTenths(s) / 10);
+    return 30 * Math.round(Math.round(5 * Math.pow(1.16, s - 1)) * stageGoldMultTenths(s) / 10);   // 🆕 v3.7 골드 수급 ×10 (3 → 30)
   }
   function clearGold(stage) {
     const s = Math.max(1, stage | 0 || 1);
@@ -1007,19 +1058,40 @@
   //  · 레벨 업: 필요 EXP = 500 × 1.16^(lv-1) · 레벨 1당 기본 공격력 +2 · SP +3 (v3.2.2 — 스테이지 처치 EXP 총량과 맞춰 곡선 교정)
   //  · 성장 SP: 근력(STR) +2% 최종 ATK / 치명(CRI) +5% 치명·성운 배율 / 행운(LUK) +4% 골드
   function expNeed(level) {
-    return Math.round(500 * Math.pow(1.16, Math.max(1, level | 0) - 1));
+    const lv = Math.max(1, level | 0);
+    if (lv >= MAX_LEVEL) return MASTERY_NEED;          // 🆕 v3.7 — Lv.1000 이후 = 별빛 숙련도 게이지
+    return 20 * lv * lv + 300 * lv;                    // 🆕 v3.7 2차 곡선 (보고서 9)
   }
+  function expNeedLegacyV36(level) { return Math.round(500 * Math.pow(1.16, Math.max(1, level | 0) - 1)); }
   // 🛠️ v3.2.4 — 일괄 레벨업 '예정 계산'(순수 함수): 실제 levelUpMax 와 똑같은 while 루프로 expNeed(lv) 를 단계별로 차감한다.
   //   · HUD 미리보기 'Lv.X → Lv.Y 가능!' 와 [일괄] 클릭 결과가 항상 100% 일치 (단일 레벨 비용 나눗셈·반올림·부동소수점 오차 0)
   function levelUpMaxPlan(level, exp, cap) {
-    let lv = Math.max(1, level | 0), e = Math.max(0, +exp || 0), count = 0;
+    let lv = Math.max(1, level | 0), e = Math.max(0, +exp || 0), count = 0, mastery = 0;
     const lim = cap == null ? 100000 : (cap | 0);
-    while (count < lim && e >= expNeed(lv)) { e -= expNeed(lv); lv += 1; count++; }
-    return { count: count, level: lv, exp: e, need: expNeed(lv), sp: 3 * count };
+    while (count < lim && lv < MAX_LEVEL && e >= expNeed(lv)) { e -= expNeed(lv); lv += 1; count++; }
+    if (lv >= MAX_LEVEL) { const q = Math.floor(e / MASTERY_NEED); if (q > 0) { mastery = q; e -= q * MASTERY_NEED; } }
+    return { count: count, level: lv, exp: e, need: expNeed(lv), sp: 3 * count, mastery: mastery };
   }
+  // 🆕 v3.7 스테이지 EXP — 보고서 9: 적정 레벨 앵커 보간 · 분당 EXP = expNeed(L)/(1+2×(L/30)^1.4) · 처치당 = 분당/60
+  const ADJ_LV = [[1, 3], [10, 28], [15, 45], [25, 75], [40, 120], [60, 180], [85, 260], [115, 360], [150, 480], [200, 610], [260, 750], [320, 880], [400, 1000]];
+  function adjLevelOfStage(stage) {
+    const s = Math.max(1, stage | 0 || 1), A = ADJ_LV;
+    if (s <= A[0][0]) return A[0][1];
+    for (let i = 1; i < A.length; i++) {
+      if (s <= A[i][0]) {
+        const a = A[i - 1], b = A[i];
+        return Math.min(MAX_LEVEL, a[1] + (b[1] - a[1]) * ((s - a[0]) / (b[0] - a[0])));
+      }
+    }
+    return MAX_LEVEL;
+  }
+  function expPerMinAtLv(L) {
+    const l = Math.max(1, Math.min(MAX_LEVEL, +L || 1));
+    return (20 * l * l + 300 * l) / (1 + 2 * Math.pow(l / 30, 1.4));
+  }
+  function expPerMinAtStage(stage) { return expPerMinAtLv(adjLevelOfStage(stage)); }
   function killExp(stage) {
-    const s = Math.max(1, stage | 0 || 1);
-    return Math.round(15 * Math.pow(1.09, s - 1));
+    return Math.max(1, Math.round(expPerMinAtStage(stage) / 60));   // 처치당 EXP (60킬/분 기준)
   }
 
   // ── 스테이지 구성 (Step 2 라이브) ──
@@ -1291,6 +1363,7 @@
       exp: Math.max(0, Math.floor(+saved.exp || 0)),          // 경험치 (v2.exp)
       sp: Math.max(0, saved.sp | 0),            // 성장 스탯포인트 (v2.sp) — LEVEL UP! 마다 +3
       st: { str: Math.max(0, saved.stStr | 0), crit: Math.max(0, saved.stCrit | 0), gold: Math.max(0, saved.stGold | 0) },
+      mastery: Math.max(0, saved.mastery | 0),   // 🆕 v3.7 Lv.1000 이후 별빛 숙련도 (v2.mastery)
       kills: Math.max(0, Math.floor(+saved.kills || 0)),
       stage: stage0,
       stageKills: Math.max(0, Math.min(stageNeed(stage0) - 1, Math.floor(+saved.stageKills || 0))),
@@ -1396,7 +1469,7 @@
     function weaponPct() { return equipTotals().weapon; }
     function curMods() {
       const t = equipTotals();
-      return { heroLv: S.level, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold, hpPct: t.armor, ampPct: t.ring };
+      return { heroLv: S.level, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold, hpPct: t.armor, ampPct: t.ring, mastery: S.mastery | 0 };
     }
     function promoMul(tier) { const t = PROMO.tiers[tier == null ? S.promoTier : (tier | 0)]; return t ? t.mul : 1; }
     // 👑 영구 승급 배수 — 공격력·최대 HP 에 같은 배수(×1.0~×130)를 적용. 모든 피해·HP 표시가 curStats 를 타므로 즉시 반영된다
@@ -1464,7 +1537,9 @@
         st.nebulaMult = Math.round(st.nebulaMult * tc * 100) / 100;
       }
       const gp = equippedPct('golden_harvest');
-      if (gp > 0) { st.goldPct = Math.round((4 * Math.max(0, S.st.gold | 0) + gp) * 10) / 10; st.expPct = gp; } else st.expPct = 0;
+      // 🆕 v3.7 — 행운 SP: 골드 +1.0%×유효 · EXP +0.25%×유효(최대 +50%) · 황금 수확 합산
+      st.goldPct = Math.round((effSP(S.st.gold | 0) + gp) * 10) / 10;
+      st.expPct = Math.round((Math.min(50, 0.25 * effSP(S.st.gold | 0)) + gp) * 10) / 10;
       st.buffAtk = am; st.buffSpd = sm; st.critDmgPct = cp; st.harvestPct = gp; st.spdCap = D ? D.SPD_CAP : 2.5;
       return st;
     }
@@ -1577,11 +1652,21 @@
       // 🚀🌌 쾌속 곡선: 처치당 골드 × paceRewardMul(stage) — 스테이지 총량은 100마리 시절과 동일
       const base = killGold(stage) * (boss ? CFG.BOSS_GOLD_MUL : 1) * paceRewardMul(stage);
       const hp = equippedPct('golden_harvest');
-      return Math.round(base * (1 + 0.04 * (S.st.gold | 0)) * (1 + hp / 100));
+      // 🆕 v3.7 — 행운 SP: 골드 +1.0%×유효 포인트 (보고서 9)
+      return Math.round(base * (1 + 0.01 * effSP(S.st.gold | 0)) * (1 + hp / 100));
     }
     function expGain(stage, boss) {
+      // 🆕 v3.7 — 일반 처치 = killExp(분당 EXP÷60) · 보스 = 일반 스테이지 총량의 BOSS_EXP_SHARE(40%) (보고서 9: 8% → 30~50%)
+      if (boss) return Math.max(1, Math.round(killExp(stage) * normalsForStage(stage) * (CFG.BOSS_EXP_SHARE == null ? 0.4 : CFG.BOSS_EXP_SHARE)));
+      return killExp(stage);
+    }
+    // 🆕 v3.7 EXP 부스트 — 황금 수확 + 스크롤 합산 상한 +100% · 행운 SP EXP +0.25%×유효(최대 +50%)
+    function expMul(withScroll) {
       const hp = equippedPct('golden_harvest');
-      return Math.round(killExp(stage) * paceRewardMul(stage) * (boss ? 8 : 1) * (1 + hp / 100));
+      const sc = (withScroll && adScrollMul('exp') > 1) ? 100 : 0;
+      const boost = Math.min(100, hp + sc);
+      const luck = Math.min(50, 0.25 * effSP(S.st.gold | 0));
+      return 1 + (boost + luck) / 100;
     }
     // ── 📜 광고 버프 스크롤 (PREVIEW 2026-12-27) — 순수 파밍 보너스 (전투 스펙 영향 0) ──
     //   · S.adScrolls = { gold, exp, dust: 만료 시각 ms } · 남은 시간 > 0 이면 해당 재화 획득 ×2.0
@@ -1601,20 +1686,28 @@
     }
     // ── LEVEL UP! (exp >= expNeed) — 레벨 +1 · SP +3 · 기본 공격력 +2 (stats) ──
     function levelUp() {
+      if (S.level >= MAX_LEVEL) {
+        // 🆕 v3.7 — Lv.1000 이후 별빛 숙련도 전환 (Lv.999→1000 필요 EXP = 20,259,720 마다 숙련도 +1)
+        const needM = MASTERY_NEED;
+        if (S.exp < needM) return { ok: false, reason: 'exp', level: S.level, exp: S.exp, need: needM, sp: S.sp, mastery: S.mastery | 0 };
+        const q = Math.floor(S.exp / needM);
+        S.exp -= q * needM; S.mastery = (S.mastery | 0) + q;
+        return { ok: true, level: S.level, exp: S.exp, need: needM, sp: S.sp, gained: 0, mastery: S.mastery, masteryGain: q };
+      }
       const need = expNeed(S.level);
       if (S.exp < need) return { ok: false, reason: 'exp', level: S.level, exp: S.exp, need: need, sp: S.sp };
       S.exp -= need;
       S.level += 1;
       S.sp += 3;
-      return { ok: true, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 };
+      return { ok: true, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3, mastery: S.mastery | 0 };
     }
     // 🛠️ v3.2 — 일괄 레벨업: 쌓인 경험치로 가능한 만큼 한 번에 레벨업 (1클릭 1레벨 적체 해소)
     // 🛠️ v3.2.4 — 계산을 levelUpMaxPlan 한 곳으로 통일 (HUD 미리보기와 100% 동일한 단계별 차감 루프)
     function levelUpMax() {
       const p = levelUpMaxPlan(S.level, S.exp);
-      if (p.count <= 0) return { ok: false, reason: 'exp', count: 0, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp };
-      S.level = p.level; S.exp = p.exp; S.sp += 3 * p.count;
-      return { ok: true, count: p.count, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 * p.count };
+      if (p.count <= 0 && !(p.mastery > 0)) return { ok: false, reason: 'exp', count: 0, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp };
+      S.level = p.level; S.exp = p.exp; S.sp += 3 * p.count; S.mastery = (S.mastery | 0) + (p.mastery | 0);
+      return { ok: true, count: p.count, level: S.level, exp: S.exp, need: expNeed(S.level), sp: S.sp, gained: 3 * p.count, mastery: S.mastery, masteryGain: p.mastery | 0 };
     }
     const SP_KEYS = { stStr: 'str', stCrit: 'crit', stGold: 'gold' };
     function spendSP(key) {
@@ -1994,8 +2087,8 @@
     const DGN = {
       order: ['gold', 'gem', 'boss', 'dust'],
       gold: { dur: 30, batch: 12, pause: 0.45, hpMul: 0.55, goldMul: 3, mobs: ['slime', 'mushroom', 'goblin', 'mushroom_king', 'skeleton', 'stone_golem'] },
-      gem:  { dur: 30, timeBonus: 6, maxLeft: 45, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 16, step: 4, maxStages: 10, goldMul: 0.5 },   // v3.1 P0: stage 10 = 52 gem (old 120)   // ⏱ v3.2.6 — 단계 보스 격파마다 남은 시간 +6초 (최대 45초로 클램프)
-      boss: { dur: 45, timeBonus: 8, maxLeft: 60, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 4, gemStep: 1.6, goldMul: 1.5, expPct: 0.05 },   // v3.1 P0: Lv.10 112 gem, Lv.20 384 gem (old 325 / 1,150)   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
+      gem:  { dur: 30, timeBonus: 6, maxLeft: 45, pause: 0.35, hits: [10, 22, 38, 62, 92, 130, 176, 230, 294, 368], bosses: ['slime_king', 'wolf_king', 'skeleton_knight', 'dragon'], base: 1600, step: 400, maxStages: 10, goldMul: 0.5 },   // v3.7 다이아 ×100 (16/4 → 1,600/400)   // v3.1 P0: stage 10 = 52 gem (old 120)   // ⏱ v3.2.6 — 단계 보스 격파마다 남은 시간 +6초 (최대 45초로 클램프)
+      boss: { dur: 45, timeBonus: 8, maxLeft: 60, pause: 0.35, hits: [8, 18, 32, 52, 78, 110, 150, 198, 255, 320], bosses: ['lava_giant'], maxLv: 20, gemBase: 400, gemStep: 160, goldMul: 1.5, expPct: 0.05 },   // v3.7 다이아 ×100 (4/1.6 → 400/160)   // v3.1 P0: Lv.10 112 gem, Lv.20 384 gem (old 325 / 1,150)   // 🐉✨ 보스 러시 = 화산 테마 대표 보스 '용암 거인' (walk 8F + attack 8F)
       // ✨ 별빛 가루 성소 — 죽지 않는 보스 '별빛 가루 수호자' (드래곤 스프라이트) · 무한 구간 게이지
       //   · hits[k-1] = 구간 ×k 게이지 = 내 평균 한 방 × hits[k-1] (k>20 이면 hitGrow 배씩 · 후반엔 자연히 한 구간이 길어진다)
       //   · 보상 단위 U = round(unit0 × unitGrow^(STAGE-1)) ✨ — STAGE 31 이면 8 × 1.10^30 = 140
@@ -2093,10 +2186,10 @@
         return { gold: Math.round(s * Math.round(goldGain(stg, true) * DGN.gem.goldMul) * adScrollMul('gold') * fgm), gems: s <= 0 ? 0 : g1 + gs * (s - 1), exp: 0, dust: 0, floor: fl };
       }
       if (kind === 'boss') {
-        const n = Math.min(DGN.boss.maxLv, Math.max(0, perf.lv | 0));
-        let gemSum = 0; for (let k = 1; k <= n; k++) gemSum += Math.round((DGN.boss.gemBase + DGN.boss.gemStep * (k - 1)) * fgem);   // 🛠️ v3.2.7 (#5) — 실전 dungeonKill 과 같은 정수 합산 (소수 0)
-        return { gold: Math.round(n * Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold') * fgm), gems: gemSum,
-                 exp: Math.round(n * (Math.round(expNeed(S.level) * DGN.boss.expPct) + expGain(stg, true)) * adScrollMul('exp')), dust: 0, floor: fl };
+        // 👹 v3.7 — 보스 러시는 보스 1체 = 1층: fl 층 보스 1체 보상 (다이아 = (gemBase + gemStep×(층−1)) × 층^0.55)
+        const gem = Math.round((DGN.boss.gemBase + DGN.boss.gemStep * (fl - 1)) * fgem);
+        return { gold: Math.round(Math.round(goldGain(stg, true) * DGN.boss.goldMul) * adScrollMul('gold') * fgm), gems: gem,
+                 exp: Math.round((Math.round(expNeed(S.level) * DGN.boss.expPct) + expGain(stg, true)) * expMul(true)), dust: 0, floor: fl };
       }
       if (kind === 'dust') {
         // 소탕·기록 정산 — 최고 구간 ×N 이면 '그 구간까지 깎은 누적 딜' 을 게이지 합(평균 한 방 × hits 합)으로 어림해 보상
@@ -2175,11 +2268,11 @@
       const stg = S.stage;
       const fl = kind === 'dust' ? 1 : Math.max(1, Math.min(9999, (opts && opts.floor) | 0 || 1));   // 🆕 v3.6 — 도전 층수 (성소는 층수 없음 = 1)
       const D = {
-        on: true, kind: kind, floor: fl, dur: C.dur, t: 0, stage: 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,
+        on: true, kind: kind, floor: fl, startFloor: fl, dur: C.dur, t: 0, stage: kind === 'boss' ? fl : 1, wave: 0, kills: 0, bosses: 0, clearedAll: false,   // 👹 v3.7 보스 러시 — 시작 층에서 출발(층 = 단계)
         bonus: 0, bonusCount: 0,   // ⏱ v3.2.6 — 보스 러시·별빛 광산: 보스 격파로 추가된 시간 누적(초) · 횟수
         earn: { gold: 0, gems: 0, exp: 0 }, avgHit: dungeonAvgHit(),
         perGold: kind === 'dust' ? 0 : Math.round(goldGain(stg, kind === 'gold' ? false : true) * C.goldMul * adScrollMul('gold') * floorGoldMul(fl)),
-        perExp: kind === 'boss' ? Math.round((Math.round(expNeed(S.level) * C.expPct) + expGain(stg, true)) * adScrollMul('exp')) : 0,
+        perExp: kind === 'boss' ? Math.round((Math.round(expNeed(S.level) * C.expPct) + expGain(stg, true)) * expMul(true)) : 0,
         phase: 1, dmg: 0, morph: (kind === 'dust' && opts && opts.morph != null) ? Math.max(0, Math.min(C.golems.length - 1, opts.morph | 0)) : 0,   // ✨ 별빛 가루 성소 — 현재 무한 구간 게이지 ×phase · 누적 딜 · 골렘 변신 단계 morph(0 태양·1 달·2 별)
         spawnX: null, targetX: null, approach: null,   // 🦖🚶 골렘 먼 등장 자리 · 전투 자리 · 걸어오기 상태
         main: main,
@@ -2245,7 +2338,7 @@
       const D = S.dungeon;
       if (!D || !D.on) return null;
       const C = DGN[D.kind];
-      const out = { kind: D.kind, floor: D.floor | 0 || 1, quota: D.kind === 'gold' ? DGN.floor.quota : 0, t: +D.t.toFixed(3), dur: +(+D.dur).toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
+      const out = { kind: D.kind, floor: D.floor | 0 || 1, startFloor: D.startFloor | 0 || D.floor | 0 || 1, reachedFloor: D.kind === 'boss' ? (D.bosses > 0 ? ((D.startFloor | 0 || 1) + D.bosses - 1) : 0) : 0, quota: D.kind === 'gold' ? DGN.floor.quota : 0, t: +D.t.toFixed(3), dur: +(+D.dur).toFixed(3), left: +Math.max(0, D.dur - D.t).toFixed(3), stage: D.stage, kills: D.kills, bosses: D.bosses,
         bonus: +((D.bonus || 0)).toFixed(3), bonusCount: D.bonusCount || 0, timeBonus: C.timeBonus || 0, maxLeft: C.maxLeft || 0, baseDur: C.dur,
         earn: { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp }, avgHit: D.avgHit, perGold: D.perGold, perExp: D.perExp,
         monsters: S.monsters.length, dying: S.dying.length, bossHp: S.monsters[0] ? S.monsters[0].hp : 0, bossMaxHp: S.monsters[0] ? S.monsters[0].maxHp : 0,
@@ -2289,7 +2382,7 @@
       if (ev && reason === 'timeout') {
         if (D.kind === 'gold' && D.kills >= DGN.floor.quota) reason = 'clear';
         else if (D.kind === 'gem' && D.bosses >= DGN.floor.gemClear) reason = 'clear';
-        else if (D.kind === 'boss' && D.bosses >= DGN.floor.bossClear) reason = 'clear';
+        // 👹 v3.7 — 보스 러시는 층을 오를수록 계속되는 무한 등반 (체수 클리어 없음 · 9999층 도달 시에만 clear)
       }
       D.on = false;
       const isDust = D.kind === 'dust';
@@ -2302,8 +2395,10 @@
       } else {
         reward = { gold: D.earn.gold, gems: D.earn.gems, exp: D.earn.exp, dust: 0 };
       }
+      const reachedFloor = D.kind === 'boss' ? (D.bosses > 0 ? ((D.startFloor | 0 || 1) + D.bosses - 1) : 0) : 0;   // 👹 v3.7 보스 러시 — 도달(마지막으로 격파한) 최고 층
       const res = {
         kind: D.kind, floor: D.floor | 0 || 1, clearedFloor: (reason === 'clear' && !isDust) ? (D.floor | 0 || 1) : 0, quota: D.kind === 'gold' ? DGN.floor.quota : 0,
+        startFloor: D.startFloor | 0 || D.floor | 0 || 1, reachedFloor: reachedFloor, nextFloor: D.floor | 0 || 1,
         reason: reason, dur: +(+D.dur).toFixed(2), baseDur: DGN[D.kind].dur, bonus: +((D.bonus || 0)).toFixed(2), time: +D.t.toFixed(2),
         kills: D.kills, stages: D.kind === 'gem' ? D.bosses : 0, bossLv: D.kind === 'boss' ? D.bosses : 0,
         phases: isDust ? D.phase : 0, cleared: isDust ? Math.max(0, D.phase - 1) : 0, dmg: isDust ? Math.round(D.dmg) : 0,
@@ -2388,15 +2483,22 @@
         syncFront();
         return arr;
       }
-      const k = D.stage;   // 1단계부터
+      const isBossRush = D.kind === 'boss';
+      const k = isBossRush ? (D.floor | 0 || 1) : D.stage;   // 👹 v3.7 보스 러시 — 보스 1체 = 1층 (층이 곧 단계)
       const id = C.bosses[(k - 1) % C.bosses.length];
       const def = M.monsters[id]; if (!def) return null;
       const scale = (M.stageScales && M.stageScales[id]) || 0.42;
       const cw = (def.bbox[2] - def.bbox[0] + 1) * scale;
       const fx = L + Wd + CFG.SPAWN_PAD + Math.max(0, cw / 2 - CFG.GAP_HALF);
-      const hi = Math.min(k - 1, C.hits.length - 1);
-      const hits = C.hits[hi] * Math.pow(1.28, Math.max(0, k - C.hits.length));
-      const hp = Math.max(1, Math.round(D.avgHit * hits * floorGemHp(D.floor)));   // 🆕 v3.6 — 층당 적 HP ×1.12
+      let hp;
+      if (isBossRush) {
+        // 👹 v3.7 — 보스 러시 각 층의 보스 1체: HP = 평균 한 방 × hits[0](8) × 층 배율 1.12^(층-1)
+        hp = Math.max(1, Math.round(D.avgHit * C.hits[0] * floorGemHp(D.floor)));
+      } else {
+        const hi = Math.min(k - 1, C.hits.length - 1);
+        const hits = C.hits[hi] * Math.pow(1.28, Math.max(0, k - C.hits.length));
+        hp = Math.max(1, Math.round(D.avgHit * hits * floorGemHp(D.floor)));   // 🆕 v3.6 — 층당 적 HP ×1.12
+      }
       const nm = (D.kind === 'gem' ? '💎 ' : '') + def.name;
       const m = dgnMonster(id, fx, hp, true, nm, 0);
       if (!m) return null;
@@ -2434,17 +2536,24 @@
         if (D.bosses >= C.maxStages) { D.clearedAll = true; D.t = D.dur; }
         else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 단계 보스로 넘어가며 남은 시간 +6초 (최대 45초)
       } else {
+        // 👹 v3.7 — 보스 러시: 보스 1체 처치 = 그 층 클리어 → 즉시 다음 층(floor + 1)으로 연속 등반 (시간이 남는 동안 계속!)
         D.bosses += 1; up = true;
-        // 🛠️ v3.2.7 (#5) — 보스 러시 보상 다이아를 정수로 통일: 보스 k번째 격파 = round(gemBase + gemStep×(k−1)) → 1~10단계 합 112 · 1~20단계 합 384 (기존 공식과 합계 동일 · 소수 잔재 0)
-        gold = D.perGold; gem = Math.round((C.gemBase + C.gemStep * (D.bosses - 1)) * floorGemMul(D.floor)); exp = D.perExp;   // 🆕 v3.6 — 층수 다이아 배율
-        D.earn.gold += gold; D.earn.gems += gem; D.earn.exp += exp; D.stage = D.bosses + 1;
-        if (D.bosses >= C.maxLv) { D.clearedAll = true; D.t = D.dur; }
-        else addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 보스로 넘어가며 남은 시간 +8초 (최대 60초)
+        const flCleared = D.floor | 0 || 1;
+        gold = D.perGold; exp = D.perExp;
+        // 층에 맞게 누적 지급 — 격파한 층(flCleared) 보스 1체 보상 (다이아 = (gemBase + gemStep×(층−1)) × 층^0.55 · v3.7 ×100 스케일)
+        gem = Math.round((C.gemBase + C.gemStep * (flCleared - 1)) * floorGemMul(flCleared));
+        D.earn.gold += gold; D.earn.gems += gem; D.earn.exp += exp;
+        if (flCleared >= 9999) { D.clearedAll = true; D.t = D.dur; }
+        else {
+          D.floor = flCleared + 1; D.stage = D.floor;
+          D.perGold = Math.round(goldGain(S.stage, true) * C.goldMul * adScrollMul('gold') * floorGoldMul(D.floor));   // 다음 층 보상 갱신
+          addDungeonTime(ev, D, C, m);   // ⏱ v3.2.6 — 다음 보스로 넘어가며 남은 시간 +8초 (최대 60초) 유지
+        }
       }
       const ke = { type: 'kill', gold: gold, exp: exp, x: m.x, crit: !!info.crit, nebula: !!info.nebula, boss: !!m.boss, m: m, dgn: D.kind };
       if (info.skill) ke.skill = info.skill; else { ke.kind = info.kind; ke.seq = info.seq; ke.gender = info.gender; ke.frame = info.frame; }
       ev.push(ke);
-      if (up) ev.push({ type: 'dungeonStage', kind: D.kind, stage: D.bosses, stages: D.bosses, bossLv: D.bosses, gems: gem, gold: gold, exp: exp, name: m.name });
+      if (up) ev.push({ type: 'dungeonStage', kind: D.kind, stage: D.kind === 'boss' ? (D.floor | 0) : D.bosses, stages: D.bosses, bossLv: D.bosses, gems: gem, gold: gold, exp: exp, name: m.name, floor: D.kind === 'boss' ? (D.floor | 0) : (D.floor | 0 || 1), clearedFloor: D.kind === 'boss' ? Math.max(0, (D.floor | 0) - 1) : 0 });
       S.pauseT = C.pause;
     }
     // ✨ 별빛 가루 성소 — 누적 딜 기록 (평타·스킬 피해가 한 번 들어올 때마다 더한다 — 과잉 피해도 전부 포함)
@@ -2846,7 +2955,7 @@
     function mainKill(ev, m, info) {
       // 📜 광고 버프 스크롤 — 실제 몬스터 처치 골드·EXP 에 ×2.0 (스크롤 비활성·만료 시 ×1.0 = 기존과 완전 동일)
       const gold = Math.round(goldGain(S.stage, m.boss) * adScrollMul('gold'));
-      const exp = Math.round(expGain(S.stage, m.boss) * adScrollMul('exp'));
+      const exp = Math.round(expGain(S.stage, m.boss) * expMul(true));   // v3.7 — 수확+스크롤 합산 상한 +100% · 행운 SP EXP
       S.gold += gold; S.exp += exp; S.kills += 1; S.stageKills += 1;
       const ke = { type: 'kill', gold: gold, exp: exp, x: m.x, crit: !!(info && info.crit), nebula: !!(info && info.nebula), boss: !!m.boss, m: m };
       if (info && info.skill) ke.skill = info.skill; else { ke.kind = info && info.kind; ke.seq = info && info.seq; ke.gender = info && info.gender; ke.frame = info && info.frame; }
@@ -4883,7 +4992,7 @@
         gold: S.gold, gems: Math.max(0, Math.floor(S.gems)), dust: S.dust, kills: S.kills, stage: S.stage,
         stageKills: Math.min(S.stageKills, stageNeed(S.stage) - 1),
         lvAtk: S.lv.atk, lvHp: S.lv.hp, lvSpd: S.lv.spd, lvCritDmg: S.lv.critDmg, lvCrit: S.lv.crit, lvNebulaDmg: S.lv.nebulaDmg, lvNebula: S.lv.nebula, gender: S.gender,
-        lv: S.level, exp: S.exp, sp: S.sp, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold,
+        lv: S.level, exp: S.exp, sp: S.sp, stStr: S.st.str, stCrit: S.st.crit, stGold: S.st.gold, mastery: S.mastery | 0,
         weapon: S.weapon, weapons: S.weapons,
         equip3: { enh: S.enh, armorOwned: S.armorOwned, armor: S.armor, ringOwned: S.ringOwned, ring: S.ring, lock: S.lock },
         s10Owned: S.skills.owned, s10Lv: S.skills.lv, s10Presets: S.skills.presets, s10ActivePreset: S.skills.activePreset,
@@ -5050,7 +5159,7 @@
       summonEquip: summonEquip, equipTotals: equipTotals, equipEnhanceCost: equipEnhanceCost, equipMaxEnh: equipMaxEnh,
       baseHpByLv: baseHpByLv,
       buyMany: buyMany, costMany: costMany, maxAffordable: maxAffordable, upState: upState, critAtMax: critAtMax,
-      levelUp: levelUp, levelUpMax: levelUpMax, spendSP: spendSP, resetSP: resetSP, goldGain: goldGain, expGain: expGain,
+      levelUp: levelUp, levelUpMax: levelUpMax, spendSP: spendSP, resetSP: resetSP, goldGain: goldGain, expGain: expGain, expMul: expMul, effSP: effSP, expPerMinAtStage: expPerMinAtStage, adjLevelOfStage: adjLevelOfStage,
       // 📜 광고 버프 스크롤 (PREVIEW 2026-12-27) — 순수 파밍 보너스 검증 훅 (mul: 지금 이 순간 배수 1 또는 2 · remain: 남은 초)
       adScroll: { DUR_MS: AD_SCROLL.DUR_MS, MAX_MS: AD_SCROLL.MAX_MS, MUL: AD_SCROLL.MUL, mul: adScrollMul, remain: adScrollRemain },
       spawnBatch: spawnBatch, makeBatch: makeBatch,
@@ -5087,7 +5196,7 @@
     CRIT_MAX_LV: CRIT_MAX_LV, NEBULA_MAX_LV: NEBULA_MAX_LV, critRate: critRate, critAtMax: critAtMax,
     nebulaCost: nebulaCost, nebulaRate: nebulaRate, nebulaAtMax: nebulaAtMax,
     stageGoldMult: stageGoldMult, stageGoldMultTenths: stageGoldMultTenths,
-    expNeed: expNeed, killExp: killExp, baseHpByLv: baseHpByLv, levelUpMaxPlan: levelUpMaxPlan,
+    expNeed: expNeed, expNeedLegacyV36: expNeedLegacyV36, killExp: killExp, baseHpByLv: baseHpByLv, levelUpMaxPlan: levelUpMaxPlan, effSP: effSP, MAX_LEVEL: MAX_LEVEL, MASTERY_NEED: MASTERY_NEED, ADJ_LV: ADJ_LV, expPerMinAtLv: expPerMinAtLv, expPerMinAtStage: expPerMinAtStage, adjLevelOfStage: adjLevelOfStage,
     stageInfo: stageInfo, waveEntry: waveEntry, engageGapFor: engageGapFor, spacingFor: spacingFor, bossMaxHp: bossMaxHp, bossHpMul: bossHpMul,
     deathMetaOf: deathMetaOf,
     bossHpBoost: bossHpBoost, legacyBossHpBoost: legacyBossHpBoost, cpFromStats: cpFromStats, recommendedCp: recommendedCp, expectedClearSec: expectedClearSec, REC_CP_K: REC_CP_K, EXPECT_DPS_PER_CP: EXPECT_DPS_PER_CP, CAST_TAIL_CAP: CAST_TAIL_CAP, BOSS_HP_BOOST: BOSS_HP_BOOST,

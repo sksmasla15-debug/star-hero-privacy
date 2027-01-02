@@ -18,46 +18,46 @@ window.V2Missions = (function () {
 
   // ── 일일 미션 (매일 로컬 YYYY-MM-DD 바뀌면 리셋) ──
   // v3.1 P0 — 일일 미션 다이아 총량 260 → 150 (개별 100 + 올클리어 50) · 장기 보상은 주간으로 이동
-  const DAILY_BONUS = { id: 'd_all', name: '일일 올클리어 보너스', reward: 50 };
+  const DAILY_BONUS = { id: 'd_all', name: '일일 올클리어 보너스', reward: 5000 };   // v3.7 다이아 ×100
   const DAILY = [
-    { id: 'd_kill_50',  name: '몬스터 처치 50마리',   key: 'kills',   goal: 50,  reward: 12 },
-    { id: 'd_kill_200', name: '몬스터 처치 200마리',  key: 'kills',   goal: 200, reward: 24 },
-    { id: 'd_cast_20',  name: '스킬 시전 20회',       key: 'casts',   goal: 20,  reward: 14 },
-    { id: 'd_enh_5',    name: '장비 강화 5회',        key: 'enh',     goal: 5,   reward: 14 },
-    { id: 'd_clear_3',  name: '스테이지 클리어 3회',  key: 'clears',  goal: 3,   reward: 20 },
-    { id: 'd_daily_1',  name: '무료 보급 받기 1회',   key: 'daily',   goal: 1,   reward: 16 },
+    { id: 'd_kill_50',  name: '몬스터 처치 50마리',   key: 'kills',   goal: 50,  reward: 1200 },
+    { id: 'd_kill_200', name: '몬스터 처치 200마리',  key: 'kills',   goal: 200, reward: 2400 },
+    { id: 'd_cast_20',  name: '스킬 시전 20회',       key: 'casts',   goal: 20,  reward: 1400 },
+    { id: 'd_enh_5',    name: '장비 강화 5회',        key: 'enh',     goal: 5,   reward: 1400 },
+    { id: 'd_clear_3',  name: '스테이지 클리어 3회',  key: 'clears',  goal: 3,   reward: 2000 },
+    { id: 'd_daily_1',  name: '무료 보급 받기 1회',   key: 'daily',   goal: 1,   reward: 1600 },
   ];
 
   // ── 주간 미션 (매주 월요일 로컬 00:00 · ISO 주 YYYY-Www 바뀌면 리셋) ──
-  const WEEKLY_BONUS = { id: 'w_all', name: '주간 올클리어 보너스', reward: 380 };   // v3.1 — 일일 축소분 일부를 주간 보너스로 보강(300→380)
+  const WEEKLY_BONUS = { id: 'w_all', name: '주간 올클리어 보너스', reward: 38000 };   // v3.1 — 일일 축소분 일부를 주간 보너스로 보강(300→380)
   const WEEKLY = [
-    { id: 'w_kill_1000', name: '몬스터 처치 1,000마리', key: 'kills',   goal: 1000, reward: 150 },
-    { id: 'w_boss_10',   name: '보스 처치 10마리',      key: 'boss',    goal: 10,   reward: 120 },
-    { id: 'w_cast_150',  name: '스킬 시전 150회',       key: 'casts',   goal: 150,  reward: 100 },
-    { id: 'w_summon_10', name: '장비·스킬 소환 10회',   key: 'summons', goal: 10,   reward: 100 },
-    { id: 'w_merge_5',   name: '장비 합성 5회',         key: 'merges',  goal: 5,    reward: 120 },
-    { id: 'w_uplv_50',   name: '강화 레벨업 50회',      key: 'upLv',    goal: 50,   reward: 100 },
+    { id: 'w_kill_1000', name: '몬스터 처치 1,000마리', key: 'kills',   goal: 1000, reward: 15000 },
+    { id: 'w_boss_10',   name: '보스 처치 10마리',      key: 'boss',    goal: 10,   reward: 12000 },
+    { id: 'w_cast_150',  name: '스킬 시전 150회',       key: 'casts',   goal: 150,  reward: 10000 },
+    { id: 'w_summon_10', name: '장비·스킬 소환 10회',   key: 'summons', goal: 10,   reward: 10000 },
+    { id: 'w_merge_5',   name: '장비 합성 5회',         key: 'merges',  goal: 5,    reward: 12000 },
+    { id: 'w_uplv_50',   name: '강화 레벨업 50회',      key: 'upLv',    goal: 50,   reward: 10000 },
   ];
 
   // ── 고유 업적 (영구 · 등급별 1회 수령 · 기존 세이브는 로드 시 자동 이관) ──
   const GRADE_NAMES = ['일반', '희귀', '영웅', '전설', '신화', '성좌'];
   const ACH = [
     { id: 'kills', name: '몬스터 처치', icon: '⚔️', metric: 'kills', unit: '마리',
-      tiers: [{ g: 100, r: 30 }, { g: 500, r: 60 }, { g: 2000, r: 120 }, { g: 10000, r: 250 }] },
+      tiers: [{ g: 100, r: 3000 }, { g: 500, r: 6000 }, { g: 2000, r: 12000 }, { g: 10000, r: 25000 }] },
     { id: 'stage', name: '최고 스테이지', icon: '🏰', metric: 'maxStage', unit: '스테이지',
-      tiers: [{ g: 10, r: 50 }, { g: 20, r: 100 }, { g: 30, r: 150 }, { g: 40, r: 300 }] },
+      tiers: [{ g: 10, r: 5000 }, { g: 20, r: 10000 }, { g: 30, r: 15000 }, { g: 40, r: 30000 }] },
     { id: 'level', name: '캐릭터 레벨', icon: '⭐', metric: 'maxLv', unit: 'Lv',
-      tiers: [{ g: 20, r: 40 }, { g: 40, r: 80 }, { g: 60, r: 120 }, { g: 100, r: 200 }] },
+      tiers: [{ g: 20, r: 4000 }, { g: 40, r: 8000 }, { g: 60, r: 12000 }, { g: 100, r: 20000 }] },
     { id: 'crit', name: '치명타 확률 강화', icon: '🎯', metric: 'maxCrit', unit: 'Lv',
-      tiers: [{ g: 100, r: 50 }, { g: 300, r: 100 }, { g: 600, r: 200 }, { g: 1000, r: 500 }] },
+      tiers: [{ g: 100, r: 5000 }, { g: 300, r: 10000 }, { g: 600, r: 20000 }, { g: 1000, r: 50000 }] },
     { id: 'weapon', name: '무기 최고 등급', icon: '🗡️', metric: 'bestWeapon', unit: '등급', gradeName: true,
-      tiers: [{ g: 1, r: 30 }, { g: 2, r: 60 }, { g: 3, r: 120 }, { g: 4, r: 200 }, { g: 5, r: 400 }] },
+      tiers: [{ g: 1, r: 3000 }, { g: 2, r: 6000 }, { g: 3, r: 12000 }, { g: 4, r: 20000 }, { g: 5, r: 40000 }] },
     { id: 'enh', name: '누적 장비 강화', icon: '🔨', metric: 'enh', unit: '회',
-      tiers: [{ g: 10, r: 30 }, { g: 50, r: 80 }, { g: 200, r: 150 }] },
+      tiers: [{ g: 10, r: 3000 }, { g: 50, r: 8000 }, { g: 200, r: 15000 }] },
     { id: 'merge', name: '누적 장비 합성', icon: '🧪', metric: 'merges', unit: '회',
-      tiers: [{ g: 3, r: 30 }, { g: 10, r: 80 }, { g: 30, r: 150 }] },
+      tiers: [{ g: 3, r: 3000 }, { g: 10, r: 8000 }, { g: 30, r: 15000 }] },
     { id: 'casts', name: '누적 스킬 시전', icon: '✨', metric: 'casts', unit: '회',
-      tiers: [{ g: 100, r: 40 }, { g: 500, r: 100 }, { g: 2000, r: 200 }] },
+      tiers: [{ g: 100, r: 4000 }, { g: 500, r: 10000 }, { g: 2000, r: 20000 }] },
   ];
   // 🧹 2026-12-27 — 누적 처치·스테이지·레벨 업적은 ≡ → 🏆 업적(앱 업적 5그룹 26등급)으로 일원화.
   //   · 미션 모달의 업적 탭에서는 이 3그룹만 숨긴다 (겹침 0 · 고유 업적 5그룹만 표시)
