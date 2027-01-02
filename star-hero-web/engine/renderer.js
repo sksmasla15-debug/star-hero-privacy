@@ -50,13 +50,24 @@
   //   · 원본 1024×1024 시트 16종에서 ✦ 워터마크 제거 · 사방 12px+ 완전 투영 여백(edge4==0) · 프레임별 내용 중심 정렬
   //   · 유성우(meteor_shower)는 v2.1 연출(drawMeteorShowerFx) 100% 유지로 제외
   const FX16_CELL = 192;
+  // ✨ v3.7.3 — 성운 폭발(explosion) · 시간 왜곡(time_distortion)은 아래 FX16_SHEET(pixelfx 15fps 2줄 시트)로 교체되어 이 표에서 빠졌다
   const FX16_META = {
     constellation_tenacity: 4, golden_harvest: 4,
     battle_momentum: 6, crescent: 6, holy_dash: 6, meteor: 5, moon_weaken: 6, star_lifesteal: 6,
-    starlight_acceleration: 6, sun_shield: 6, sun_spear: 6, time_distortion: 6,
-    eclipse_slash: 7, explosion: 8, galaxy_rush: 8, judgement: 8,
+    starlight_acceleration: 6, sun_shield: 6, sun_spear: 6,
+    eclipse_slash: 7, galaxy_rush: 8, judgement: 8,
   };
   const FX16_IDS = Object.keys(FX16_META);
+  // ✨ v3.7.3 — pixelfx(patch-gg/pixelfx · MIT) 15fps 2줄 그리드 WebP 시트 3종
+  //   · 셀 규격 { frames, cols, rows, cw, ch, ox, oy, fps } — ox/oy = 셀 왼쪽 위 기준 효과 원점(바닥 착탄점)
+  //   · assets/fx16/{id}.webp = 색 시트(straight RGBA · source-over) · assets/fx16/{id}_light.webp = 빛 시트(불투명 RGB · lighter 가산)
+  //   · 15fps(30fps 원본 2프레임 간격) × 2줄 = WebP 폭 16,383px 한도 안전 · 셀은 전체 프레임 내용 bbox 로 트림
+  const FX16_SHEET = {
+    explosion:       { frames: 53, cols: 27, rows: 2, cw: 247, ch: 240, ox: 124, oy: 199, fps: 15 },   // shadow/dark-explosion · 성운 바이올렛
+    meteor_shower:   { frames: 33, cols: 17, rows: 2, cw: 175, ch: 157, ox: 97,  oy: 136, fps: 15 },   // arcane/star-fall · 성좌 시안
+    time_distortion: { frames: 53, cols: 27, rows: 2, cw: 176, ch: 134, ox: 88,  oy: 117, fps: 15 },   // arcane/time-stop · 시간 인디고
+  };
+  const FX16_SHEET_IDS = Object.keys(FX16_SHEET);
 
   function create(canvas) {
     const ctx = canvas.getContext('2d');
@@ -2107,6 +2118,16 @@
           img.fx16[_id16] = { img: _im16, frames: FX16_META[_id16], size: FX16_CELL };
         } catch (e) { img.fx16[_id16] = null; }
       }
+      // ✨ v3.7.3 — pixelfx 시트 3종 (색 + 빛 2장). 빛 시트가 없어도 색 시트만으로 그린다
+      for (const _sid of FX16_SHEET_IDS) {
+        try {
+          const _sm = FX16_SHEET[_sid];
+          const _sc = await loadImage('assets/fx16/' + _sid + '.webp');
+          let _sl = null;
+          try { _sl = await loadImage('assets/fx16/' + _sid + '_light.webp'); } catch (e2) { _sl = null; }
+          img.fx16[_sid] = { img: _sc, light: _sl, frames: _sm.frames, cols: _sm.cols, rows: _sm.rows, cw: _sm.cw, ch: _sm.ch, ox: _sm.ox, oy: _sm.oy, fps: _sm.fps, sheet: true };
+        } catch (e) { img.fx16[_sid] = null; }
+      }
 
       // ── Step 2: 몬스터 16종 (일반 12 · 보스 4) 불러오기 + 흰색 실루엣 만들기 ──
       const MM = window.V2M;
@@ -2933,7 +2954,8 @@
       if (dt > 0) sk.age += dt;
       const cfg = sk.cfg || skCfg(sk.id);
       if (!cfg) { skFx = null; return; }
-      if (sk.ended && dt > 0) sk.fade = Math.max(0, sk.fade - dt / 0.24);
+      // ✨ v3.7.3 시간 왜곡 — 시계가 얼고 금이 가 부서지는 시트(TD_PLAY 1.35s)를 끝까지 보여주도록 종료 페이드를 유예한다
+      if (sk.ended && dt > 0 && sk.family !== 'time') sk.fade = Math.max(0, sk.fade - dt / 0.24);
       const life = cfg.dur + 1.25;
       if (sk.age > life || (sk.ended && sk.fade <= 0.001)) skFx = null;
       for (let i = skStars.length - 1; i >= 0; i--) {
@@ -3955,88 +3977,68 @@
       }
     }
 
-    // 성운 폭발(모든 등급) — 아이콘 6종을 그대로 따라가는 절차적 폭발:
-    //  1 별 → 2 별 폭발 → 3 고리 노바 → 4~6 「우주 폭발」(비대칭 광선 8/10/12개 + 나선 팔 1~2개)
-    //  · 진행 중(최신) 파동 1개만 풋 연출, 이전 파동은 옅은 잔광 링만 (겹침 회백 방지)
-    // ④ 성운 폭발 — 2026-12-30 새 VFX: fx_explosion 단컷(256×256 · assets/fx/fx_explosion.webp)을 스케일 팝 + 회전 + 페이드아웃으로 재생
-    //   · 파동(waveTimes)마다 앵커 x 자리에 폭발 1개 · 등급이 높을수록 크게 · 이전 파동은 작고 옅은 잔광 · 지면 충격 링·별가루는 아트 위에 옅게 유지
-    // ④ 성운 폭발 — v2.4 ✨ 새 8F 스트립(explosion · 별이 터져 자줏빛 성운 고리로 퍼지는 8프레임)
-    //   · 파동(waveTimes)마다 앵커 x 자리에 1→8F 재생 · 등급 비례 크기 · 이전 파동은 0.24 잔광 · lighter 가산
-    const EX16_T = [0.00, 0.05, 0.10, 0.16, 0.24, 0.35, 0.47, 0.59, 0.74];
+    // ④ 성운 폭발 — ✨ v3.7.3 pixelfx `shadow/dark-explosion` 15fps WebP 시트(원본 280×248 · 2줄 그리드 · 성운 바이올렛)
+    //   · 색 시트(source-over: 검은 구체·보랏빛 성운 몸통 보존) + 빛 시트(lighter: 플래시·테두리·불꽃·파편) 2장 분리 렌더
+    //   · 파동(waveTimes)마다 앵커 x의 지면에 1개 · 등급 비례 크기(gs) · 파동 창(0.74×spd) 안에서 53F 시트를 압축 재생
+    //   · 이전 파동은 0.28 잔광 · 범위 원(AoE ring)은 성운 바이올렛으로 리컬러
     function drawExplosionFx(sk, S, time) {
       if (!fx16('explosion')) return;
-      const cfg = sk.cfg, pal = skPal(sk.id), g = sk.grade | 0;
+      const o = fx16('explosion');
+      const cfg = sk.cfg, g = sk.grade | 0;
       const A = (sk.anchors && sk.anchors.length) ? sk.anchors : [sk.castX + 120];
       const wt = waveTimes(cfg);
       const gs = z3gs(g);
       const spd = g >= 5 ? 0.86 : (g >= 3 ? 0.93 : 1.0);
-      const span = EX16_T[8] * spd;
-      // 🛠️ v3.1 ZIP3 explosion — 보스/타겟 '몸통 중앙' 에 범위 원(AoE ring): 0~45% 수축 → 이후 폭발하며 확산
+      const span = 0.74 * spd;
       const tgt = (S && S.monsters) ? (S.monsters[0] || null) : null;
       const mt = tgt ? monMetrics(tgt) : null;
       const cy = mt ? Math.round((mt.top + groundY) / 2) : (groundY - 46);
+      const sc0 = 0.84 * gs;                       // 280px 원본 → 일반 ~200px · 성좌 ~353px (화면 광역)
       let latest = -1;
       for (let i = 0; i < wt.length; i++) { const t0 = sk.age - wt[i]; if (t0 >= 0 && t0 <= span) latest = i; }
-      const baseSize = 125;
       for (let i = 0; i < wt.length; i++) {
         const t = sk.age - wt[i];
         if (t < 0 || t > span) continue;
         const tn = z3cl(t / span);
         const isOld = i < latest;
-        const fr = Math.min(7, Math.floor(tn * 8));
+        const fr = Math.min(o.frames - 1, Math.floor(tn * o.frames));
         const ax = (i === 0 && tgt) ? (tgt.x + (tgt.kx || 0)) : A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
         const cx = ax;
-        let size, rot, ringR, ringMode, a;
-        if (tn < 0.45) {                                  // ① 수축 — 범위 원이 몸통 중앙으로 조여든다
-          const p = tn / 0.45;
-          size = baseSize * gs * (1.25 - 0.75 * p);
-          rot = tn * 120 * Math.PI / 180;
-          ringR = (120 + g * 10) * (1 - p) + 16;
-          ringMode = 'contract';
-          a = sk.fade * (isOld ? 0.24 : 1) * z3cl(t / 0.03);
-        } else {                                          // ② 폭발 — 커지며 확산, 범위 원도 바깥으로 퍼진다
-          const p = (tn - 0.45) / 0.55;
-          size = baseSize * gs * (0.5 + 1.1 * p);
-          rot = -p * 20 * Math.PI / 180;
-          ringR = p * (90 + g * 22);
-          ringMode = 'burst';
-          a = sk.fade * (isOld ? 0.24 : 1) * Math.max(0, 0.95 - p * 0.4);
-        }
+        const a = sk.fade * (isOld ? 0.28 : 1) * z3cl(t / 0.03) * z3cl((1 - tn) / 0.10);
         if (a <= 0.012) continue;
-        // 범위 원(AoE ring) — 수축(점선 청록) / 확산(굵은 파랑 충격파)
+        // ① 범위 원(AoE ring) — 0~45% 몸통 중앙으로 수축(성운 바이올렛 점선) → 이후 폭발하며 확산(밝은 보라 충격파)
+        let ringR, ringMode, p2 = 0;
+        if (tn < 0.45) { const p = tn / 0.45; ringR = (120 + g * 10) * (1 - p) + 16; ringMode = 'contract'; }
+        else { p2 = (tn - 0.45) / 0.55; ringR = p2 * (90 + g * 22); ringMode = 'burst'; }
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         if (ringMode === 'contract') {
           const ra = z3cl(t / 0.05) * (isOld ? 0.3 : 0.9);
-          ctx.globalAlpha = ra * 0.16; ctx.fillStyle = '#38bdf8';
+          ctx.globalAlpha = ra * 0.14; ctx.fillStyle = '#6428b8';
           ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, TAU); ctx.fill();
-          ctx.globalAlpha = ra * 0.85; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2.4;
+          ctx.globalAlpha = ra * 0.80; ctx.strokeStyle = '#c48cff'; ctx.lineWidth = 2.2;
           ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 90;
           ctx.beginPath(); ctx.arc(cx, cy, ringR, 0, TAU); ctx.stroke();
           ctx.setLineDash([]);
         } else {
-          const p2 = (tn - 0.45) / 0.55;
           ctx.globalAlpha = Math.max(0, 1 - p2) * (isOld ? 0.3 : 0.95);
-          ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3.2 - 1.6 * p2;
+          ctx.strokeStyle = '#c48cff'; ctx.lineWidth = 3.2 - 1.6 * p2;
           ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, ringR), 0, TAU); ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(248,236,255,0.85)'; ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.arc(cx, cy, Math.max(2, ringR * 0.9), 0, TAU); ctx.stroke();
         }
         ctx.restore();
-        if (!isOld) {
-          ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skGlowSoft(cx, cy, Math.min(size * 0.62, 120), pal.glow, 0.16 * a);
-          ctx.restore();
-        }
-        // 실제 fx16 'explosion' 스트립 — ZIP3 등급 계수 gs · 수축/확산 스케일 · 회전
-        fx16BlitWH('explosion', fr, cx, cy, size, size, a, rot, 'lighter');
+        // ② pixelfx 성운 폭발 본체 — 지면 원점 · 1:1 픽셀 · 색 + 빛 2장 (시작하며 살짝 피어오름)
+        const sc = sc0 * (0.94 + 0.06 * easeOutCubic(z3cl(tn / 0.35)));
+        fx16SheetBlit('explosion', fr, cx, groundY - 2, sc, a);
         if (!isOld && ringMode === 'burst') {
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          skRing(cx, groundY - 1, size * 0.52, size * 0.16, pal.edge, 0.34 * a, 2.0);
+          skRing(cx, groundY - 1, sc0 * 82, sc0 * 82 * 0.16, '#c48cff', 0.34 * a, 2.0);
           ctx.restore();
         }
-        z3Note({ skill: 'explosion', i: i, fr: fr, x: Math.round(cx), y: cy, size: Math.round(size), ringR: Math.round(ringR), mode: ringMode, tn: +tn.toFixed(3) });
+        z3Note({ skill: 'explosion', i: i, fr: fr, x: Math.round(cx), y: groundY - 2, sc: +sc.toFixed(2), ringR: Math.round(ringR), mode: ringMode, tn: +tn.toFixed(3) });
       }
     }
+
 
     // ⑦ 은하 쇄도 — 사용자 ZIP(7) 8프레임 투명 210×210 RGBA 아트(등급별 1종)를 앞 적/보스 몸통 위에 그대로 재생
     //   · 1 일반(7타) → 6 성좌(20타): 등급 전용 아이콘·아트·타수·크기·히트스톱·셰이크가 한 단계씩 커진다
@@ -4182,40 +4184,37 @@
       }
     }
 
-    // ⑨ 시간 왜곡 — 영웅을 감싸는 시계 소용돌이 (청백 · 회전하는 시곗바늘 + 12눈금 고리 + 반대로 도는 발밑 파문)
-    // ⑨ 시간 왜곡 — v2.4 ✨ 새 6F 스트립(time_distortion · 모래시계 ↔ 보랏 소용돌이)이 영웅을 감싸며 1→6F 재생
-    //   · cfg.dur(0.95s) 동안 6프레임을 고르게 · dual 합성(원화 보랏 색 보존 + 가산 빛) · 천천히 회전하며 페이드아웃
+    // ⑨ 시간 왜곡 — ✨ v3.7.3 pixelfx `arcane/time-stop` 15fps WebP 시트(원본 196×136 · 2줄 그리드 · 시간 인디고)
+    //   · 영웅 발밑 원점에 시계판이 열려 초침이 돌다 멈추고 → 얼어붙어 금이 가 → 부서지는 53F 를 TD_PLAY(1.35s) 로 압축 재생
+    //   · 색 시트(source-over · 시계판 안쪽은 42% 투명이라 영웅이 비쳐 보인다) + 빛 시트(lighter) 2장
+    //   · cfg.dur(0.95s) 가 지나도 연출은 TD_PLAY 동안 이어진다 → skillAdvance 의 time 계열 종료 페이드 유예와 한 쌍
+    const TD_PLAY = 1.35;
     function drawTimeDistortionFx(sk, S, time) {
       if (!fx16('time_distortion')) return;
+      const o = fx16('time_distortion');
       const cfg = sk.cfg, g = sk.grade | 0;
-      const cx = sk.castX, cy = groundY - 42;
-      const t = sk.age, dur = cfg.dur;
-      const fadeT = sk.fade * clamp(t / 0.10, 0, 1) * clamp(1 - (t - dur * 0.78) / (dur * 0.30 + 0.14), 0, 1);
+      const cx = sk.castX;
+      const t = sk.age;
+      if (t > TD_PLAY + 0.12) return;
+      const loc = clamp(t / TD_PLAY, 0, 1);
+      const fr = Math.min(o.frames - 1, Math.floor(loc * o.frames));
+      const fadeT = sk.fade * clamp(t / 0.06, 0, 1) * clamp((1 - loc) / 0.10, 0, 1);
       if (fadeT <= 0.01) return;
-      const loc = clamp(t / Math.max(0.05, dur + 0.06), 0, 1);
-      const fr = Math.min(5, Math.floor(loc * 6));
-      const size = (118 + 12 * g) * (0.86 + 0.14 * easeOutCubic(clamp(t / 0.18, 0, 1)));
+      const sc = 1.06 + 0.055 * g;                 // 196px 원본 → 일반 218px · 성좌 271px (시계판 지름 ~100px)
       const R = 35 + g * 3.4;
-      // ① 발밑 시간 파문 — 천천히 반대로 도는 타원 고리 2겹 (가산 · 옅게)
+      // ① 발밑 시간 파문 — 천천히 반대로 도는 타원 고리 2겹 (가산 · 옅게 · 시간 인디고)
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 2; k++) {
         const rr = R * (0.95 + k * 0.35) * (0.86 + 0.14 * Math.sin(t * 7 + k));
-        ctx.globalAlpha = (0.42 - k * 0.14) * fadeT; ctx.strokeStyle = k ? '#67e8f9' : '#b79bff'; ctx.lineWidth = 2.0 - k * 0.5;
+        ctx.globalAlpha = (0.42 - k * 0.14) * fadeT; ctx.strokeStyle = k ? '#7a54d8' : '#a888f4'; ctx.lineWidth = 2.0 - k * 0.5;
         const a0 = -t * (3.6 + k * 1.4) * (k ? -1 : 1);
         ctx.beginPath(); ctx.ellipse(cx, groundY - 1, rr, rr * 0.30, 0, a0, a0 + 3.4); ctx.stroke();
       }
       ctx.restore();
-      // ② 시계 조각 별 — 바깥으로 튀는 픽셀 파편
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (let d = 0; d < 8 + g * 2; d++) {
-        const ang = hash(d, 2.9) * TAU + t * 1.8, rr = R * (0.45 + hash(d, 5.1) * 0.8) + t * 16;
-        pstar(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr * 0.86, 1.8 + hash(d, 1.7) * 2.2, 0.8 * fadeT * (0.5 + 0.5 * hash(d, 7.3)), d % 2 ? '#bff4ff' : '#ffffff');
-      }
-      skGlow(cx, cy, size * 0.46, '#8b5cf6', 0.16 * fadeT);
-      ctx.restore();
-      // ③ 본체 — 새 6F 스트립 (모래시계 → 소용돌이 → 모래시계) · 완만히 회전
-      fx16Blit('time_distortion', fr, cx, cy, size, 0.96 * fadeT, t * 0.55, 'dual');
+      // ② 본체 — 시계판이 열려 멈추고 얼어 금이 간 뒤 부서진다 (영웅 발밑 원점 · 1:1 픽셀)
+      fx16SheetBlit('time_distortion', fr, cx, groundY - 2, sc, 0.96 * fadeT, 1, 1.15);
     }
+
 
     // 6 성좌 — 스킬이 진행되는 동안 하늘에 별자리 별-연결이 떠오른다 (프리즘 색)
     function drawConstellationSky(sk) {
@@ -4461,6 +4460,32 @@
       ctx.restore();
       fx16Drawn.last = { id: id, frame: fr, x: px, y: py, w: Math.round(w), h: Math.round(h), a: +a.toFixed(2), mode: mode || 'lighter', wh: true };
       if (fx16Drawn.log.length < 64) fx16Drawn.log.push(fx16Drawn.last);
+      return true;
+    }
+    // ✨ v3.7.3 — pixelfx 15fps 2줄 그리드 시트(색 source-over + 빛 lighter) 블릿
+    //   · (ax, ay) = 효과 원점(바닥 착탄점) · sc = 배율 · frame = 시트 프레임 인덱스(0..frames-1)
+    //   · 픽셀 아트 그대로 보이도록 imageSmoothingEnabled = false · 정수 좌표(2× DPR 에서 1픽셀 = 2디바이스 픽셀)
+    //   · colK / lightK 로 두 레이어 세기를 따로 조절(기본 1 · 0 이면 그 레이어 생략)
+    const fxSheetDrawn = { last: null, log: [] };
+    function fx16SheetBlit(id, frame, ax, ay, sc, alpha, colK, lightK, rot) {
+      const o = fx16(id);
+      if (!o || !o.sheet || !(alpha > 0.004) || !(sc > 0.05)) return false;
+      const fr = Math.max(0, Math.min(o.frames - 1, frame | 0));
+      const c = fr % o.cols, r = Math.floor(fr / o.cols);
+      const a = Math.max(0, Math.min(1, alpha));
+      const x = Math.round(ax - o.ox * sc), y = Math.round(ay - o.oy * sc);
+      const w = Math.round(o.cw * sc), h = Math.round(o.ch * sc);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      // ✨ v3.7.3 v2 — 선택 회전(rad · 원점 = 착탄점 ax,ay 기준) · rot 없으면 기존과 완전히 동일
+      if (rot) { ctx.translate(ax, ay); ctx.rotate(rot); ctx.translate(-ax, -ay); }
+      // ① 색 시트 — 원화 색 그대로(source-over · 검은 구체·성운 몸통 보존)
+      if (colK !== 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = Math.max(0, Math.min(1, a * (colK == null ? 1 : colK))); ctx.drawImage(o.img, c * o.cw, r * o.ch, o.cw, o.ch, x, y, w, h); }
+      // ② 빛 시트 — 가산(lighter) · 검은 영역 = 0 이라 빛나는 부분만 더해진다
+      if (o.light && lightK !== 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.max(0, Math.min(1, a * (lightK == null ? 1 : lightK))); ctx.drawImage(o.light, c * o.cw, r * o.ch, o.cw, o.ch, x, y, w, h); }
+      ctx.restore();
+      fxSheetDrawn.last = { id: id, frame: fr, x: x, y: y, w: w, h: h, a: +a.toFixed(2), sc: +sc.toFixed(2), rotDeg: rot ? +(rot * 180 / Math.PI).toFixed(1) : 0 };
+      if (fxSheetDrawn.log.length < 96) fxSheetDrawn.log.push(fxSheetDrawn.last);
       return true;
     }
     // ZIP3 skills-dynamic.js 등급 계수·이징 이식 (gs = .72 + g*.13 · easeIn · clamp01)
@@ -5745,10 +5770,10 @@
       const B = JDIR;                           // { bx:-0.50, by:-0.866 } 왼쪽 위 → 오른쪽 아래 ↘
       const sw = sword.naturalWidth / sword.naturalHeight;
       let latest = -1;
-      for (let i = 0; i < wt.length; i++) { const t0 = sk.age - wt[i]; if (t0 >= 0 && t0 < F + 0.5) latest = i; }
+      for (let i = 0; i < wt.length; i++) { const t0 = sk.age - wt[i]; if (t0 >= 0 && t0 < F + 0.68) latest = i; }
       for (let i = 0; i < wt.length; i++) {
         const tf = sk.age - wt[i];
-        if (tf < 0 || tf > F + 0.5) continue;
+        if (tf < 0 || tf > F + 0.68) continue;
         const ax = A[Math.min(A.length - 1, Math.floor(i * A.length / cfg.hits))];
         const tx = ax, ty = Math.round(groundY - 12);
         const isOld = i < latest;
@@ -5787,30 +5812,103 @@
           masterBlit(sword, cx, cy, L * sw, aS, -30, 'lighter');
           z3Note({ skill: 'judgement', master: true, i: i, tf: +tf.toFixed(3), bx: B.bx, by: B.by, tipX: Math.round(cx - B.bx * L / 2), tipY: Math.round(cy - B.by * L / 2), tx: Math.round(tx), ty: Math.round(ty), dir: 'se' });
         }
-        // ④ 착탄 — 섬광·충격 링·지면 균열·파편
+        // ④ 착탄 — 섬광 + ✨ v3.7.3 묵직한 pixel-crisp 충격파 링 2겹 + 지면 균열(어둠/황금) + 사각 도트 파편 + 별 스파크
+        //   · shadowBlur 없이 fillRect 스캔라인 타원 링 · 정수 픽셀 사각 파편만 사용 (v3.2.6 발열 다이어트 안전)
         if (tf >= F) {
-          const qq = clamp((tf - F) / 0.44, 0, 1), fa = Math.pow(1 - qq, 1.5) * base;
+          const dtI = tf - F;
+          const qq = clamp(dtI / 0.56, 0, 1), fa = Math.pow(1 - qq, 1.5) * base;
+          // pixel-crisp 얇은 타원 링 — 스캔라인마다 바깥 타원 − 안쪽 타원 밴드를 fillRect (안티에일리어싱 없는 스텝 링)
+          const pixRing = function (rx, ry0, rr, flat, lw, colr, al) {
+            if (al <= 0.01 || rr < 2) return;
+            const ry = rr * flat, lwR = Math.max(1.2, lw);
+            const ri = Math.max(0, rr - lwR), ryi = ri * flat;
+            ctx.globalAlpha = Math.max(0, Math.min(1, al)); ctx.fillStyle = colr;
+            const ya = Math.round(ry0 - ry), yb = Math.round(ry0 + ry);
+            for (let py = ya; py <= yb; py++) {
+              const dy = (py - ry0 + 0.5) / ry;
+              const ko = 1 - dy * dy;
+              if (ko <= 0) continue;
+              const xo = rr * Math.sqrt(ko);
+              let xi = 0;
+              if (ri > 0.5) { const dyi = (py - ry0 + 0.5) / ryi; const ki = 1 - dyi * dyi; if (ki > 0) xi = ri * Math.sqrt(ki); }
+              const wpx = Math.round(xo - xi);
+              if (wpx <= 0) continue;
+              ctx.fillRect(Math.round(rx - xo), py, wpx, 1);
+              ctx.fillRect(Math.round(rx + xi), py, wpx, 1);
+            }
+          };
+          // ④-a 착탄 섬광 — 기존 백금 글로우
           ctx.save(); ctx.globalCompositeOperation = 'lighter';
-          if (qq < 0.35) { const kf = qq / 0.35; skGlow(tx, ty, (40 + 14 * gI) * (0.6 + 0.8 * kf), 'rgba(255,225,150,0.9)', 0.66 * (1 - kf) * base); skGlow(tx, ty, 16 + 6 * gI, '#ffffff', 0.7 * (1 - kf) * base); }
-          const nr = 2 + Math.floor(gI / 2);
-          for (let r2 = 0; r2 < nr; r2++) {
-            const rr = 20 + easeOutCubic(qq) * (44 + r2 * 24 + gI * 6);
-            skRing(tx, groundY - 1, rr, rr * 0.32, r2 === 0 ? '#ffffff' : col, Math.max(0.1, 0.8 - r2 * 0.2) * fa, Math.max(1.2, 2.4 - r2 * 0.35));
+          if (qq < 0.30) { const kf = qq / 0.30; skGlow(tx, ty, (40 + 14 * gI) * (0.6 + 0.8 * kf), 'rgba(255,225,150,0.9)', 0.66 * (1 - kf) * base); skGlow(tx, ty, 16 + 6 * gI, '#ffffff', 0.7 * (1 - kf) * base); }
+          // ④-b 묵직한 충격파 — pixel-crisp 원근 타원 링 2겹 (바깥 굵은 등급색 + 안쪽 밝은 흰 링), 0.30s 확산
+          {
+            const kr = clamp(dtI / 0.30, 0, 1), ke = easeOutCubic(kr), ra = Math.pow(1 - kr, 1.35) * base;
+            if (ra > 0.01) {
+              const rOut = 24 + ke * (66 + gI * 9);
+              pixRing(tx, groundY - 1, rOut, 0.34, 3.2 + gI * 0.35, col, 0.95 * ra);
+              pixRing(tx, groundY - 1, rOut - 4 - gI * 0.4, 0.34, 1.4, '#ffffff', 0.85 * ra);
+            }
           }
-          for (let c = 0; c < 5 + gI * 2; c++) {
-            const ang = (150 + c * (240 / (4 + gI * 2)) + (hash(c, 7.7) - 0.5) * 16) * RAD;
-            const ln = (26 + qq * (30 + hash(c, 3.1) * 26)) * (0.72 + gI * 0.07);
-            const ex = tx + Math.cos(ang) * ln, ey = groundY + Math.abs(Math.sin(ang)) * ln * 0.26;
-            const mx = (tx + ex) / 2, my = groundY + (ey - groundY) * 0.4 + (hash(c, 5.5) - 0.5) * 5;
-            skSeg(ctx, tx, groundY, mx, my, 2.2, '#ffd78c', 0.78 * fa);
-            skSeg(ctx, mx, my, ex, ey, 1.6, '#ffd78c', 0.6 * fa);
+          ctx.restore();
+          // ④-c 지면 균열 — 어두운 크랙(source-over) + 황금빛 코어(lighter), 등급 비례 길이 · 0.64s 페이드아웃
+          {
+            const kc = clamp(dtI / 0.13, 0, 1);
+            const cFade = clamp(1 - (dtI - 0.32) / 0.34, 0, 1) * base;
+            if (cFade > 0.01) {
+              const nC = 4 + (gI >= 3 ? 1 : 0) + (gI >= 5 ? 1 : 0);      // 몇 줄 — 4~6줄
+              ctx.save();
+              ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+              for (let c = 0; c < nC; c++) {
+                const dir = c % 2 ? 1 : -1;
+                let ang = (0.16 + 0.62 * hash(c, 1.9 + gI)) * dir;        // 지면 위로 좌우 부챗살 각도
+                const baseLen = (64 + 42 * hash(c, 3.3) + gI * 12) * kc;
+                let px = tx + (hash(c, 0.7) - 0.5) * 6, py = groundY + (hash(c, 0.9) - 0.5) * 2;
+                const pts = [[px, py]];
+                for (let s = 0; s < 5; s++) {
+                  const seg = (baseLen / 5) * (0.72 + 0.5 * hash(c * 9 + s, 5.1));
+                  ang += (hash(c * 11 + s, 6.3) - 0.5) * 0.30;            // 꺾임
+                  px += Math.cos(ang) * seg;
+                  py += Math.sin(ang) * seg * 0.34;                       // 원근 지면 납작하게
+                  py = Math.min(groundY + 9, Math.max(groundY - 6, py));
+                  pts.push([px, py]);
+                }
+                // ㉠ 어두운 균열 — 지면을 갈라 놓는다
+                ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.95 * cFade; ctx.strokeStyle = '#050201';
+                ctx.lineWidth = 4.6 - (c % 2) * 1.0; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]); ctx.stroke();
+                // ㉡ 황금빛 코어 — 균열 안쪽이 빛난다
+                ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.95 * cFade; ctx.strokeStyle = c % 3 === 0 ? '#fff3c8' : '#ffdf8f';
+                ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]); ctx.stroke();
+              }
+              ctx.restore();
+            }
           }
-          if (tf - F < 0.6) {
+
+          // ④-d 빛 파편·스파크 — 사방으로 튀는 사각 도트 파편(등급 비례 개수 8→28·크기) + 기존 4각 별 스파크
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          {
+            const nS = 8 + gI * 4;
+            for (let s2 = 0; s2 < nS; s2++) {
+              const ang = TAU * hash(s2, 3.1 + gI) + (s2 % 2 ? 0 : 0.12);
+              const sp = (72 + 28 * gI) * (0.45 + 0.75 * hash(s2, 4.9));
+              const life = 0.30 + 0.26 * hash(s2, 9.1);
+              if (dtI >= life) continue;
+              const lf = 1 - dtI / life;
+              const dx = Math.cos(ang) * sp * dtI, dy = Math.sin(ang) * sp * dtI * 0.78 - 42 * dtI + 190 * dtI * dtI;
+              const sz = Math.round((1.2 + 0.32 * gI + 1.9 * hash(s2, 6.6)) * (0.55 + 0.45 * lf));
+              if (sz < 1) continue;
+              ctx.globalAlpha = Math.max(0, Math.min(1, 0.95 * lf * base));
+              ctx.fillStyle = s2 % 3 === 0 ? '#ffffff' : (s2 % 3 === 1 ? '#ffe9a8' : col);
+              ctx.fillRect(Math.round(tx + dx - sz / 2), Math.round(ty - 6 + dy - sz / 2), sz, sz);
+            }
+          }
+          if (dtI < 0.6) {
             const nP = 10 + 4 * gI;
             for (let s2 = 0; s2 < nP; s2++) {
               const ang = -Math.PI * (0.08 + 0.84 * hash(s2, 2.7 + gI)), sp = (62 + 24 * gI) * (0.42 + 0.7 * hash(s2, 4.1));
-              const dx = Math.cos(ang) * sp * (tf - F), dy = Math.sin(ang) * sp * (tf - F) + 170 * (tf - F) * (tf - F);
-              const lf = clamp(1 - (tf - F) / (0.34 + 0.22 * hash(s2, 9.1)), 0, 1);
+              const dx = Math.cos(ang) * sp * dtI, dy = Math.sin(ang) * sp * dtI + 170 * dtI * dtI;
+              const lf = clamp(1 - dtI / (0.34 + 0.22 * hash(s2, 9.1)), 0, 1);
               if (lf <= 0.01) continue;
               pstar(tx + dx, ty - 12 + dy, 2.0 + 2.6 * hash(s2, 6.6) * lf + gI * 0.25, 0.9 * lf * base, s2 % 3 === 0 ? '#ffffff' : (s2 % 3 === 1 ? '#ffe9a8' : col));
             }
@@ -5901,6 +5999,204 @@
       D = Math.max(0.16, Math.min(D, V - 0.02));
       const ix = clamp(xj + (hash(seed, 3.7) - 0.5) * 32, fieldLeft + 22, fieldLeft + fieldW - 14);
       return { thDeg: thDeg, th: th, cs: Math.cos(th), sn: Math.sin(th), ix: ix, D: D, sz: sz, cls: u < 0.30 ? 0 : (u > 0.66 ? 2 : 1), rot: thDeg - 45.0 };
+    }
+    // ⑬ 유성우 — ✨ v3.7.3 pixelfx `arcane/star-fall` 15fps WebP 시트(원본 232×172 · 2줄 그리드 · 성좌 시안)로 교체
+    //   · v2.1 "4파동 비처럼 쏟아지는 하늘 폭격" 느낌 유지 — 같은 시트를 전장 좌·중·우 3구역 × 4파동에 시간차로 겹쳐 재생
+    //   · 구역별 배율 0.78× / 0.92× / 1.05× · 시작 시각은 파동 시각(wt[i]) 기준으로 0.075s 씩 엇갈려 비가 쉬지 않고 촤르르
+    //   · 시트 2.2s 중 착탄·고리는 약 0.58s 부터 → t0 = wt[i] − 0.58 로 놓아 착탄 고리가 전투 판정 시각에 맞는다
+    //   · 색 시트(source-over) + 빛 시트(lighter) 2장 · DrawImage 몇 장뿐이라 발열 부담 없음
+    // ⑬ 유성우 — ✨ v3.7.3 v2: pixelfx `arcane/star-fall`(성좌 시안) + 대각선 장궤적 픽셀 유성 다발
+    //   · 사용자 스케치(7779): 왼쪽 위 높은 하늘(캔버스 상단 15~25%) → 오른쪽 아래(↘)로 길고 시원한 대각선 궤적
+    //   · 착탄 시트(star-fall)는 발동마다 다른 시드로 2~4개 구역 · 크기 · 시각을 불규칙하게 흩뿌리고,
+    //     하늘 → 착탄점까지 뻗는 대각선 유성 궤적을 픽셀 직선 다발(fillRect)로 얹는다 (새 이미지 · shadowBlur 0)
+    //   · 유성마다 시작 높이 · 길이 · 굵기 · 낙하 속도 · 각도(수직 기준 28~40°) · 착탄 시각이 제각각
+    //     → 어떤 순간은 2~3발이 몰리고 어떤 순간은 1발만 (진짜 밤하늘 유성우처럼 불규칙)
+    const MSR_HIT = 0.58;                        // 시트 시작 → 첫 착탄 고리까지 (15fps 33F 중 9F ≈ 0.58s)
+    const MSR_TILT = 15;                         // 시트를 ↘ 방향으로 살짝 기울이는 각(도) — 궤적과 결을 맞춘다
+    const MSR_LIGHT = 0.70;                      // 바닥 빛 시트 계수 (v1 0.85 → 과밝기 완화)
+    const MSR_COL = { core: '#ffffff', hot: '#e8fbff', main: '#9fe8ff', edge: '#58c4ef', deep: '#2b7fc4' };
+    let msrCastSeq = 0;
+    function msrRng(seed) {                      // 시드 고정 PRNG (매 발동마다 다른 배치 · 같은 발동 안에서는 프레임 불변)
+      let s = (seed >>> 0) || 0x9e3779b9;
+      return function () {
+        s = (s + 0x6D2B79F5) >>> 0; let t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // 유성우 v2 배치 계획 — 발동 1회당 1번만 계산해 sk._msr 에 캐시 (프레임마다 같은 값)
+    function msrBuildPlan(cfg, wt, xsFor, gs) {
+      const rng = msrRng((msrCastSeq++ * 2654435761 + 0x51ed27) >>> 0);
+      const fR = fieldLeft + fieldW;
+      const plan = { clusters: [], streaks: [], seed: msrCastSeq };
+      for (let i = 0; i < wt.length; i++) {
+        const xs = xsFor(i);
+        // ── 착탄 클러스터(star-fall 시트) 2~4개 — 구역 · 크기 · 시각 모두 불규칙 ──
+        const anchors = [];
+        const nCl = 2 + (rng() < 0.50 ? 1 : 0) + (rng() < 0.22 ? 1 : 0);
+        for (let k = 0; k < nCl; k++) {
+          const xf = (k + 0.5 + (rng() - 0.5) * 0.9) / nCl;
+          let ax = fieldLeft + fieldW * clamp(xf, 0.05, 0.95);
+          let near = null, nd = 20 + rng() * 22;
+          for (let m = 0; m < xs.length; m++) { const d = Math.abs(xs[m] - ax); if (d < nd) { nd = d; near = xs[m]; } }
+          if (near != null && rng() < 0.62) ax = near + (rng() - 0.5) * 26;
+          ax = clamp(ax, fieldLeft + 27, fR - 21);
+          // 같은 파동 클러스터끼리 너무 붙어 하얗게 날아가지 않도록 최소 간격(≈44px) 확보
+          for (let q = 0; q < anchors.length; q++) {
+            const dd = ax - anchors[q];
+            if (Math.abs(dd) < 44) ax = clamp(anchors[q] + (dd >= 0 ? 1 : -1) * (44 + rng() * 14), fieldLeft + 27, fR - 21);
+          }
+          const sc = (0.78 + 0.42 * Math.pow(rng(), 1.2)) * gs;         // 0.78~1.20 × 등급 배율 — 큰 것 · 작은 것 섞임
+          const lead = rng() * rng() * 0.18 - 0.025;                    // 0 근처에 몰리고 가끔 늦게 → 2~3개 동시 / 1개만
+          const tilt = -(MSR_TILT + (rng() - 0.5) * 5) * Math.PI / 180; // -12.5° ~ -17.5°
+          plan.clusters.push({ w: i, ax: +ax.toFixed(1), sc: +sc.toFixed(3), lead: +lead.toFixed(3), tilt: tilt, a: +(0.90 + rng() * 0.10).toFixed(2) });
+          anchors.push(ax);
+        }
+        // ── 대각선 장궤적 유성 2~5발 — 시작 높이 · 길이 · 굵기 · 속도 · 각도 · 시각 제각각 ──
+        const nM = 2 + Math.floor(rng() * 3.6);
+        for (let k = 0; k < nM; k++) {
+          const cu = rng();
+          const cls = cu < 0.37 ? 0 : (cu < 0.72 ? 1 : 2);              // 0 장궤적(높은 하늘 출발) · 1 중간 · 2 짧고 빠름
+          const thDeg = cls === 0 ? 33.0 + rng() * 7.5 : (cls === 1 ? 26.0 + rng() * 14.0 : 24.0 + rng() * 17.0);
+          const tn = Math.tan(thDeg * Math.PI / 180);
+          let sy = cls === 0 ? H * (0.135 + rng() * 0.105) : (cls === 1 ? H * (0.25 + rng() * 0.14) : H * (0.40 + rng() * 0.155));
+          sy = Math.min(sy, groundY - 130);
+          const ey = groundY - 3 - rng() * 10;
+          // 착탄 x — 같은 파동 착탄 클러스터 근처(65%) 또는 필드 아무 곳(35%), 장궤적은 화면 안에 길게 보이도록 오른쪽 위주
+          let ex;
+          if (cls === 0) ex = fieldLeft + fieldW * (0.46 + 0.52 * rng());
+          else if (rng() < 0.65) ex = anchors[(rng() * anchors.length) | 0] + (rng() - 0.5) * 78;
+          else ex = fieldLeft + fieldW * (0.04 + 0.92 * rng());
+          ex = clamp(ex, fieldLeft + 12, fR - 10);
+          let sx = ex - (ey - sy) * tn;
+          if (sx > fR - 26) { ex -= (sx - (fR - 26)); sx = fR - 26; }
+          if (ex < fieldLeft + 8) { ex = fieldLeft + 8; sx = ex - (ey - sy) * tn; }
+          const D = cls === 0 ? 0.40 + rng() * 0.15 : (cls === 1 ? 0.26 + rng() * 0.11 : 0.14 + rng() * 0.08);
+          // 낙하 시각 — 파동 시각 중심으로 들쭉날쭉(가끔 0.11s 늦게 · 가끔 살짝 앞서) → 몰렸다 풀렸다
+          const V = wt[i] + (rng() + rng() - 1) * 0.13 + (rng() < 0.30 ? 0.11 : 0) - (rng() < 0.15 ? 0.06 : 0);
+          const w = cls === 0 ? 2.8 + rng() * 1.5 : (cls === 1 ? 2.0 + rng() * 1.1 : 1.4 + rng() * 0.9);
+          const tl = 0.58 + rng() * 0.35;                              // 궤적 꼬리 길이 비율(진행도 기준)
+          const dust = [];
+          const nD = 2 + ((rng() * 3.6) | 0);
+          for (let q = 0; q < nD; q++) dust.push({ t: 0.08 + rng() * 0.80, ph: rng() * 6.28, off: (rng() - 0.5) * 18, r: 1.5 + rng() * 1.6 });
+          plan.streaks.push({ seed: i * 100 + k, V: +V.toFixed(3), D: +D.toFixed(3), sx: +sx.toFixed(1), sy: +sy.toFixed(1), ex: +ex.toFixed(1), ey: +ey.toFixed(1),
+            th: +thDeg.toFixed(1), w: +w.toFixed(2), tl: +tl.toFixed(2), cls: cls, a: +(0.78 + rng() * 0.22).toFixed(2), dust: dust });
+        }
+      }
+      return plan;
+    }
+    // 픽셀 직선 다발 1발 — 2px 세로 계단 fillRect 로 픽셀 아트 맛을 살려 꼬리 → 머리로 가늘게 → 굵게
+    function msrStreakBlit(m, age, aAll) {
+      const a = age - (m.V - m.D);
+      if (a < 0) return false;
+      let p = a / m.D, tailK = 1;
+      if (p >= 1) { const f = (a - m.D) / 0.11; if (f >= 1) return false; p = 1; tailK = 1 - f; }   // 착탄 뒤 0.11s 잔광
+      const n = Math.max(2, Math.round((m.ey - m.sy) / 2));
+      const k1 = Math.min(n, Math.round(n * p));
+      const k0 = Math.max(0, Math.min(k1 - 1, Math.floor(n * (p - m.tl))));
+      const span = Math.max(1, k1 - k0);
+      const dx = m.ex - m.sx, dy = m.ey - m.sy;
+      const alpha = m.a * aAll * tailK * Math.min(1, a / 0.045);
+      if (alpha <= 0.01) return false;
+      let k, lt, t, ww, xx, yy;
+      ctx.save();
+      // ① 외곽 글로우 — 가산(lighter) 옅은 시안
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = MSR_COL.deep;
+      for (k = k0; k <= k1; k++) {
+        lt = (k - k0) / span; t = k / n;
+        ww = m.w * (0.25 + 0.75 * Math.pow(lt, 0.75)) + 6;
+        ctx.globalAlpha = alpha * 0.20 * (0.30 + 0.70 * Math.pow(lt, 1.05));
+        xx = m.sx + dx * t; yy = m.sy + dy * t;
+        ctx.fillRect(Math.round(xx - ww / 2), Math.round(yy), Math.round(ww), 2);
+      }
+      // ② 몸통 — source-over 성좌 시안 (배경에 또렷하게 얹히는 도트 맛)
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = MSR_COL.main;
+      for (k = k0; k <= k1; k++) {
+        lt = (k - k0) / span; t = k / n;
+        ww = m.w * (0.32 + 0.68 * Math.pow(lt, 0.7));
+        ctx.globalAlpha = alpha * 0.95 * (0.42 + 0.58 * Math.pow(lt, 1.05));
+        xx = m.sx + dx * t; yy = m.sy + dy * t;
+        ctx.fillRect(Math.round(xx - ww / 2), Math.round(yy), Math.max(1, Math.round(ww)), 2);
+      }
+      // ③ 코어 — 머리 쪽 절반만 밝은 빛가루 (가산)
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = MSR_COL.hot;
+      const kc = Math.max(k0, k1 - Math.round(span * 0.62));
+      for (k = kc; k <= k1; k++) {
+        lt = (k - k0) / span; t = k / n;
+        ww = Math.max(1, m.w * 0.55 * (0.45 + 0.55 * lt));
+        ctx.globalAlpha = alpha * 0.88 * lt;
+        xx = m.sx + dx * t; yy = m.sy + dy * t;
+        ctx.fillRect(Math.round(xx - ww / 2), Math.round(yy), Math.max(1, Math.round(ww)), 2);
+      }
+      // ④ 유성 머리 — 부드런 후광(라디얼) + 픽셀 흰 십자 별
+      const hx = m.sx + dx * p, hy = m.sy + dy * p;
+      const hr = Math.min(6.5, 2.0 + m.w * 1.15);
+      skGlow(hx, hy, 7 + m.w * 3.2, MSR_COL.edge, 0.46 * alpha);
+      ctx.fillStyle = MSR_COL.core;
+      ctx.globalAlpha = alpha * 0.96;
+      ctx.fillRect(Math.round(hx - hr), Math.round(hy - 1), Math.round(hr * 2), 2);
+      ctx.fillRect(Math.round(hx - 1), Math.round(hy - hr), 2, Math.round(hr * 2));
+      ctx.fillRect(Math.round(hx - 1.5), Math.round(hy - 1.5), 3, 3);
+      // ⑤ 궤적 별가루 — 머리가 지나간 자리에 반짝이는 작은 십자 별
+      if (m.dust && m.dust.length) {
+        ctx.fillStyle = MSR_COL.hot;
+        for (let q = 0; q < m.dust.length; q++) {
+          const d = m.dust[q];
+          if (p < d.t) continue;
+          const tw = 0.45 + 0.55 * Math.abs(Math.sin(age * 19 + d.ph));
+          const dk = Math.max(0, 1 - (p - d.t) / 0.42);
+          ctx.globalAlpha = alpha * 0.85 * tw * dk;
+          const px = Math.round(m.sx + dx * d.t + d.off), py = Math.round(m.sy + dy * d.t);
+          const rr = Math.round(d.r);
+          ctx.fillRect(px - rr, py, rr * 2 + 1, 1);
+          ctx.fillRect(px, py - rr, 1, rr * 2 + 1);
+        }
+      }
+      ctx.restore();
+      return true;
+    }
+    function drawMeteorRainFx(sk, S, time) {
+      const o = fx16('meteor_shower');
+      if (!o) return;
+      const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1));
+      const ago = sk.age, fade = sk.fade, gs = FXM_SIZE[gI] || 1;
+      const wt = waveTimes(cfg);
+      const wxs = sk.waveXs || {};
+      const live = (S && S.monsters) ? S.monsters : [];
+      const capN = cfg.cap | 0;
+      const xsFor = function (i) {
+        const a = wxs[i];
+        if (a && a.length) return a;
+        if (sk.anchors && sk.anchors.length) return sk.anchors;
+        const out = [];
+        for (let k = 0; k < live.length && k < capN; k++) out.push(live[k].x);
+        return out.length ? out : [sk.castX + 120];
+      };
+      if (!sk._msr) sk._msr = msrBuildPlan(cfg, wt, xsFor, gs);
+      const plan = sk._msr;
+      const sheetDur = o.frames / (o.fps || 15);     // 33F / 15fps = 2.2s
+      // ① 대각선 장궤적 유성 다발 — 왼쪽 위 높은 하늘 → 오른쪽 아래 착탄점 (시트보다 먼저 = 뒤)
+      let nStreak = 0;
+      for (let n = 0; n < plan.streaks.length; n++) if (msrStreakBlit(plan.streaks[n], ago, fade)) nStreak++;
+      // ② 착탄 클러스터 — star-fall 시트(성좌 시안) · 살짝 기울여(↘) 궤적과 결을 맞추고 빛 계수 0.70
+      let nRain = 0;
+      for (let n = 0; n < plan.clusters.length; n++) {
+        const c = plan.clusters[n], w = wt[c.w];
+        if (w == null) continue;
+        const t0 = w - MSR_HIT + c.lead;
+        const t = ago - t0;
+        if (t < 0 || t > sheetDur) continue;
+        const a = fade * clamp(t / 0.05, 0, 1) * clamp((sheetDur - t) / 0.30, 0, 1) * c.a;
+        if (a <= 0.012) continue;
+        const fr = Math.min(o.frames - 1, Math.floor((t / sheetDur) * o.frames));
+        fx16SheetBlit('meteor_shower', fr, c.ax, groundY - 2, c.sc, a, 1, MSR_LIGHT, c.tilt);
+        nRain++;
+      }
+      sk._msrAct = nStreak;
+      z3Note({ skill: 'meteor_shower', rain: true, v: 2, streakPlan: plan.streaks.length, activeStreaks: nStreak, clusterPlan: plan.clusters.length, instances: nRain, waves: wt.length, dur: +sheetDur.toFixed(2) });
     }
     function drawMasterMeteorShower(sk, S, time) {
       const cfg = sk.cfg, g = sk.grade | 0, gI = Math.max(0, Math.min(5, g - 1)), met = fxMaster('meteor_shower', gI);
@@ -6197,7 +6493,7 @@
         else if (sk.family === 'time') drawTimeDistortionFx(sk, S, time);
         else if (sk.family === 'sun_spear') (fxMaster('sun_spear', gM) ? drawMasterSunSpear(sk, S, time) : drawSunSpearFx(sk, S, time));
         else if (sk.family === 'eclipse_slash') (fxMaster('eclipse_slash', gM) ? drawMasterEclipse(sk, S, time) : drawEclipseSlashFx(sk, S, time));
-        else if (sk.family === 'meteor_shower') (fxMaster('meteor_shower', gM) ? drawMasterMeteorShower(sk, S, time) : drawMeteorShowerFx(sk, S, time));
+        else if (sk.family === 'meteor_shower') (fx16('meteor_shower') ? drawMeteorRainFx(sk, S, time) : (fxMaster('meteor_shower', gM) ? drawMasterMeteorShower(sk, S, time) : drawMeteorShowerFx(sk, S, time)));
         else if (sk.family === 'holy_dash') drawHolyDashFx(sk, S, time);
         else if (sk.family === 'moon_weaken') drawMoonWeakenFx(sk, S, time);
       }
@@ -8249,7 +8545,7 @@
       weatherSetTint: function (on) { wxSt.tintOn = !!on; return wxSt.tintOn; },
       weatherAdvance: function (ms) { wxSt.clock += Math.max(0, +ms || 0); return Math.round(wxSt.clock); },
       weatherRules: function () { return { cycleMs: WX_CYCLE_MS, phases: WX_PHASES.slice(), tint: WX_TINT.map(function (k) { return k.slice(); }), conf: JSON.parse(JSON.stringify(WX_CONF)) }; },
-      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
+      clearFx: function () { ghosts = []; slashFx = []; pierce = []; slashes = []; cuts = []; glints = []; sparks = []; coins = []; nums = []; nebulaPops = []; dusts = []; drops = []; dropDrawn.active = 0; dropDrawn.fx = { style: 'sparkle', sparkles: 0, pillars: 0, beams: 0, maxSparkR: 0 }; heroDeathDrawn.active = false; heroHurtDrawn.active = false; heroCastDrawn.active = false; skFx = null; skStars = []; skRings = []; skPillars = []; skSwords = []; skFlashes = []; skSlashes = []; galaxyDrawn.grade = 0; galaxyDrawn.frame = -1; shieldFx.active = false; shieldFx.onAge = 9; shieldFx.offAge = 9; shieldFx.broken = false; leechFx.age = 9; fx16Drawn.last = null; fx16Drawn.log.length = 0; fxSheetDrawn.last = null; fxSheetDrawn.log.length = 0; z3Drawn.last = null; z3Drawn.log.length = 0;
         jRings = []; jBursts = []; jDebris = []; jShards = []; jCross = []; jRim = []; jDome = []; monFlashPeak = 0; impCrisps = []; impFlash.on = false; impFlash.age = 9; impFlash.life = 0; impFlashDrawn.active = false; impFlashDrawn.alpha = 0; impDrawn.crisps = 0; impDrawn.rays = 0; impDrawn.rings = 0; impDrawn.whiteCore = 0; impDrawn.frames = 0; },
       // ⚡ v3.4 — 검증 훅: 임팩트 암전·크리스프 실측 (마지막 render 기준)
       impactInfo: function () {
@@ -8335,9 +8631,11 @@
       fx16Info: function () {
         const a = {};
         for (const kk of FX16_IDS) { const o = img.fx16 && img.fx16[kk]; a[kk] = (o && o.img) ? { frames: o.frames, size: o.size, w: o.img.naturalWidth || 0, h: o.img.naturalHeight || 0, loaded: !!o.img.naturalWidth } : null; }
-        return { assets: a, drawn: JSON.parse(JSON.stringify(fx16Drawn.last)), log: fx16Drawn.log.slice() };
+        // ✨ v3.7.3 — pixelfx 2줄 그리드 시트(색 + 빛) 적재 상태
+        for (const kk of FX16_SHEET_IDS) { const o = img.fx16 && img.fx16[kk]; a[kk] = (o && o.img) ? { sheet: true, frames: o.frames, cols: o.cols, rows: o.rows, cw: o.cw, ch: o.ch, ox: o.ox, oy: o.oy, fps: o.fps, w: o.img.naturalWidth || 0, h: o.img.naturalHeight || 0, loaded: !!o.img.naturalWidth, light: !!(o.light && o.light.naturalWidth), lightW: o.light ? (o.light.naturalWidth || 0) : 0, lightH: o.light ? (o.light.naturalHeight || 0) : 0 } : null; }
+        return { assets: a, drawn: JSON.parse(JSON.stringify(fx16Drawn.last)), log: fx16Drawn.log.slice(), sheet: JSON.parse(JSON.stringify(fxSheetDrawn.last)), sheetLog: fxSheetDrawn.log.slice() };
       },
-      fx16Reset: function () { fx16Drawn.last = null; fx16Drawn.log.length = 0; return true; },
+      fx16Reset: function () { fx16Drawn.last = null; fx16Drawn.log.length = 0; fxSheetDrawn.last = null; fxSheetDrawn.log.length = 0; return true; },
       // 🤕💨 ZIP(26) 강한 피격 2F(hurt_1 → hurt_2) + 뒤로 넉백 — 적재/그린 프레임 · 흰 번쩍 강도 · hkx
       // 검증용 — 🪄 ZIP(32) 스킬 시전 4F 적재/그린 상태 · ✨ 새 VFX 7종 적재 상태
       heroCastInfo: function () {
@@ -8412,6 +8710,15 @@
           eclipseEnd: eclipseEndDrawn,
           weaken: { iconLoaded: !!(ic && ic.naturalWidth), iconW: ic ? ic.naturalWidth : 0, iconH: ic ? ic.naturalHeight : 0, marks: weakenMarks.slice() },
         };
+      },
+      // 검증용 — 🌠 v3.7.3 v2 유성우 대각선 장궤적 배치(발동 시드 · 클러스터 기울기/시각 · 유성별 시작/끝/각도/굵기/속도)
+      msrRainInfo: function () {
+        const sk = skFx;
+        if (!sk || sk.family !== 'meteor_shower' || !sk._msr) return null;
+        const p = sk._msr;
+        return { seed: p.seed, age: +sk.age.toFixed(3), activeStreaks: sk._msrAct || 0, groundY: groundY, H: H, W: W,
+          clusters: p.clusters.map(function (c) { return { w: c.w, ax: c.ax, sc: c.sc, lead: c.lead, tiltDeg: +(c.tilt * 180 / Math.PI).toFixed(1), a: c.a }; }),
+          streaks: p.streaks.map(function (m) { return { V: m.V, D: m.D, sx: m.sx, sy: m.sy, ex: m.ex, ey: m.ey, thDeg: m.th, w: m.w, tl: m.tl, cls: m.cls, a: m.a }; }) };
       },
       // 검증용 — 유성우 v2 불규칙 폭격 계획(착탄 시각 V·실제 히트 T·각도·크기·낙하 시간·착탄 x·배경 유성 수) 실측 덤프
       mshPlanInfo: function () {
